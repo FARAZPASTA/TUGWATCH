@@ -1601,6 +1601,7 @@ var TWSync = (function () {
       try {
         if (typeof sanitizeDB === 'function') sanitizeDB();
         if (typeof updateBadges === 'function') updateBadges();
+        if (typeof renderLiveTickerBar === 'function') { try { renderLiveTickerBar(); } catch (e) {} }
         var activePage = document.querySelector('.page.on');
         if (activePage && typeof PAGE_HOOKS !== 'undefined') {
           var hook = PAGE_HOOKS[activePage.id.replace('p-', '')];
@@ -2323,7 +2324,7 @@ var TWAuth = (function () {
     if (!user) return Promise.reject(new Error('Please sign out and sign in again first (secure login not active on this device).'));
     var cred = firebase.auth.EmailAuthProvider.credential(user.email, current);
     return user.reauthenticateWithCredential(cred).then(function () { return user.updatePassword(next); })
-      .then(function () { if (CU) rememberOffline(CU.username, next, CU); });
+      .then(function () { if (CU) rememberOffline(CU.username, next, CU); return markPwChanged(user.uid).catch(function () {}); });
   }
 
   /* Admin/master devices: convert stored passwords to secure logins, remove access of deleted accounts, keep roles in step */
@@ -2392,21 +2393,27 @@ var TWAuth = (function () {
     });
   }
 
+  /* New-password tracking: every secure login starts "must change" until the person picks their own password */
+  function pwChanged(uid) { return timed(FB_DB.ref('tugwatch_pwchanged/' + uid).once('value'), 6000).then(function (s) { return !!s.val(); }); }
+  function markPwChanged(uid) { return FB_DB.ref('tugwatch_pwchanged/' + uid).set({ at: Date.now(), username: CU ? norm(CU.username) : '' }); }
+
   /* Status for the Security Center */
   function status() {
     if (!ready()) return Promise.resolve(null);
-    return FB_DB.ref('tugwatch_logins').once('value').then(function (s) {
-      var logins = s.val() || {};
+    return Promise.all([FB_DB.ref('tugwatch_logins').once('value'), FB_DB.ref('tugwatch_pwchanged').once('value').catch(function () { return { val: function () { return {}; } }; })]).then(function (snaps) {
+      var logins = snaps[0].val() || {}, changed = snaps[1].val() || {};
+      function newPw(k) { var l = logins[k]; return !!(l && l.uid && changed[l.uid]); }
       var rows = uniqueAccounts().map(function (a) {
-        return { name: a.name || a.username, username: norm(a.username), role: a.role || 'staff', secure: !!logins[keyOf(a.username)], stored: isPlain(a.password) || /^(pbk3|h):/.test(a.password || ''), note: a.securityNote || '' };
+        var k = keyOf(a.username);
+        return { name: a.name || a.username, username: norm(a.username), role: a.role || 'staff', secure: !!logins[k], newPw: newPw(k), stored: isPlain(a.password) || /^(pbk3|h):/.test(a.password || ''), note: a.securityNote || '' };
       });
       var mk = keyOf(DB.masterUsername || MASTER.username || 'FARAZ');
-      rows.unshift({ name: DB.masterName || MASTER.name || 'Master', username: norm(DB.masterUsername || MASTER.username || 'FARAZ'), role: 'master', secure: !!logins[mk], stored: !!DB.masterPass, note: '' });
+      rows.unshift({ name: DB.masterName || MASTER.name || 'Master', username: norm(DB.masterUsername || MASTER.username || 'FARAZ'), role: 'master', secure: !!logins[mk], newPw: newPw(mk), stored: !!DB.masterPass, note: '' });
       return rows;
     });
   }
 
-  return { norm: norm, keyOf: keyOf, signIn: signIn, provision: provision, fetchAccounts: fetchAccounts, profileFor: profileFor,
+  return { pwChanged: pwChanged, markPwChanged: markPwChanged, norm: norm, keyOf: keyOf, signIn: signIn, provision: provision, fetchAccounts: fetchAccounts, profileFor: profileFor,
     rememberOffline: rememberOffline, checkOffline: checkOffline, changeOwnPassword: changeOwnPassword,
     scheduleReconcile: scheduleReconcile, reconcile: reconcile, status: status, authOnly: authOnly, isPlain: isPlain, stripSecrets: stripSecrets, ready: ready };
 })();
@@ -2447,10 +2454,12 @@ async function doLogin() {
       var res = await TWAuth.signIn(u, p);
       var cloud = await TWAuth.fetchAccounts();
       var profile = TWAuth.profileFor(res, cloud);
+      var mustChange = !(await TWAuth.pwChanged(res.uid).catch(function () { return true; }));
       TWAuth.rememberOffline(u, p, profile);
       localStorage.setItem('tw_secure_login_seen', '1');
       if (btn) { btn.textContent = 'Sign In'; btn.disabled = false; }
       completeLoginSuccess(profile);
+      if (mustChange) setTimeout(function () { twForceNewPassword(p); }, 600);
       return;
     } catch (e) { kind = twAuthErrorKind(e); console.warn('Secure login:', e && (e.code || e.message)); }
   }
@@ -2488,7 +2497,8 @@ async function doLogin() {
       var created = await TWAuth.provision(u, p, role, { self: true });
       found = TWAuth.profileFor({ uid: created.uid, role: role, username: u }, await TWAuth.fetchAccounts());
       TWAuth.rememberOffline(u, p, found);
-      setTimeout(function () { toast('🔐 Your account now uses secure sign-in. Use the same password next time.', 'var(--ok)'); }, 1500);
+      var _oldP = p;
+      setTimeout(function () { twForceNewPassword(_oldP); }, 900);
     } catch (e) {
       console.warn('Self-migration failed:', e && (e.code || e.message));
       if (e && e.code === 'auth/weak-password') setTimeout(function () { uiAlert('Your password is too short for secure sign-in. Please change it now (minimum 6 characters) using the 🔒 button next to your name.'); }, 1500);
@@ -2498,6 +2508,49 @@ async function doLogin() {
   if (btn) { btn.textContent = 'Sign In'; btn.disabled = false; }
   completeLoginSuccess(TWAuth.stripSecrets(found));
 }
+
+/* ── FORCED NEW PASSWORD (old passwords were visible in the public code history) ── */
+function twForceNewPassword(oldPw) {
+  if (!CU || !FB_AUTH || !FB_AUTH.currentUser || document.getElementById('tw-force-pw')) return;
+  var m = document.createElement('div'); m.className = 'overlay on'; m.id = 'tw-force-pw'; m.style.zIndex = '200000';
+  m.innerHTML = '<div class="modal" style="max-width:420px">'
+    + '<div class="modal-hdr"><div class="modal-title">🔐 Choose a new password</div></div>'
+    + '<div style="font-size:12.5px;line-height:1.6;color:var(--t2);margin-bottom:12px">For security, everyone must set a <strong>new personal password</strong> now. Your old password can no longer be used.</div>'
+    + '<div class="fg"><label class="fl">New password (min 8 characters)</label><input class="fi" type="password" id="tw-fp-new" autocomplete="new-password"/></div>'
+    + '<div class="fg"><label class="fl">Type it again</label><input class="fi" type="password" id="tw-fp-again" autocomplete="new-password"/></div>'
+    + '<div id="tw-fp-err" style="color:var(--err);font-size:12px;min-height:16px;margin:4px 0"></div>'
+    + '<div style="display:flex;gap:8px;margin-top:6px"><button class="btn btn-ghost" style="flex:1" onclick="doLogout()">Sign out</button>'
+    + '<button class="btn btn-primary" style="flex:2" id="tw-fp-save">Save new password</button></div></div>';
+  document.body.appendChild(m);
+  var err = function (t) { document.getElementById('tw-fp-err').textContent = t; };
+  document.getElementById('tw-fp-save').onclick = function () {
+    var a = document.getElementById('tw-fp-new').value, b = document.getElementById('tw-fp-again').value;
+    var weak = ['ocaptain', '123456', '12345678', 'password', 'ems@avesh', 'admin123', 'staff123', 'tugwatch', 'saarvin'];
+    if (a.length < 8) return err('Use at least 8 characters.');
+    if (a !== b) return err('The two passwords do not match.');
+    if (a === oldPw || weak.indexOf(a.toLowerCase()) >= 0) return err('Choose a new password that is not your old one.');
+    var btn = document.getElementById('tw-fp-save'); btn.disabled = true; btn.textContent = 'Saving…';
+    var user = FB_AUTH.currentUser;
+    user.updatePassword(a).catch(function (e) {
+      if (e && e.code === 'auth/requires-recent-login' && oldPw) {
+        return user.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(user.email, oldPw)).then(function () { return user.updatePassword(a); });
+      }
+      throw e;
+    }).then(function () {
+      return TWAuth.markPwChanged(user.uid);
+    }).then(function () {
+      TWAuth.rememberOffline(CU.username, a, CU);
+      m.remove();
+      try { audit(CU.name + ' set a new personal password', 'var(--ok)'); } catch (e) {}
+      toast('✅ New password saved. Use it from now on.', 'var(--ok)');
+    }).catch(function (e) {
+      btn.disabled = false; btn.textContent = 'Save new password';
+      err(e && e.code === 'auth/network-request-failed' ? 'No internet — try again when online.' : 'Could not save: ' + ((e && (e.code || e.message)) || 'error'));
+    });
+  };
+  setTimeout(function () { var f = document.getElementById('tw-fp-new'); if (f) f.focus(); }, 100);
+}
+window.twForceNewPassword = twForceNewPassword;
 
 /* Change own password (secure login) */
 function doChangePassword() {
@@ -2536,6 +2589,9 @@ function twVerifySecureSession() {
     if (!r || !r.role) { toast('This account no longer has access.', 'var(--err)'); setTimeout(function () { try { doLogout(); } catch (e) {} }, 1500); return; }
     if (CU.role !== r.role) { CU.role = r.role; try { sessionStorage.setItem('tw_session_user', JSON.stringify(TWAuth.stripSecrets(CU))); } catch (e) {} if (typeof updateRoleVisibility === 'function') updateRoleVisibility(); }
     TWAuth.scheduleReconcile(3000);
+    if (!document.getElementById('tw-force-pw')) TWAuth.pwChanged(user.uid).then(function (ok) {
+      if (!ok && !document.getElementById('tw-force-pw')) { toast('🔐 Please sign in again and choose your new password.', 'var(--warn)'); setTimeout(function () { try { doLogout(); } catch (e) {} }, 1800); }
+    }).catch(function () {});
   }).catch(function () {});
 }
 

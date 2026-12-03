@@ -6045,11 +6045,9 @@ var _tickerPos = 0;
 function renderLiveTickerBar() {
   var streamEl = document.getElementById('ticker-content-stream');
   if (!streamEl) return;
-
+  // Only REAL data is shown. When nothing needs attention, the ticker says so (no sample/placeholder alerts).
   var config = (DB.masterConfig && DB.masterConfig.tickerCats) || { mat:true, def:true, cert:true, fuel:true, tasks:true };
   var items = [];
-
-  // Ultra-crisp stock market styling without fuzzy text-shadow blur
   var blkStyle = 'display:inline-flex!important;align-items:center!important;white-space:nowrap!important;gap:12px!important;padding:0 24px!important;height:100%!important;border-right:1px solid rgba(255,255,255,0.15)!important;cursor:pointer!important;font-family:-apple-system,BlinkMacSystemFont,\'Segoe UI\',Roboto,Helvetica,Arial,sans-serif!important;font-size:14px!important;letter-spacing:0.5px!important;font-weight:700!important;';
   var sRed = 'color:#ff3344!important;font-weight:800!important;';
   var sGreen = 'color:#00e676!important;font-weight:800!important;';
@@ -6057,203 +6055,125 @@ function renderLiveTickerBar() {
   var sWhite = 'color:#ffffff!important;font-weight:600!important;';
   var sCyan = 'color:#00e5ff!important;font-weight:800!important;';
   var sMagenta = 'color:#ff4081!important;font-weight:800!important;';
+  function block(page, parts) {
+    var click = page ? ' onclick="go(\'' + page + '\')"' : '';
+    return '<div class="led-stock-block" style="' + blkStyle + '"' + click + '>' + parts.map(function (p) { return '<span style="' + p[0] + '">' + esc(p[1]) + '</span>'; }).join(' ') + '</div>';
+  }
+  function isStaff() { return CU && CU.role === 'staff'; }
+  function mine(name, id) { return CU && ((id && CU.id === id) || (name && String(name).toUpperCase() === String(CU.name || '').toUpperCase())); }
+  var priority = [];   // urgent items first
 
-  // 1. ALLOCATED STAFF TASKS (High Priority LED Stream)
+  // 1. TASKS & WORK ORDERS (staff see only their own)
   if (config.tasks) {
-    var allocatedTasks = (DB.masterConfig && DB.masterConfig.allocatedTasks) || [];
-    var workOrders = DB.workOrders || [];
-    
-    if (allocatedTasks.length > 0) {
-      allocatedTasks.forEach(function(t) {
-        var isMyTask = (CU && (CU.id === t.staffId || CU.name === t.staffName));
-        var prioStyle = t.priority === 'CRITICAL' ? sRed : t.priority === 'URGENT' ? sYellow : isMyTask ? sCyan : sGreen;
-
-        items.push('<div class="led-stock-block" style="' + blkStyle + '" onclick="openTickerConfigModal(event)">' +
-          '<span style="' + sRed + '">[TASK ➔ ' + esc((t.staffName||'STAFF').toUpperCase()) + ']</span> ' +
-          '<span style="' + sWhite + '">' + esc(t.taskTitle) + (t.vessel ? ' (' + esc(vname(t.vessel)) + ')' : '') + '</span> ' +
-          '<span style="' + prioStyle + '">▲ ' + esc((t.priority||'URGENT').toUpperCase()) + '</span>' +
-        '</div>');
-      });
-    } else {
-      items.push('<div class="led-stock-block" style="' + blkStyle + '" onclick="openTickerConfigModal(event)">' +
-        '<span style="' + sRed + '">[TASK ➔ FLEET MANAGER]</span> ' +
-        '<span style="' + sWhite + 'Complete HSD Sounding Report for Kandla Tug 1</span> ' +
-        '<span style="' + sYellow + '">▲ URGENT</span>' +
-      '</div>');
-    }
-
-    workOrders.filter(function(w){ return w.status !== 'Completed' && w.assignedTo; }).forEach(function(w) {
-      items.push('<div class="led-stock-block" style="' + blkStyle + '" onclick="document.querySelector(\'[data-page=work-orders]\') && document.querySelector(\'[data-page=work-orders]\').click()">' +
-        '<span style="' + sMagenta + '">[WO ➔ ' + esc(w.assignedTo.toUpperCase()) + ']</span> ' +
-        '<span style="' + sWhite + '">' + esc(w.title||w.desc||'Work Order') + '</span> ' +
-        '<span style="' + sYellow + '">▲ ' + esc((w.status||'IN PROGRESS').toUpperCase()) + '</span>' +
-      '</div>');
+    ((DB.masterConfig && DB.masterConfig.allocatedTasks) || []).forEach(function (t) {
+      if (!t || t.status === 'Completed' || t.done) return;
+      if (isStaff() && !mine(t.staffName, t.staffId)) return;
+      var p = String(t.priority || 'URGENT').toUpperCase();
+      var it = block('tasklist', [[sRed, '[TASK ➔ ' + String(t.staffName || 'STAFF').toUpperCase() + ']'], [sWhite, (t.taskTitle || 'Task') + (t.vessel ? ' (' + vname(t.vessel) + ')' : '')], [p === 'CRITICAL' ? sRed : p === 'URGENT' ? sYellow : (mine(t.staffName, t.staffId) ? sCyan : sGreen), '▲ ' + p]]);
+      (p === 'CRITICAL' ? priority : items).push(it);
+    });
+    (DB.workOrders || []).forEach(function (w) {
+      if (!w || w.status === 'Completed' || w.status === 'Closed' || !w.assignedTo) return;
+      if (isStaff() && !mine(w.assignedTo)) return;
+      items.push(block('workorders', [[sMagenta, '[WO ➔ ' + String(w.assignedTo).toUpperCase() + ']'], [sWhite, w.title || w.desc || 'Work Order'], [sYellow, '▲ ' + String(w.status || 'OPEN').toUpperCase()]]));
     });
   }
 
-  // 2. Vessel Fuel ROB Stock Rates
+  // 2. FUEL ROB per vessel — latest closing sounding from the HSD log; capacity from vessel particulars (tankFuel, m³)
   if (config.fuel) {
-    var vessels = DB.vessels || [];
-    if (vessels.length > 0) {
-      vessels.forEach(function(v) {
-        var rob = v.hsdROB !== undefined ? v.hsdROB : (v.hsdCapacity || 35000);
-        var cap = v.hsdCapacity || 50000;
-        var pct = Math.round((rob / cap) * 100);
-        var isHigh = pct >= 50;
-        var rateStyle = isHigh ? sGreen : sRed;
-
-        items.push('<div class="led-stock-block" style="' + blkStyle + '" onclick="openVesselModal(\'' + v.id + '\')">' +
-          '<span style="' + sRed + '">[' + esc(v.name.toUpperCase()) + ' / HSD]</span> ' +
-          '<span style="' + sWhite + '">' + fmt(rob) + ' L</span> ' +
-          '<span style="' + rateStyle + '">' + (isHigh ? '▲' : '▼') + ' ' + pct + '% ROB</span> ' +
-          '<span style="' + sYellow + '">(' + (isHigh ? '+2.4%' : '-1.8%') + ')</span>' +
-        '</div>');
-      });
-    } else {
-      items.push('<div class="led-stock-block" style="' + blkStyle + '">' +
-        '<span style="' + sRed + '">[KANDLA TUG 1 / HSD]</span> ' +
-        '<span style="' + sWhite + '42,000 L</span> ' +
-        '<span style="' + sGreen + '">▲ 84% ROB</span> ' +
-        '<span style="' + sYellow + '">(+2.4%)</span>' +
-      '</div>');
-    }
-  }
-
-  // 3. Material Requirements
-  if (config.mat) {
-    var matReqs = DB.matReqs || DB.requests || [];
-    var pendingMats = matReqs.filter(function(r){ return r.status === 'Pending' || r.status === 'Submitted'; });
-    if (pendingMats.length > 0) {
-      pendingMats.forEach(function(m) {
-        items.push('<div class="led-stock-block" style="' + blkStyle + '" onclick="document.querySelector(\'[data-page=mat-request]\') && document.querySelector(\'[data-page=mat-request]\').click()">' +
-          '<span style="' + sRed + '">[MAT-REQ / ' + esc(m.reqNo||'MR-REQ') + ']</span> ' +
-          '<span style="' + sWhite + '">' + esc(m.item||m.desc||'Material') + ' (' + esc(vname(m.vessel)) + ')</span> ' +
-          '<span style="' + sRed + '">▼ URGENT APPROVAL</span>' +
-        '</div>');
-      });
-    } else {
-      items.push('<div class="led-stock-block" style="' + blkStyle + '" onclick="document.querySelector(\'[data-page=mat-request]\') && document.querySelector(\'[data-page=mat-request]\').click()">' +
-        '<span style="' + sRed + '">[MAT-REQ / MR-001]</span> ' +
-        '<span style="' + sWhite + 'Fuel Filter & Impeller Requisition (Kandla Tug 1)</span> ' +
-        '<span style="' + sRed + '">▼ URGENT APPROVAL</span>' +
-      '</div>');
-    }
-  }
-
-  // 4. Open Deficiencies & Repairs
-  if (config.def) {
-    var defs = DB.deficiencies || DB.defs || [];
-    var openDefs = defs.filter(function(d){ return d.status !== 'Closed' && d.status !== 'Resolved'; });
-    if (openDefs.length > 0) {
-      openDefs.forEach(function(d) {
-        var isHigh = (d.severity||'').toLowerCase() === 'high';
-        items.push('<div class="led-stock-block" style="' + blkStyle + '" onclick="document.querySelector(\'[data-page=deficiency]\') && document.querySelector(\'[data-page=deficiency]\').click()">' +
-          '<span style="' + sRed + '">[DEF-INDEX / ' + esc(vname(d.vessel)) + ']</span> ' +
-          '<span style="' + sWhite + '">' + esc(d.desc||d.title||'Repair') + '</span> ' +
-          '<span style="' + (isHigh ? sRed : sYellow) + '">' + (isHigh ? '▼' : '▲') + ' SEVERITY ' + esc((d.severity||'HIGH').toUpperCase()) + '</span>' +
-        '</div>');
-      });
-    } else {
-      items.push('<div class="led-stock-block" style="' + blkStyle + '" onclick="document.querySelector(\'[data-page=deficiency]\') && document.querySelector(\'[data-page=deficiency]\').click()">' +
-        '<span style="' + sRed + '">[DEF-REPAIR / TUG SENTINEL]</span> ' +
-        '<span style="' + sWhite + 'Main Engine Cylinder Head Inspection Due</span> ' +
-        '<span style="' + sYellow + '">▲ SEVERITY HIGH</span>' +
-      '</div>');
-    }
-  }
-
-  // 5. Document / Certificate Expiries
-  if (config.cert) {
-    var certs = DB.certificates || [];
-    var now = new Date();
-    var dueCerts = [];
-    certs.forEach(function(c) {
-      if (!c.expiryDate) return;
-      var exp = new Date(c.expiryDate);
-      var days = Math.ceil((exp - now) / (1000*60*60*24));
-      if (days <= 30 && days >= -60) dueCerts.push({ cert: c, days: days });
+    (DB.vessels || []).forEach(function (v) {
+      if (!v || !v.id) return;
+      var rob = (typeof getVesselFuelROB === 'function') ? getVesselFuelROB(v.id) : null;
+      if (rob === null || rob === undefined || isNaN(rob)) return; // no sounding logged yet → nothing to show
+      var capL = parseFloat(v.tankFuel) > 0 ? parseFloat(v.tankFuel) * 1000 : (parseFloat(v.hsdCapacity) || 0);
+      var parts = [[sRed, '[' + String(v.name || 'VESSEL').toUpperCase() + ' / HSD]'], [sWhite, fmt(Math.round(rob)) + ' L']];
+      if (capL > 0) {
+        var pct = Math.round(rob / capL * 100);
+        parts.push([pct >= 50 ? sGreen : pct >= 25 ? sYellow : sRed, (pct >= 50 ? '▲ ' : '▼ ') + pct + '% ROB']);
+        var it = block('hsd-balance', parts);
+        (pct < 25 ? priority : items).push(it);
+      } else items.push(block('hsd-balance', parts));
     });
-
-    if (dueCerts.length > 0) {
-      dueCerts.forEach(function(itemObj) {
-        var c = itemObj.cert, days = itemObj.days, isExp = days < 0;
-        items.push('<div class="led-stock-block" style="' + blkStyle + '" onclick="document.querySelector(\'[data-page=certificates]\') && document.querySelector(\'[data-page=certificates]\').click()">' +
-          '<span style="' + sYellow + '">[COMPLIANCE / ' + esc(c.docName||c.certType||'DOC') + ']</span> ' +
-          '<span style="' + sWhite + '">' + esc(vname(c.vessel)) + '</span> ' +
-          '<span style="' + (isExp ? sRed : sYellow) + '">' + (isExp ? '▼' : '▲') + ' ' + (isExp ? 'EXPIRED ' + Math.abs(days) + 'd ago' : 'DUE IN ' + days + 'd') + '</span>' +
-        '</div>');
-      });
-    } else {
-      items.push('<div class="led-stock-block" style="' + blkStyle + '" onclick="document.querySelector(\'[data-page=certificates]\') && document.querySelector(\'[data-page=certificates]\').click()">' +
-        '<span style="' + sYellow + '">[COMPLIANCE / SAFETY CERT]</span> ' +
-        '<span style="' + sWhite + 'Ocean Tug Sentinel</span> ' +
-        '<span style="' + sYellow + '">▲ DUE IN 14 DAYS</span>' +
-      '</div>');
-    }
   }
 
-  // 6. CUSTOM ITEMS
-  var customMsgs = (DB.masterConfig && Array.isArray(DB.masterConfig.customTickerMsgs) && DB.masterConfig.customTickerMsgs.length > 0)
-    ? DB.masterConfig.customTickerMsgs
-    : [{ tag:'[PORT-WATCH]', msg:'Kandla High Tide 7.2m @ 14:30 IST ▲ High Current Watch', delta:'▲ ACTIVE', type:'up' }];
-  
-  customMsgs.forEach(function(item) {
-    var noteStyle = (item.type === 'down' || item.type === 'alert') ? sRed : (item.type === 'info' ? sCyan : sGreen);
-    items.push('<div class="led-stock-block" style="' + blkStyle + '">' +
-      '<span style="' + sRed + '">' + esc(item.tag||'[CUSTOM]') + '</span> ' +
-      '<span style="' + sWhite + '">' + esc(item.msg||'') + '</span> ' +
-      '<span style="' + noteStyle + '">' + esc(item.delta||'') + '</span>' +
-    '</div>');
+  // 3. MATERIAL REQUESTS waiting for approval
+  if (config.mat) {
+    (DB.requests || []).forEach(function (r) {
+      if (!r || !/^(pending|submitted)$/i.test(String(r.status || ''))) return;
+      var urgent = /urgent|critical|high/i.test(String(r.urg || r.urgency || ''));
+      var it = block('mat-request', [[sRed, '[MAT-REQ / ' + (r.ref || r.reqNo || 'MR') + ']'], [sWhite, (r.item || r.desc || 'Material') + (r.qty ? ' × ' + r.qty + (r.unit ? ' ' + r.unit : '') : '') + ' (' + vname(r.vessel) + ')'], [urgent ? sRed : sYellow, urgent ? '▼ URGENT APPROVAL' : '▲ AWAITING APPROVAL']]);
+      (urgent ? priority : items).push(it);
+    });
+  }
+
+  // 4. OPEN DEFICIENCIES
+  if (config.def) {
+    (DB.defs || []).forEach(function (d) {
+      if (!d || /^(closed|resolved)$/i.test(String(d.status || ''))) return;
+      var sev = String(d.sev || d.severity || 'Medium');
+      var high = /high|critical|major/i.test(sev);
+      var it = block('deficiency', [[sRed, '[DEFICIENCY / ' + vname(d.vessel) + ']'], [sWhite, d.desc || d.title || 'Deficiency'], [high ? sRed : sYellow, (high ? '▼ ' : '▲ ') + sev.toUpperCase()]]);
+      (high ? priority : items).push(it);
+    });
+  }
+
+  // 5. CERTIFICATES expired or due within 30 days (DB.certs, field "expiry")
+  if (config.cert) {
+    var today0 = new Date(); today0.setHours(0, 0, 0, 0);
+    (DB.certs || []).map(function (c) {
+      if (!c || !c.expiry) return null;
+      var exp = new Date(c.expiry); if (isNaN(exp)) return null;
+      return { c: c, days: Math.round((exp - today0) / 86400000) };
+    }).filter(function (x) { return x && x.days <= 30 && x.days >= -90; })
+      .sort(function (a, b) { return a.days - b.days; })
+      .forEach(function (x) {
+        var exp = x.days < 0;
+        var it = block('certificates', [[sYellow, '[CERT / ' + vname(x.c.vessel) + ']'], [sWhite, x.c.name || 'Certificate'], [exp || x.days <= 7 ? sRed : sYellow, exp ? '▼ EXPIRED ' + Math.abs(x.days) + 'd AGO' : (x.days === 0 ? '▼ EXPIRES TODAY' : '▲ DUE IN ' + x.days + 'd')]]);
+        (exp || x.days <= 7 ? priority : items).push(it);
+      });
+  }
+
+  // 6. CUSTOM MESSAGES set by Master/Admin in the Ticker Control Desk
+  ((DB.masterConfig && Array.isArray(DB.masterConfig.customTickerMsgs)) ? DB.masterConfig.customTickerMsgs : []).forEach(function (m) {
+    if (!m || !(m.msg || m.tag)) return;
+    var st = (m.type === 'down' || m.type === 'alert') ? sRed : (m.type === 'info' ? sCyan : sGreen);
+    items.push(block(null, [[sRed, m.tag || '[NOTICE]'], [sWhite, m.msg || ''], [st, m.delta || '']]));
   });
 
-  if (!items.length) items.push('<div class="led-stock-block" style="' + blkStyle + '"><span style="' + sRed + '">[TUGWATCH INDEX]</span><span style="' + sWhite + '">5906.05</span><span style="' + sGreen + '">▲ ALL SYSTEMS OPERATIONAL</span></div>');
-  
-  // Wrap into single unit track for requestAnimationFrame
-  var singleHtml = '<div class="ticker-unit" style="display:inline-flex!important;align-items:center!important;white-space:nowrap!important;height:100%!important;">' + items.join('') + '</div>';
-  streamEl.innerHTML = singleHtml + singleHtml + singleHtml;
+  var all = priority.concat(items);
+  if (!all.length) all.push(block(null, [[sGreen, '✅ ALL CLEAR'], [sWhite, 'No overdue certificates, open deficiencies, pending requests or tasks'], [sCyan, new Date().toLocaleDateString('en-GB')]]));
 
-  // Clear CSS keyframe animation so requestAnimationFrame handles motion smoothly 60fps
+  var singleHtml = '<div class="ticker-unit" style="display:inline-flex!important;align-items:center!important;white-space:nowrap!important;height:100%!important;">' + all.join('') + '</div>';
+  streamEl.innerHTML = singleHtml + singleHtml + singleHtml;
   streamEl.style.animation = 'none';
   streamEl.style.webkitAnimation = 'none';
   streamEl.style.padding = '0';
   streamEl.style.margin = '0';
   streamEl.style.willChange = 'transform';
-
   startTickerLoop();
 }
 
 function startTickerLoop() {
   if (_tickerAnimId) cancelAnimationFrame(_tickerAnimId);
-
   var streamEl = document.getElementById('ticker-content-stream');
   if (!streamEl) return;
-
-  function step() {
-    if (!tickerIsPaused) {
+  var last = 0;
+  function step(ts) {
+    // time-based speed: same on 60Hz, 120Hz screens and slow phones
+    var dt = last ? Math.min(ts - last, 100) : 16.7; last = ts;
+    if (!tickerIsPaused && !document.hidden) {
       var speedSec = (DB.masterConfig && DB.masterConfig.tickerSpeed && !isNaN(DB.masterConfig.tickerSpeed)) ? DB.masterConfig.tickerSpeed : 30;
       var isLTR = (DB.masterConfig && DB.masterConfig.tickerDir === 'ltr');
-      
-      // Speed calculation: pixels per frame
-      var stepPx = (60 / Math.max(speedSec, 5)) * 0.95;
-
+      var pxPerSec = (60 / Math.max(speedSec, 5)) * 0.95 * 60;
+      var stepPx = pxPerSec * dt / 1000;
       var unitEl = streamEl.querySelector('.ticker-unit');
       var unitWidth = unitEl ? unitEl.offsetWidth : 1200;
-
-      if (isLTR) {
-        _tickerPos += stepPx;
-        if (_tickerPos >= 0) _tickerPos = -unitWidth;
-      } else {
-        _tickerPos -= stepPx;
-        if (Math.abs(_tickerPos) >= unitWidth) _tickerPos = 0;
-      }
-
+      if (isLTR) { _tickerPos += stepPx; if (_tickerPos >= 0) _tickerPos = -unitWidth; }
+      else { _tickerPos -= stepPx; if (Math.abs(_tickerPos) >= unitWidth) _tickerPos = 0; }
       streamEl.style.transform = 'translate3d(' + _tickerPos + 'px, 0, 0)';
-      streamEl.style.webkitTransform = 'translate3d(' + _tickerPos + 'px, 0, 0)';
     }
-
     _tickerAnimId = requestAnimationFrame(step);
   }
-
   _tickerAnimId = requestAnimationFrame(step);
 }
 
