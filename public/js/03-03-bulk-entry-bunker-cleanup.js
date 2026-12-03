@@ -359,3 +359,38 @@ window.twRemoveDemoData = twRemoveDemoData;
   };
 })();
 setInterval(function () { try { twRemoveDemoData(); } catch (e) {} }, 60000);
+
+/* ───────────── when the browser blocks pop-ups ─────────────
+   Firefox/Chrome can be told "don't allow this site to show dialogs". After that every
+   confirm() answers "No" instantly and alert() shows nothing, so Delete / Remove buttons
+   silently did nothing. If a confirm comes back "No" faster than a person could click, we ask
+   again in our own window and, on OK, repeat the click that started it. */
+(function () {
+  var nativeConfirm = window.confirm.bind(window), nativeAlert = window.alert.bind(window);
+  var lastEl = null, lastAt = 0, allowOnce = false;
+  document.addEventListener('click', function (e) { var el = e.target && e.target.closest && e.target.closest('button,a,[onclick],input[type=checkbox]'); if (el) { lastEl = el; lastAt = Date.now(); } }, true);
+  function box(msg, withCancel, onOk) {
+    var old = document.getElementById('tw-confirm'); if (old) old.remove();
+    var m = document.createElement('div'); m.id = 'tw-confirm'; m.className = 'overlay on'; m.style.zIndex = 2147483000;
+    m.innerHTML = '<div class="modal" style="max-width:440px"><div style="white-space:pre-wrap;font-size:13.5px;line-height:1.5;margin:4px 0 16px">' + twEsc(String(msg == null ? '' : msg)) + '</div>'
+      + '<div style="display:flex;justify-content:flex-end;gap:8px">' + (withCancel ? '<button class="btn btn-outline" id="tw-confirm-no">Cancel</button>' : '') + '<button class="btn btn-primary" id="tw-confirm-yes">OK</button></div></div>';
+    document.body.appendChild(m);
+    var yes = m.querySelector('#tw-confirm-yes'), no = m.querySelector('#tw-confirm-no');
+    yes.onclick = function () { m.remove(); if (onOk) onOk(); };
+    if (no) no.onclick = function () { m.remove(); };
+    setTimeout(function () { yes.focus(); }, 30);
+  }
+  window.confirm = function (msg) {
+    if (allowOnce) { allowOnce = false; return true; }
+    var t = Date.now(), r = nativeConfirm(msg);
+    if (r || Date.now() - t > 40) return r;          // a real answer from the person
+    var el = lastEl, recent = Date.now() - lastAt < 1500;
+    if (!el || !recent) return r;                       // not started by a click: keep "No"
+    box(msg, true, function () { if (el.isConnected) { allowOnce = true; try { el.click(); } finally { allowOnce = false; } } else toast('The list changed — please click again', 'var(--warn)'); });
+    return false;
+  };
+  window.alert = function (msg) {
+    var t = Date.now(); nativeAlert(msg);
+    if (Date.now() - t < 40) box(msg, false);           // blocked: show it in the page instead
+  };
+})();
