@@ -1669,7 +1669,7 @@ window.toggleSelectAll = toggleSelectAll;
 function onRowSelectToggle(checkbox, col, id) {
   if (TW_SELECTION.col && TW_SELECTION.col !== col) {
     TW_SELECTION.ids.clear();
-    document.querySelectorAll('.tw-chk-row[data-col!="' + col + '"], .tw-chk-master').forEach(function(cb){ cb.checked = false; });
+    document.querySelectorAll('.tw-chk-row, .tw-chk-master').forEach(function(cb){ if (cb.classList.contains('tw-chk-master') || cb.getAttribute('data-col') !== col) cb.checked = false; });
   }
   TW_SELECTION.col = col;
   if (checkbox.checked) {

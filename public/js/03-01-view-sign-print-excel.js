@@ -304,7 +304,7 @@ function twCLState() {
 function twCLFromVessel(vid) {
   var st = twCLState(), v = (DB.vessels || []).filter(function (x) { return x.id === vid; })[0];
   if (!v) return;
-  st.vesselId = v.id; st.vesselName = v.name || ''; st.flag = v.flag || st.flag || 'Indian'; st.imo = v.imo || '';
+  st.vesselId = v.id; st.vesselName = v.name || ''; st.flag = v.flag || st.flag || 'Indian'; st.imo = v.officialNo || v.regNum || v.imo || '';
   st.rows = (DB.crew || []).filter(function (c) { return c && (c.vessel === v.id || c.vessel === v.name); }).map(function (c) {
     return { name: c.name || '', rank: c.role || '', nat: c.nationality || 'Indian', cdc: c.cdc || c.passport || '', indos: c.indos || '', dob: c.dob || '', son: c.son || '', rem: '' };
   });
@@ -327,7 +327,7 @@ function renderCrewListPrintPage() {
     + '<div class="data-card" style="padding:14px;margin-bottom:12px"><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px">'
     + '<div class="fg"><label class="fl">Company letterhead</label><select class="fi" onchange="twCLSet(\'companyId\',this.value)">' + twCompanyOptions(st.companyId) + '</select></div>'
     + '<div class="fg"><label class="fl">Load from vessel</label><select class="fi" onchange="if(this.value){twCLFromVessel(this.value);renderCrewListPrintPage();}">' + vOpts + '</select></div>'
-    + inp('vesselName', 'Vessel name (as printed)') + inp('flag', 'Flag') + inp('imo', 'IMO / Official No.') + inp('date', 'Date', 'date')
+    + inp('vesselName', 'Vessel name (as printed)') + inp('flag', 'Flag') + inp('imo', 'Official No.') + inp('date', 'Date', 'date')
     + inp('from', 'Port of departure') + inp('to', 'Port of arrival') + inp('voyage', 'Voyage / Ref no.') + inp('title', 'Document title') + inp('master', 'Master’s name')
     + '<div class="fg"><label class="fl">Signatory</label><select class="fi" onchange="twCLSet(\'sigId\',this.value)">' + twSignatoryOptions(st.sigId) + '</select></div>'
     + '<div class="fg" style="display:flex;align-items:flex-end;gap:10px"><label style="display:flex;gap:6px;align-items:center;font-size:12px"><input type="checkbox" ' + (st.stamp ? 'checked' : '') + ' onchange="twCLSet(\'stamp\',this.checked)"/> Company stamp</label>'

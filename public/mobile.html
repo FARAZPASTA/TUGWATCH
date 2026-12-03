@@ -1,0 +1,1873 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#060D1A">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>TugWatch — Marine Fleet Operations OS</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230284C7' stroke-width='2'%3E%3Cpath d='M2 19c2 1 4 1 6-1 2-2 4-2 6 0 2 2 4 2 6 0 1-.5 1.5-.7 2-1'/%3E%3Cpath d='M3 15l1.5-4h15l1.5 4c-.5 1.5-1.5 2.5-3 2.5H6c-1.5 0-2.5-1-3-2.5z' fill='%230284C7'/%3E%3Cpath d='M7 11V6a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v5'/%3E%3Cpath d='M12 2v3'/%3E%3C/svg%3E">
+<link rel="manifest" href="manifest.json">
+
+<!-- Local Offline Vendor SDKs with Fallbacks -->
+<script src="vendor/firebase-app-compat.js" onerror="this.onerror=null;this.src='https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js'"></script>
+<script src="vendor/firebase-auth-compat.js" onerror="this.onerror=null;this.src='https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js'"></script>
+<script src="vendor/firebase-database-compat.js" onerror="this.onerror=null;this.src='https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js'"></script>
+<script src="vendor/jszip.min.js" onerror="this.onerror=null;this.src='https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js'"></script>
+
+<style>
+:root {
+  --bg-main: #060D1A;
+  --bg-card: #0D1B2E;
+  --bg-card-hover: #132742;
+  --bg-card-sub: #172C4B;
+  --accent: #0284C7;
+  --accent-light: #38BDF8;
+  --accent-dim: rgba(2, 132, 199, 0.16);
+  --border: rgba(255, 255, 255, 0.09);
+  --border-active: rgba(56, 189, 248, 0.45);
+  --text-main: #F8FAFC;
+  --text-muted: #94A3B8;
+  --text-dim: #64748B;
+  --ok: #10B981;
+  --ok-dim: rgba(16, 185, 129, 0.16);
+  --warn: #F59E0B;
+  --warn-dim: rgba(245, 158, 11, 0.16);
+  --err: #EF4444;
+  --err-dim: rgba(239, 68, 68, 0.16);
+  --radius-lg: 14px;
+  --radius-md: 10px;
+  --radius-sm: 6px;
+  --nav-height: 64px;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* 100% UNLOCKED, NATURAL DOCUMENT VERTICAL SCROLLING */
+html {
+  overflow-x: hidden;
+  overflow-y: auto;
+  height: auto;
+  min-height: 100%;
+  -webkit-text-size-adjust: 100%;
+  background-color: var(--bg-main);
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Inter", sans-serif;
+  background-color: var(--bg-main);
+  color: var(--text-main);
+  min-height: 100vh;
+  min-height: 100dvh;
+  overflow-x: hidden;
+  overflow-y: visible;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+}
+
+button, a, .nav-item, .feed-box, .action-btn, .filter-chip, .fleet-card, .cert-row, .crew-card, .stat-card {
+  touch-action: manipulation;
+  cursor: pointer;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+#app-root {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+  width: 100%;
+  position: relative;
+  transition: max-width 0.3s ease, margin 0.3s ease;
+}
+
+/* PERMANENT RESPONSIVE DESKTOP & MOBILE FLUID LAYOUT */
+
+/* TOP APP HEADER */
+header#main-header {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  background: rgba(6, 13, 26, 0.94);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border-bottom: 1px solid var(--border);
+  padding: calc(10px + var(--safe-top)) 16px 10px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.brand-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+}
+
+.brand-icon {
+  width: 38px;
+  height: 38px;
+  background: linear-gradient(135deg, #0284c7, #0369a1);
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 12px rgba(2, 132, 199, 0.35);
+  flex-shrink: 0;
+}
+
+.brand-icon svg {
+  width: 22px;
+  height: 22px;
+  stroke: #fff;
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.brand-text h1 {
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -0.3px;
+  color: var(--text-main);
+  line-height: 1.1;
+}
+
+.brand-text span {
+  font-size: 10px;
+  color: var(--accent-light);
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+}
+
+.header-widgets {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.header-pill {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 20px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.header-pill b {
+  color: var(--text-main);
+}
+
+.status-badge {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 20px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid var(--border);
+  cursor: pointer;
+  transition: transform 0.15s;
+}
+
+.status-badge:active { transform: scale(0.96); }
+
+.status-badge.online {
+  background: var(--ok-dim);
+  color: var(--ok);
+  border-color: rgba(16, 185, 129, 0.35);
+}
+
+.status-badge.offline {
+  background: var(--err-dim);
+  color: var(--err);
+  border-color: rgba(239, 68, 68, 0.35);
+}
+
+.officer-login-btn {
+  background: rgba(2, 132, 199, 0.15);
+  color: #38bdf8;
+  border: 1px solid rgba(2, 132, 199, 0.45);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 5px 11px;
+  border-radius: 20px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+}
+
+.officer-login-btn:hover {
+  background: rgba(2, 132, 199, 0.28);
+  border-color: #0284c7;
+  box-shadow: 0 0 10px rgba(2, 132, 199, 0.35);
+}
+
+.officer-login-btn .officer-caret {
+  font-size: 9px;
+  opacity: 0.8;
+}
+
+.notif-badge-count {
+  background: #EF4444;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 10px;
+  min-width: 14px;
+  text-align: center;
+  box-shadow: 0 0 8px rgba(239, 68, 68, 0.6);
+  display: inline-block;
+  line-height: 1.3;
+}
+
+/* GLOWING LED ALERT MARQUEE TICKER */
+#alert-ticker-strip {
+  background: #02060D;
+  border-bottom: 1px solid rgba(56, 189, 248, 0.3);
+  padding: 8px 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  overflow: hidden;
+  white-space: nowrap;
+  box-shadow: inset 0 0 16px rgba(0,0,0,0.8);
+}
+
+.ticker-tag {
+  background: linear-gradient(135deg, #dc2626, #b91c1c);
+  color: #FFF;
+  font-size: 10px;
+  font-weight: 900;
+  padding: 3px 8px;
+  border-radius: 4px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  flex-shrink: 0;
+  box-shadow: 0 0 10px rgba(220, 38, 38, 0.6);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.ticker-pulse-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #00ff41;
+  box-shadow: 0 0 6px #00ff41;
+  animation: pulse-green 1.5s infinite;
+}
+
+@keyframes pulse-green {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.4; transform: scale(0.8); }
+}
+
+.ticker-scroll-container {
+  flex: 1;
+  overflow: hidden;
+  position: relative;
+}
+
+.ticker-text {
+  font-family: "SF Mono", "Consolas", "Courier New", monospace;
+  font-size: 11.5px;
+  color: #38BDF8;
+  letter-spacing: 0.5px;
+  white-space: nowrap;
+  display: inline-block;
+  animation: ticker-roll 32s linear infinite;
+}
+
+@keyframes ticker-roll {
+  0%   { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+
+.ticker-edit-btn {
+  background: transparent;
+  border: 1px solid rgba(56, 189, 248, 0.4);
+  color: #38BDF8;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+/* MAIN CONTENT HUB */
+main#content-hub {
+  flex: 1;
+  padding: 16px;
+  padding-bottom: calc(var(--nav-height) + var(--safe-bottom) + 30px);
+  max-width: 1360px;
+  margin: 0 auto;
+  width: 100%;
+}
+
+.tab-view {
+  display: none;
+  animation: fadeIn 0.18s ease-out;
+}
+
+.tab-view.active {
+  display: block;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* MORNING DISPATCH BANNER */
+.dispatch-banner {
+  background: linear-gradient(135deg, #0d233e 0%, #091728 100%);
+  border: 1px solid rgba(56, 189, 248, 0.25);
+  border-radius: var(--radius-lg);
+  padding: 14px 18px;
+  margin-bottom: 16px;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.dispatch-info {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.dispatch-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: rgba(37, 211, 102, 0.15);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  color: #25D366;
+  flex-shrink: 0;
+}
+
+.dispatch-title {
+  font-size: 14px;
+  font-weight: 800;
+  color: #FFFFFF;
+}
+
+.dispatch-sub {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.dispatch-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.btn-dispatch {
+  padding: 8px 14px;
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 700;
+  border: none;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.15s;
+}
+
+.btn-dispatch-wa {
+  background: #25D366;
+  color: #FFF;
+  box-shadow: 0 2px 10px rgba(37, 211, 102, 0.3);
+}
+
+.btn-dispatch-sec {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-main);
+  border: 1px solid var(--border);
+}
+
+.btn-dispatch:active {
+  transform: scale(0.96);
+}
+
+/* KPI CARDS */
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.kpi-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 14px 16px;
+  position: relative;
+  overflow: hidden;
+  box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+}
+
+.kpi-card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: var(--accent);
+}
+
+.kpi-card.warn::before { background: var(--warn); }
+.kpi-card.err::before { background: var(--err); }
+.kpi-card.ok::before { background: var(--ok); }
+
+.kpi-label {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: var(--text-muted);
+  margin-bottom: 4px;
+}
+
+.kpi-val {
+  font-size: 28px;
+  font-weight: 800;
+  color: var(--text-main);
+  line-height: 1.1;
+}
+
+.kpi-sub {
+  font-size: 11px;
+  color: var(--text-dim);
+  margin-top: 4px;
+}
+
+/* SECTION TITLES */
+.sec-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 22px 0 10px 0;
+}
+
+.sec-title {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--accent-light);
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-left: 3px solid var(--accent);
+  padding-left: 8px;
+}
+
+.sec-action {
+  font-size: 11px;
+  color: var(--accent-light);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* ACTION CENTER */
+.action-center-box {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  margin-bottom: 18px;
+  overflow: hidden;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.22);
+}
+
+.action-center-top {
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--bg-card-sub);
+}
+
+.action-center-heading {
+  font-size: 13px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.action-item-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 18px;
+  border-bottom: 1px solid rgba(255,255,255,0.05);
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.action-item-row:last-child {
+  border-bottom: none;
+}
+
+.action-item-row:active, .action-item-row:hover {
+  background: var(--bg-card-hover);
+}
+
+.action-icon {
+  font-size: 18px;
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  background: rgba(255,255,255,0.05);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.action-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.action-text {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-main);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.action-tag {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--warn);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-top: 2px;
+}
+
+/* FLEET CARD */
+.fleet-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 18px;
+  margin-bottom: 18px;
+  border-left: 4px solid var(--ok);
+  box-shadow: 0 4px 16px rgba(0,0,0,0.22);
+}
+
+.fleet-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.fleet-name {
+  font-size: 17px;
+  font-weight: 800;
+  color: #FFFFFF;
+}
+
+.fleet-chips-wrap {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 12px 0 16px 0;
+}
+
+.fleet-chip {
+  background: var(--bg-card-sub);
+  border: 1px solid var(--border);
+  padding: 4px 10px;
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.fleet-chip.hi {
+  color: var(--accent-light);
+  border-color: rgba(56, 189, 248, 0.35);
+}
+
+.fleet-actions-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  border-top: 1px solid rgba(255,255,255,0.06);
+  padding-top: 14px;
+}
+
+.btn-fleet-action {
+  padding: 8px 14px;
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 700;
+  border: none;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.btn-fleet-primary { background: var(--accent); color: #FFF; }
+.btn-fleet-outline { background: var(--bg-card-sub); color: var(--text-main); border: 1px solid var(--border); }
+
+/* FEEDS MASTER GRID */
+.feeds-master-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 14px;
+  margin-bottom: 22px;
+}
+
+.feed-box {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 14px 16px;
+  box-shadow: 0 2px 10px rgba(0,0,0,0.18);
+  display: flex;
+  flex-direction: column;
+}
+
+.feed-box-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+  border-bottom: 1px solid rgba(255,255,255,0.06);
+  padding-bottom: 8px;
+}
+
+.feed-box-title {
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+  color: var(--text-main);
+  letter-spacing: 0.5px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.feed-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 0;
+  border-bottom: 1px solid rgba(255,255,255,0.04);
+  font-size: 12px;
+}
+
+.feed-row:last-child {
+  border-bottom: none;
+}
+
+.chip-tag {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  display: inline-block;
+}
+
+.tag-ok { background: var(--ok-dim); color: var(--ok); border: 1px solid rgba(16,185,129,0.3); }
+.tag-warn { background: var(--warn-dim); color: var(--warn); border: 1px solid rgba(245,158,11,0.3); }
+.tag-err { background: var(--err-dim); color: var(--err); border: 1px solid rgba(239,68,68,0.3); }
+.tag-accent { background: var(--accent-dim); color: var(--accent-light); border: 1px solid rgba(2,132,199,0.3); }
+
+/* MODULES GRID */
+.modules-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.module-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 12px 10px;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.15s;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.module-card:hover, .module-card:active {
+  background: var(--bg-card-hover);
+  border-color: var(--accent);
+  transform: translateY(-2px);
+}
+
+.module-icon {
+  font-size: 22px;
+}
+
+.module-name {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.module-badge {
+  font-size: 9px;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 10px;
+  background: var(--bg-card-sub);
+  color: var(--accent-light);
+}
+
+/* BOTTOM NAVIGATION */
+nav#bottom-nav-bar {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: calc(var(--nav-height) + var(--safe-bottom));
+  background: rgba(6, 13, 26, 0.96);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border-top: 1px solid var(--border);
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-around;
+  padding-top: 8px;
+  padding-bottom: var(--safe-bottom);
+  z-index: 100;
+  box-shadow: 0 -4px 20px rgba(0,0,0,0.5);
+}
+
+.nav-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  color: var(--text-dim);
+  font-size: 10px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 0.15s;
+}
+
+.nav-item.active {
+  color: var(--accent-light);
+}
+
+.nav-item svg {
+  width: 22px;
+  height: 22px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 2;
+  margin-bottom: 3px;
+}
+
+/* BOTTOM SHEET MODALS */
+.sheet-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.72);
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+  z-index: 200;
+  display: none;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.sheet-overlay.active {
+  display: block;
+  opacity: 1;
+}
+
+.bottom-drawer {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  max-width: 720px;
+  margin: 0 auto;
+  max-height: 88vh;
+  background: var(--bg-card);
+  border-top-left-radius: 24px;
+  border-top-right-radius: 24px;
+  border-top: 1px solid var(--border-active);
+  z-index: 201;
+  display: flex;
+  flex-direction: column;
+  transform: translateY(100%);
+  transition: transform 0.26s cubic-bezier(0.32, 1, 0.23, 1);
+  box-shadow: 0 -10px 40px rgba(0,0,0,0.6);
+  padding-bottom: calc(16px + var(--safe-bottom));
+}
+
+.sheet-overlay.active .bottom-drawer {
+  transform: translateY(0);
+}
+
+.drawer-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--border);
+}
+
+.drawer-title {
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--text-main);
+}
+
+.drawer-close {
+  background: var(--bg-card-sub);
+  border: none;
+  color: var(--text-muted);
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.drawer-body {
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 18px 20px;
+  flex: 1;
+}
+
+.search-bar {
+  width: 100%;
+  padding: 10px 14px;
+  background: var(--bg-card-sub);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  color: var(--text-main);
+  font-size: 13px;
+  margin-bottom: 14px;
+}
+
+.search-bar:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+#toast-popup {
+  position: fixed;
+  bottom: calc(var(--nav-height) + var(--safe-bottom) + 14px);
+  left: 50%;
+  transform: translateX(-50%) translateY(20px);
+  background: #0284C7;
+  color: #fff;
+  padding: 8px 18px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 700;
+  box-shadow: 0 4px 18px rgba(0,0,0,0.4);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s, transform 0.2s;
+  z-index: 999;
+  white-space: nowrap;
+}
+
+/* TOP MULTI-VESSEL FLEET SELECTOR BAR */
+#vessel-switcher-bar {
+  background: rgba(13, 27, 46, 0.95);
+  border-bottom: 1px solid var(--border);
+  padding: 8px 12px;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  position: sticky;
+  top: 54px;
+  z-index: 90;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+.vessel-selector-scroll {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  white-space: nowrap;
+}
+.vessel-pill {
+  padding: 6px 14px;
+  border-radius: 20px;
+  background: var(--bg-card-sub);
+  border: 1px solid var(--border);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+.vessel-pill.active {
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent-light);
+  box-shadow: 0 2px 10px rgba(2, 132, 199, 0.4);
+}
+.vessel-pill-badge {
+  font-size: 9px;
+  padding: 1px 6px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.25);
+  text-transform: uppercase;
+}
+.vessel-pill.add-vessel-btn {
+  background: transparent;
+  border: 1px dashed var(--border-active);
+  color: var(--accent-light);
+}
+
+/* FLOATING ACTION BUTTON (+) */
+.fab-btn {
+  position: fixed;
+  right: 18px;
+  bottom: calc(var(--nav-height) + var(--safe-bottom) + 16px);
+  width: 54px;
+  height: 54px;
+  border-radius: 27px;
+  background: linear-gradient(135deg, #0284C7, #0369A1);
+  color: #fff;
+  border: 2px solid rgba(255, 255, 255, 0.2);
+  box-shadow: 0 6px 24px rgba(2, 132, 199, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+  font-weight: 800;
+  cursor: pointer;
+  z-index: 150;
+  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease;
+}
+.fab-btn:active {
+  transform: scale(0.92);
+}
+
+/* NOTIFICATION BELL BUTTON */
+.notif-btn {
+  background: var(--bg-card-sub);
+  border: 1px solid var(--border);
+  color: var(--text-main);
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  cursor: pointer;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.notif-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ok);
+  display: inline-block;
+}
+
+/* QUICK ACTION SHEETS */
+.quick-actions-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.quick-action-item {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px;
+  background: var(--bg-card-sub);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.quick-action-item:active {
+  background: var(--bg-card-hover);
+}
+.quick-action-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  flex-shrink: 0;
+}
+
+/* IN-APP DOCUMENT VIEWER */
+.doc-viewer-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-bottom: 12px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.viewer-btn {
+  padding: 5px 10px;
+  border-radius: 6px;
+  background: var(--bg-card-sub);
+  border: 1px solid var(--border);
+  color: var(--text-main);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.viewer-btn.btn-share-wa {
+  background: #25D366;
+  color: #000;
+  border: none;
+}
+.doc-viewer-canvas-wrap {
+  background: #020710;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 16px;
+  overflow: auto;
+  max-height: 55vh;
+  display: flex;
+  justify-content: center;
+}
+.doc-official-sheet {
+  background: #0B192C;
+  border: 2px solid var(--accent);
+  border-radius: 12px;
+  padding: 20px;
+  width: 100%;
+  max-width: 580px;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+  position: relative;
+  transition: transform 0.2s ease;
+}
+.doc-seal-badge {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  background: rgba(2, 132, 199, 0.2);
+  border: 1px solid var(--accent-light);
+  color: var(--accent-light);
+  font-size: 9px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 12px;
+  letter-spacing: 0.5px;
+}
+.doc-header-block {
+  text-align: center;
+  padding-bottom: 14px;
+  margin-bottom: 14px;
+  border-bottom: 2px solid var(--border-active);
+}
+.doc-gov-title {
+  font-size: 14px;
+  font-weight: 900;
+  color: var(--accent-light);
+  letter-spacing: 1px;
+}
+.doc-sub-title {
+  font-size: 10px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+.doc-main-title {
+  font-size: 16px;
+  font-weight: 800;
+  color: #fff;
+  margin-top: 8px;
+}
+.doc-docket-no {
+  font-size: 10px;
+  color: var(--text-dim);
+  margin-top: 4px;
+  font-family: monospace;
+}
+.doc-data-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  font-size: 11px;
+  margin-bottom: 16px;
+}
+.doc-field {
+  background: rgba(255,255,255,0.03);
+  padding: 8px 10px;
+  border-radius: 6px;
+}
+.doc-field span {
+  display: block;
+  font-size: 9px;
+  color: var(--text-muted);
+}
+.doc-endorsement-box {
+  background: rgba(255,255,255,0.02);
+  border: 1px dashed var(--border);
+  padding: 12px;
+  border-radius: 8px;
+}
+
+/* DASHBOARD WIDGETS */
+.widget-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+@media (max-width: 480px) {
+  .widget-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.widget-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 14px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  cursor: pointer;
+}
+.fuel-gauge-ring {
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  background: conic-gradient(var(--ok) 0% 70%, rgba(255,255,255,0.1) 70% 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.fuel-gauge-inner {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--bg-card);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--ok);
+}
+</style>
+</head>
+<body>
+
+<div id="app-root">
+
+  <!-- TOP APP HEADER WITH LIVE TIDES, CLOCK, SYNC & SAFARI PREVIEW TOGGLE -->
+  <header id="main-header">
+    <div class="brand-wrap" onclick="switchTab('dashboard')">
+      <div class="brand-icon">
+        <svg viewBox="0 0 24 24">
+          <path d="M2 19c2 1 4 1 6-1 2-2 4-2 6 0 2 2 4 2 6 0 1-.5 1.5-.7 2-1"/>
+          <path d="M3 15l1.5-4h15l1.5 4c-.5 1.5-1.5 2.5-3 2.5H6c-1.5 0-2.5-1-3-2.5z" fill="rgba(255,255,255,0.2)"/>
+          <path d="M7 11V6a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v5"/>
+          <path d="M12 2v3"/>
+          <circle cx="12" cy="2" r="1" fill="#fff"/>
+        </svg>
+      </div>
+      <div class="brand-text">
+        <h1>TugWatch</h1>
+        <span>Marine Fleet Operations OS</span>
+      </div>
+    </div>
+
+    <div class="header-widgets">
+      <div class="header-pill" id="live-clock-pill">
+        <span id="live-clock-text">12:28:45 Sun, 20 Sep 2026</span>
+      </div>
+
+      <div id="cloud-sync-pill" class="status-badge online" onclick="syncWithCloud()" title="Click to refresh from Shore Cloud">
+        <span id="cloud-sync-dot">🟢</span>
+        <span id="cloud-sync-lbl">Shore Synced</span>
+      </div>
+
+      <!-- OFFICER AUTHENTICATION & LOGIN BUTTON -->
+      <button class="officer-login-btn" id="officer-login-btn" onclick="openLoginModal()" title="Officer Sign-In &amp; Authentication (Login Modal)">
+        <span id="officer-avatar">🔐</span>
+        <span id="officer-name-display">Login</span>
+        <span class="officer-caret">▼</span>
+      </button>
+
+      <!-- FLEET ALERTS & NOTIFICATION CENTER -->
+      <button class="notif-btn" id="notif-bell-btn" onclick="openNotificationCenter()" title="Fleet Alerts &amp; Notification Center">
+        🔔 <span id="notif-badge-pill" class="notif-badge-count">3</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- TOP MULTI-VESSEL FLEET SELECTOR BAR -->
+  <div id="vessel-switcher-bar"></div>
+
+  <!-- GLOWING LED ALERT MARQUEE TICKER -->
+  <div id="alert-ticker-strip">
+    <div class="ticker-tag">
+      <span class="ticker-pulse-dot"></span>
+      <span>ALERT TICKER</span>
+    </div>
+    <div class="ticker-scroll-container">
+      <div class="ticker-text" id="ticker-live-text">
+        [KANDLA HIGH TIDE] 7.2m @ 14:30 IST ▲ High Current Watch ▲ ACTIVE &nbsp;&nbsp;&nbsp;•&nbsp;&nbsp;&nbsp; [TASK &rarr; FLEET MANAGER] Urgent Voyage Clearance &nbsp;&nbsp;&nbsp;•&nbsp;&nbsp;&nbsp; [SAARVIN 1 / HSD] 35,000 L ▲ 70% ROB (+2.4%) &nbsp;&nbsp;&nbsp;•&nbsp;&nbsp;&nbsp; [SIKKA SPM] Vessel Assist Operational &nbsp;&nbsp;&nbsp;•&nbsp;&nbsp;&nbsp; [WEATHER] Wind WSW 14 kts, Swell 1.2m, Visibility 8 NM &nbsp;&nbsp;&nbsp;•&nbsp;&nbsp;&nbsp; [CREW PAYROLL] 4 Records Pending Approval for Sep-2026
+      </div>
+    </div>
+    <button class="ticker-edit-btn" onclick="openTickerModal()">⚙️ Edit Alert Ticker</button>
+  </div>
+
+  <!-- MAIN SCROLL CONTENT - 100% NATURAL SCROLL -->
+  <main id="content-hub">
+
+    <!-- TAB 1: OPERATIONS DASHBOARD -->
+    <div id="view-dashboard" class="tab-view active">
+
+      <div class="dispatch-banner">
+        <div class="dispatch-info">
+          <div class="dispatch-icon">📲</div>
+          <div>
+            <div class="dispatch-title">Fleet Operations Dispatch &amp; Morning Briefing</div>
+            <div class="dispatch-sub">1-Click compiled WhatsApp dispatch of all active vessels, fuel ROB, crew on duty &amp; certificate warnings</div>
+          </div>
+        </div>
+        <div class="dispatch-actions">
+          <button class="btn-dispatch btn-dispatch-wa" onclick="sendWhatsAppFleetBrief()">
+            <span>📲</span> 1-Click WhatsApp Fleet Briefing
+          </button>
+          <button class="btn-dispatch btn-dispatch-sec" onclick="openTouchHistoryModal()">
+            <span>📜</span> Master Touch &amp; Audit Log
+          </button>
+          <button class="btn-dispatch btn-dispatch-sec" onclick="broadcastCertExpiries()">
+            <span>🚨</span> Cert Expiry Broadcast
+          </button>
+          <button class="btn-dispatch btn-dispatch-sec" onclick="exportBackupJSON()">
+            <span>☁️</span> 1-Click Cloud &amp; Local Backup
+          </button>
+        </div>
+      </div>
+
+      <!-- QUICK DATA-ENTRY & MARITIME LOGGING STATION -->
+      <div class="action-center-box" style="margin-bottom:14px;background:linear-gradient(135deg, rgba(2,132,199,0.12), rgba(15,23,42,0.85));border:1px solid rgba(2,132,199,0.35);padding:14px">
+        <div class="action-center-top" style="margin-bottom:8px">
+          <div class="action-center-heading">
+            <span style="font-size:15px;font-weight:800;color:#fff">✍️ Marine Operations Data-Entry &amp; Logging Station</span>
+          </div>
+          <span style="font-size:10px;font-weight:700;color:var(--accent-light);background:rgba(2,132,199,0.2);padding:2px 8px;border-radius:10px">ACTIVE DESK</span>
+        </div>
+        <div style="font-size:11px;color:var(--text-muted);margin-bottom:12px">
+          Feed shipboard operational records directly into the live vessel database — bunkering intake, cash expenses, and marine logbook journal:
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(135px, 1fr));gap:8px">
+          <button class="btn-dispatch" style="background:rgba(2,132,199,0.2);border:1px solid var(--accent);color:#fff;justify-content:center;font-size:12px;padding:9px 6px;font-weight:700" onclick="openAddBunkerModal()">
+            ⛽ <b>Feed Diesel (BDN)</b>
+          </button>
+          <button class="btn-dispatch" style="background:rgba(16,185,129,0.18);border:1px solid rgba(16,185,129,0.5);color:#fff;justify-content:center;font-size:12px;padding:9px 6px;font-weight:700" onclick="openAddExpenseModal()">
+            💵 <b>Feed Cash Expense</b>
+          </button>
+          <button class="btn-dispatch" style="background:rgba(245,158,11,0.18);border:1px solid rgba(245,158,11,0.5);color:#fff;justify-content:center;font-size:12px;padding:9px 6px;font-weight:700" onclick="openAddLogbookModal()">
+            ✍️ <b>Write Ship Log</b>
+          </button>
+          <button class="btn-dispatch" style="background:rgba(139,92,246,0.18);border:1px solid rgba(139,92,246,0.5);color:#fff;justify-content:center;font-size:12px;padding:9px 6px;font-weight:700" onclick="openExpensesLedgerModal()">
+            📊 <b>Expense Ledger</b>
+          </button>
+        </div>
+      </div>
+
+      <!-- 4 KPI METRIC COUNTERS -->
+      <div class="kpi-grid">
+        <div class="kpi-card ok" onclick="switchTab('vessels')">
+          <div class="kpi-label">Total Vessels</div>
+          <div class="kpi-val" id="kpi-val-vessels">2</div>
+          <div class="kpi-sub">Active in fleet</div>
+        </div>
+        <div class="kpi-card warn" onclick="switchTab('certs')">
+          <div class="kpi-label">Expiring &le; 30 Days</div>
+          <div class="kpi-val" id="kpi-val-expiring">0</div>
+          <div class="kpi-sub">Documents due</div>
+        </div>
+        <div class="kpi-card ok" onclick="openDeficienciesModal()" style="cursor:pointer">
+          <div class="kpi-label">Open Deficiencies</div>
+          <div class="kpi-val" id="kpi-val-defs">0</div>
+          <div class="kpi-sub">Require action</div>
+        </div>
+        <div class="kpi-card ok" onclick="switchTab('crew')">
+          <div class="kpi-label">Crew Registered</div>
+          <div class="kpi-val" id="kpi-val-crew">4</div>
+          <div class="kpi-sub">All crew on roster</div>
+        </div>
+      </div>
+
+      <!-- GLANCEABLE DASHBOARD WIDGETS -->
+      <div class="widget-grid">
+        <div class="widget-card" onclick="openQuickSoundingModal()">
+          <div class="fuel-gauge-ring" id="widget-fuel-ring">
+            <div class="fuel-gauge-inner" id="widget-fuel-percent">70%</div>
+          </div>
+          <div>
+            <div style="font-size:11px;color:var(--text-muted);font-weight:700">FUEL LEVEL &bull; <span id="widget-vessel-name">SAARVIN 1</span></div>
+            <div style="font-size:18px;font-weight:800;color:#fff;margin:2px 0" id="widget-fuel-rob">35.0 KL</div>
+            <div style="font-size:10px;color:var(--ok)">● Autonomy ~24 Days &bull; Tap to Log</div>
+          </div>
+        </div>
+        <div class="widget-card" onclick="switchTab('certs')">
+          <div class="quick-action-icon" style="background:rgba(245,158,11,0.15);color:#fbbf24;font-size:22px">📜</div>
+          <div>
+            <div style="font-size:11px;color:var(--text-muted);font-weight:700">STATUTORY CERTS RADAR</div>
+            <div style="font-size:18px;font-weight:800;color:#fff;margin:2px 0"><span id="widget-certs-count">44</span> Monitored</div>
+            <div style="font-size:10px;color:var(--accent-light)">0 Overdue &bull; All Clear ✓</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ACTION CENTER -->
+      <div class="action-center-box">
+        <div class="action-center-top">
+          <div class="action-center-heading">
+            <span>🎯 Action Center — Today</span>
+          </div>
+          <span id="action-items-badge" style="font-size:11px;font-weight:700;color:var(--warn)">4 item(s) need attention</span>
+        </div>
+        <div id="action-items-list">
+          <div class="action-item-row" onclick="switchTab('crew')">
+            <div class="action-icon">💰</div>
+            <div class="action-body">
+              <div class="action-text">Capt. Rahim Ansari — salary unpaid for 2026-09</div>
+              <div class="action-tag">PAYROLL</div>
+            </div>
+            <span style="color:var(--text-dim)">&rarr;</span>
+          </div>
+          <div class="action-item-row" onclick="switchTab('crew')">
+            <div class="action-icon">💰</div>
+            <div class="action-body">
+              <div class="action-text">Er. Santosh Sharma — salary unpaid for 2026-09</div>
+              <div class="action-tag">PAYROLL</div>
+            </div>
+            <span style="color:var(--text-dim)">&rarr;</span>
+          </div>
+          <div class="action-item-row" onclick="switchTab('crew')">
+            <div class="action-icon">💰</div>
+            <div class="action-body">
+              <div class="action-text">Rajesh Jha — salary unpaid for 2026-09</div>
+              <div class="action-tag">PAYROLL</div>
+            </div>
+            <span style="color:var(--text-dim)">&rarr;</span>
+          </div>
+          <div class="action-item-row" onclick="switchTab('crew')">
+            <div class="action-icon">💰</div>
+            <div class="action-body">
+              <div class="action-text">Dilip Vaghela — salary unpaid for 2026-09</div>
+              <div class="action-tag">PAYROLL</div>
+            </div>
+            <span style="color:var(--text-dim)">&rarr;</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- ACTIVE FLEET MATRIX (M.V. SAARVIN 1 SPECS) -->
+      <div class="sec-header">
+        <div class="sec-title" id="active-fleet-matrix-title">🚢 Active Vessel Overview: M.V. SAARVIN 1</div>
+        <span class="sec-action" onclick="switchTab('vessels')">All Vessels &rarr;</span>
+      </div>
+
+      <div class="fleet-card" id="dashboard-active-vessel-card">
+        <div class="fleet-hdr">
+          <div>
+            <div class="fleet-name">M.V. SAARVIN 1</div>
+            <div style="font-size:12px;color:var(--text-muted)">Tug Boat · India · Official No: 89410 · Callsign: 8VWA</div>
+          </div>
+          <span class="chip-tag tag-ok">OPERATIONAL</span>
+        </div>
+
+        <div class="fleet-chips-wrap">
+          <div class="fleet-chip hi">⚡ 1700 BHP (850 BHP x 2)</div>
+          <div class="fleet-chip hi">⚓ 16 Ton BP</div>
+          <div class="fleet-chip">💨 10.5 knots</div>
+          <div class="fleet-chip">📐 148 GRT</div>
+          <div class="fleet-chip hi">👥 4 Crew Onboard</div>
+          <div class="fleet-chip">📍 Sikka Port / Bedi</div>
+          <div class="fleet-chip">⛽ HSD ROB: 35,000 L (70%)</div>
+        </div>
+
+        <div class="fleet-actions-row">
+          <button class="btn-fleet-action btn-fleet-outline" onclick="openSpecSheetModal()">🖨️ Spec Sheet</button>
+          <button class="btn-fleet-action btn-fleet-primary" onclick="switchTab('vessels')">Manage Vessel</button>
+          <button class="btn-fleet-action btn-fleet-outline" onclick="switchTab('certs')">View 44 Certs</button>
+        </div>
+      </div>
+
+      <!-- LIVE FEEDS GRID (ALL 8 OPERATIONAL FEEDS) -->
+      <div class="sec-header">
+        <div class="sec-title">📊 Live Operational Feeds</div>
+      </div>
+
+      <div class="feeds-master-grid">
+
+        <!-- Feed 1: Recent Voyages -->
+        <div class="feed-box">
+          <div class="feed-box-hdr" style="cursor:pointer" onclick="openVoyageModal()">
+            <div class="feed-box-title">⏱️ Recent Voyages</div>
+            <span class="chip-tag tag-ok">Live Feed &bull; View All ➔</span>
+          </div>
+          <div class="feed-row" style="cursor:pointer" onclick="openRecentVoyageDetail('voy_1')">
+            <div><b>SAARVIN 1 + BURAQA 1</b><br><span style="color:var(--text-dim)">Jindal Steel &bull; Coal (25,000 MT)</span></div>
+            <div style="text-align:right"><span class="chip-tag tag-accent">En Route</span><br><span style="font-size:10px;color:var(--text-dim)">8.4 kn</span></div>
+          </div>
+          <div class="feed-row" style="cursor:pointer" onclick="openRecentVoyageDetail('voy_2')">
+            <div><b>Harbour Towage Assist #108</b><br><span style="color:var(--text-dim)">Berthing MT Sea Champion</span></div>
+            <div style="text-align:right"><span class="chip-tag tag-ok">Completed</span><br><span style="font-size:10px;color:var(--text-dim)">Sikka Berth 2</span></div>
+          </div>
+          <div class="feed-row" style="cursor:pointer" onclick="openRecentVoyageDetail('voy_3')">
+            <div><b>Coastal Escort #107</b><br><span style="color:var(--text-dim)">Tanker Reliance SPM Assist</span></div>
+            <div style="text-align:right"><span class="chip-tag tag-ok">Completed</span><br><span style="font-size:10px;color:var(--text-dim)">Bedi Roadstead</span></div>
+          </div>
+        </div>
+
+        <!-- Feed 2: Maintenance Due -->
+        <div class="feed-box">
+          <div class="feed-box-hdr" style="cursor:pointer" onclick="openMaintenanceModal()">
+            <div class="feed-box-title">🔧 Maintenance Due</div>
+            <span class="chip-tag tag-warn">Watchlist &bull; View All ➔</span>
+          </div>
+          <div class="feed-row" style="cursor:pointer" onclick="openMaintTaskDetail('pm_1')">
+            <div><b>Replace Lube Oil &amp; Centrifuge Filters</b><br><span style="color:var(--text-dim)">SAARVIN 1 &bull; Main Engine (Kirloskar)</span></div>
+            <div style="text-align:right"><span class="chip-tag tag-warn">Due 80 hrs</span><br><span style="font-size:10px;color:var(--text-dim)">At 2,500 hrs</span></div>
+          </div>
+          <div class="feed-row" style="cursor:pointer" onclick="openMaintTaskDetail('pm_2')">
+            <div><b>Aux Engine Injector Testing</b><br><span style="color:var(--text-dim)">SAARVIN 1 &bull; Cummins GenSet 1</span></div>
+            <div style="text-align:right"><span class="chip-tag tag-ok">Scheduled</span><br><span style="font-size:10px;color:var(--text-dim)">Next Port Call</span></div>
+          </div>
+          <div class="feed-row" style="cursor:pointer" onclick="openMaintTaskDetail('pm_3')">
+            <div><b>Bilge Keel &amp; Anode Inspection</b><br><span style="color:var(--text-dim)">SAARVIN 1 &bull; Drydock Track</span></div>
+            <div style="text-align:right"><span class="chip-tag tag-accent">Due 120d</span><br><span style="font-size:10px;color:var(--text-dim)">IRS Survey</span></div>
+          </div>
+        </div>
+
+        <!-- Feed 3: Open Work Orders -->
+        <div class="feed-box">
+          <div class="feed-box-hdr" style="cursor:pointer" onclick="openWorkOrdersModal()">
+            <div class="feed-box-title">📋 Open Work Orders</div>
+            <span class="chip-tag tag-accent">Active &bull; View All ➔</span>
+          </div>
+          <div class="feed-row" style="cursor:pointer" onclick="openWorkOrderDetail('wo_1')">
+            <div><b>WO-2026-004: Bilge &amp; Ballast Pump Overhaul</b><br><span style="color:var(--text-dim)">SAARVIN 1 &bull; Priority: High</span></div>
+            <div style="text-align:right"><span class="chip-tag tag-warn">In Progress</span><br><span style="font-size:10px;color:var(--text-dim)">Er. Santosh</span></div>
+          </div>
+          <div class="feed-row" style="cursor:pointer" onclick="openWorkOrderDetail('wo_2')">
+            <div><b>WO-2026-003: Radar Antenna Servicing</b><br><span style="color:var(--text-dim)">SAARVIN 1 &bull; Furuno Marine Radar</span></div>
+            <div style="text-align:right"><span class="chip-tag tag-ok">Assigned</span><br><span style="font-size:10px;color:var(--text-dim)">Capt. Rahim</span></div>
+          </div>
+          <div class="feed-row" style="cursor:pointer" onclick="openWorkOrderDetail('wo_3')">
+            <div><b>WO-2026-002: Towing Winch Brake Lining</b><br><span style="color:var(--text-dim)">Hydraulic Windlass &bull; 16T Capacity</span></div>
+            <div style="text-align:right"><span class="chip-tag tag-ok">Scheduled</span><br><span style="font-size:10px;color:var(--text-dim)">Bedi Yard</span></div>
+          </div>
+        </div>
+
+        <!-- Feed 4: My Open Tasks -->
+        <div class="feed-box">
+          <div class="feed-box-hdr" style="cursor:pointer" onclick="openTasksModal()">
+            <div class="feed-box-title">✅ My Open Tasks</div>
+            <span class="chip-tag tag-warn">Urgent &bull; View All ➔</span>
+          </div>
+          <div class="feed-row" style="cursor:pointer" onclick="openTaskDetail('tk_1')">
+            <div><b>Renew MMD Port Clearance Permit</b><br><span style="color:var(--text-dim)">Assigned: Capt. Rahim Ansari</span></div>
+            <div style="text-align:right"><span class="chip-tag tag-warn">25-Sep</span></div>
+          </div>
+          <div class="feed-row" style="cursor:pointer" onclick="openTaskDetail('tk_2')">
+            <div><b>Submit Q3 HSD Bunker Reconciliation</b><br><span style="color:var(--text-dim)">Assigned: Faraz (Master Admin)</span></div>
+            <div style="text-align:right"><span class="chip-tag tag-accent">30-Sep</span></div>
+          </div>
+          <div class="feed-row" style="cursor:pointer" onclick="openTaskDetail('tk_3')">
+            <div><b>IRS Survey Pre-inspection Audit</b><br><span style="color:var(--text-dim)">Assigned: Faraz &bull; Saarvin Fleet</span></div>
+            <div style="text-align:right"><span class="chip-tag tag-ok">10-Oct</span></div>
+          </div>
+        </div>
+
+        <!-- Feed 5: Fuel & Bunker Intelligence -->
+        <div class="feed-box" style="cursor:pointer" onclick="openFuelIntelligenceModal()">
+          <div class="feed-box-hdr">
+            <div class="feed-box-title">⛽ Fuel &amp; Bunker Intelligence</div>
+            <span class="chip-tag tag-ok">Open Details ➔</span>
+          </div>
+          <div class="feed-row">
+            <div><b>SAARVIN 1 Main Tanks ROB</b><br><span style="color:var(--text-dim)">Sounding: 1.84 m &bull; Density 0.845</span></div>
+            <div style="text-align:right"><b>35.0 KL</b><br><span style="font-size:10px;color:var(--ok)">70% Capacity</span></div>
+          </div>
+          <div class="feed-row">
+            <div><b>Daily Consumption Rate</b><br><span style="color:var(--text-dim)">Running Hours: 8.5 hrs today</span></div>
+            <div style="text-align:right"><b>1.42 KL/day</b><br><span style="font-size:10px;color:var(--text-dim)">Autonomy ~24d</span></div>
+          </div>
+          <div class="feed-row">
+            <div><b>Latest Bunker Delivery (BDN)</b><br><span style="color:var(--text-dim)">BDN-2026-089 &bull; Sikka Bunkers</span></div>
+            <div style="text-align:right"><b>+15.0 KL</b><br><span style="font-size:10px;color:var(--accent-light)">18-Sep-2026</span></div>
+          </div>
+        </div>
+
+        <!-- Feed 6: Lunar Tides & Port Streams -->
+        <div class="feed-box" style="cursor:pointer" onclick="openTidesModal()">
+          <div class="feed-box-hdr">
+            <div class="feed-box-title">🌊 Lunar Tides &amp; Marine Weather</div>
+            <span class="chip-tag tag-accent">Tide Tables ➔</span>
+          </div>
+          <div class="feed-row">
+            <div><b>Sikka Port Anchorage</b><br><span style="color:var(--text-dim)">High Tide: +2.16m @ 13:45 IST</span></div>
+            <div style="text-align:right"><span class="chip-tag tag-ok">Flood Stream</span><br><span style="font-size:10px;color:var(--text-dim)">2.6 kts ENE</span></div>
+          </div>
+          <div class="feed-row">
+            <div><b>Kandla Creek Approach</b><br><span style="color:var(--text-dim)">High Water: +7.20m @ 14:30 IST</span></div>
+            <div style="text-align:right"><span class="chip-tag tag-warn">Spring High</span><br><span style="font-size:10px;color:var(--text-dim)">Draft Ok</span></div>
+          </div>
+          <div class="feed-row">
+            <div><b>Marine Meteorology</b><br><span style="color:var(--text-dim)">Wind: WSW 14 kts &bull; Swell: 1.2m</span></div>
+            <div style="text-align:right"><span class="chip-tag tag-ok">Good Vis</span><br><span style="font-size:10px;color:var(--text-dim)">8 NM</span></div>
+          </div>
+        </div>
+
+        <!-- Feed 7: Pending Material Requests -->
+        <div class="feed-box">
+          <div class="feed-box-hdr" style="cursor:pointer" onclick="openRequestsModal()">
+            <div class="feed-box-title">📦 Pending Requests</div>
+            <span class="chip-tag tag-warn">2 Pending &bull; View All ➔</span>
+          </div>
+          <div class="feed-row" style="cursor:pointer" onclick="openPendingReqDetail('mr_104')">
+            <div><b>MR-104: Main Engine Fuel Filters (6x)</b><br><span style="color:var(--text-dim)">SAARVIN 1 &bull; Urgency: Urgent</span></div>
+            <div style="text-align:right"><span class="chip-tag tag-warn">Approval</span><br><span style="font-size:10px;color:var(--text-dim)">Er. Santosh</span></div>
+          </div>
+          <div class="feed-row" style="cursor:pointer" onclick="openPendingReqDetail('mr_105')">
+            <div><b>MR-105: Zinc Sacrificial Anodes (12x)</b><br><span style="color:var(--text-dim)">SAARVIN 1 &bull; Urgency: Normal</span></div>
+            <div style="text-align:right"><span class="chip-tag tag-ok">Review</span><br><span style="font-size:10px;color:var(--text-dim)">Capt. Rahim</span></div>
+          </div>
+        </div>
+
+        <!-- Feed 8: Document Follow-ups -->
+        <div class="feed-box" style="cursor:pointer" onclick="openDocFollowupsModal()">
+          <div class="feed-box-hdr">
+            <div class="feed-box-title">📨 Document Follow-ups</div>
+            <span class="chip-tag tag-accent">Class/Statutory &bull; View ➔</span>
+          </div>
+          <div class="feed-row" onclick="event.stopPropagation(); openDocFollowupDetail('df_1')">
+            <div><b>IRS Hull Survey Endorsement Form</b><br><span style="color:var(--text-dim)">Submission to Indian Register of Shipping</span></div>
+            <div style="text-align:right"><span class="chip-tag tag-ok">In 4d</span><br><span style="font-size:10px;color:var(--text-dim)">Survey Dept</span></div>
+          </div>
+          <div class="feed-row" onclick="event.stopPropagation(); openDocFollowupDetail('df_2')">
+            <div><b>MMD Crew Articles Agreement Renewal</b><br><span style="color:var(--text-dim)">Mercantile Marine Dept Mumbai</span></div>
+            <div style="text-align:right"><span class="chip-tag tag-accent">In 12d</span><br><span style="font-size:10px;color:var(--text-dim)">Articles Exp</span></div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- ALL 48 MODULES DIRECTORY -->
+      <div class="sec-header">
+        <div class="sec-title">🗂️ All 48 Operations Modules Directory</div>
+      </div>
+
+      <div class="modules-grid">
+        <div class="module-card" onclick="switchTab('vessels')">
+          <span class="module-icon">🚢</span>
+          <span class="module-name">Fleet Vessels</span>
+          <span class="module-badge">1 Active</span>
+        </div>
+        <div class="module-card" onclick="switchTab('certs')">
+          <span class="module-icon">📜</span>
+          <span class="module-name">Certificates</span>
+          <span class="module-badge">44 Monitored</span>
+        </div>
+        <div class="module-card" onclick="switchTab('fuel')">
+          <span class="module-icon">⛽</span>
+          <span class="module-name">Fuel &amp; Bunkers</span>
+          <span class="module-badge">35 KL ROB</span>
+        </div>
+        <div class="module-card" onclick="switchTab('crew')">
+          <span class="module-icon">👥</span>
+          <span class="module-name">Crew Roster</span>
+          <span class="module-badge">4 Onboard</span>
+        </div>
+        <div class="module-card" onclick="openMaintenanceModal()">
+          <span class="module-icon">🔧</span>
+          <span class="module-name">Maintenance</span>
+          <span class="module-badge">PMS Active</span>
+        </div>
+        <div class="module-card" onclick="openDeficienciesModal()">
+          <span class="module-icon">⚠️</span>
+          <span class="module-name">Deficiencies</span>
+          <span class="module-badge">0 Open</span>
+        </div>
+        <div class="module-card" onclick="openVoyageModal()">
+          <span class="module-icon">⏱️</span>
+          <span class="module-name">Voyage Log</span>
+          <span class="module-badge">Live Trips</span>
+        </div>
+        <div class="module-card" onclick="openDrydockModal()">
+          <span class="module-icon">⚓</span>
+          <span class="module-name">Drydock Hub</span>
+          <span class="module-badge">IRS Class</span>
+        </div>
+        <div class="module-card" onclick="openSparesModal()">
+          <span class="module-icon">📦</span>
+          <span class="module-name">Spares/Indents</span>
+          <span class="module-badge">142 items</span>
+        </div>
+        <div class="module-card" onclick="switchTab('crew')">
+          <span class="module-icon">💰</span>
+          <span class="module-name">Salary/Wages</span>
+          <span class="module-badge">4 Pending</span>
+        </div>
+        <div class="module-card" onclick="openDocVaultModal()">
+          <span class="module-icon">📁</span>
+          <span class="module-name">Doc Vault</span>
+          <span class="module-badge">89 Files</span>
+        </div>
+        <div class="module-card" onclick="openWorkOrdersModal()">
+          <span class="module-icon">📑</span>
+          <span class="module-name">Work Orders</span>
+          <span class="module-badge">3 Active</span>
+        </div>
+        <div class="module-card" onclick="openTidesModal()">
+          <span class="module-icon">🌊</span>
+          <span class="module-name">Tide Tables</span>
+          <span class="module-badge">4 Ports</span>
+        </div>
+        <div class="module-card" onclick="openVTMSModal()">
+          <span class="module-icon">📡</span>
+          <span class="module-name">VTMS Radar</span>
+          <span class="module-badge">Ch 16 / 69</span>
+        </div>
+        <div class="module-card" onclick="openSafetyDrillsModal()">
+          <span class="module-icon">🦺</span>
+          <span class="module-name">Safety Drills</span>
+          <span class="module-badge">Up to Date</span>
+        </div>
+        <div class="module-card" onclick="switchTab('more')">
+          <span class="module-icon">👑</span>
+          <span class="module-name">Master Admin</span>
+          <span class="module-badge">Faraz</span>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- TAB 2: VESSELS HUB -->
+    <div id="view-vessels" class="tab-view">
+      <div class="sec-header">
+        <div class="sec-title">🚢 Fleet Directory (1 Vessel Registered)</div>
+      </div>
+      <div id="fleet-vessels-container"></div>
+    </div>
+
+    <!-- TAB 3: CERTIFICATES REGISTER (44 CERTS) -->
+    <div id="view-certs" class="tab-view">
+      <div class="sec-header">
+        <div class="sec-title">📜 Vessel Certificates Register (44 Monitored)</div>
+      </div>
+      <input type="text" id="cert-search-input" class="search-bar" placeholder="🔍 Search by certificate name, authority, or status..." oninput="filterCertList()">
+      <div id="cert-cards-container"></div>
+    </div>
+
+    <!-- TAB 4: FUEL & BUNKER -->
+    <div id="view-fuel" class="tab-view">
+      <div class="sec-header">
+        <div class="sec-title">⛽ HSD Fuel &amp; Bunker Operations</div>
+        <button class="btn-dispatch btn-dispatch-primary" style="padding:6px 14px;font-size:12px;background:linear-gradient(135deg, #0284C7, #0369A1);border:none" onclick="openAddBunkerModal()">
+          ➕ Feed Diesel (BDN)
+        </button>
+      </div>
+      <div id="fuel-vessels-container"></div>
+      
+      <div class="sec-header" style="margin-top:24px">
+        <div class="sec-title">📋 Bunker Delivery Notes (BDN Archive)</div>
+        <button class="btn-dispatch btn-dispatch-sec" style="padding:4px 10px;font-size:11px" onclick="openAddBunkerModal()">
+          ➕ New BDN Note
+        </button>
+      </div>
+      <div id="bunker-notes-container"></div>
+    </div>
+
+    <!-- TAB 5: CREW & PERSONNEL -->
+    <div id="view-crew" class="tab-view">
+      <div class="sec-header">
+        <div class="sec-title">👥 Shipboard Crew &amp; Officers (4 Active)</div>
+      </div>
+      <div id="crew-cards-container"></div>
+    </div>
+
+    <!-- TAB 6: ALL 48 MODULES & GOVERNANCE -->
+    <div id="view-more" class="tab-view">
+      <div class="sec-header">
+        <div class="sec-title">🗂️ All 48 Operations Modules Directory</div>
+      </div>
+      <div id="modules-catalog-container" style="margin-bottom:24px"></div>
+
+      <div class="sec-header">
+        <div class="sec-title">👑 Master Governance &amp; Operational Desk</div>
+      </div>
+
+      <div class="action-center-box" style="padding:18px;margin-bottom:18px">
+        <div id="gov-officer-name" style="font-size:18px;font-weight:800;margin-bottom:4px">Faraz — Master Administrator</div>
+        <div style="font-size:12px;color:var(--text-muted);margin-bottom:16px">Saarvin Marine Fleet Operations Centre &bull; Full Supremacy Enabled</div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px">
+          <button class="btn-dispatch btn-dispatch-primary" style="justify-content:center;background:linear-gradient(135deg, #1E40AF, #3B82F6);border:none;font-weight:700" onclick="openLoginModal()">
+            🔐 Officer Sign-In
+          </button>
+          <button class="btn-dispatch" style="justify-content:center;background:rgba(16,185,129,0.2);border:1px solid var(--ok);color:#fff;font-weight:700" onclick="openExpensesLedgerModal()">
+            💵 Cash Ledger
+          </button>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px">
+          <button class="btn-dispatch" style="justify-content:center;background:rgba(245,158,11,0.2);border:1px solid #f59e0b;color:#fff;font-weight:700" onclick="openLogbookModal()">
+            ✍️ Marine Logbook
+          </button>
+          <button class="btn-dispatch" style="justify-content:center;background:rgba(2,132,199,0.2);border:1px solid var(--accent);color:#fff;font-weight:700" onclick="openAddBunkerModal()">
+            ⛽ Diesel Intake
+          </button>
+        </div>
+
+        <button class="btn-dispatch btn-dispatch-wa" style="width:100%;justify-content:center;margin-bottom:10px" onclick="openTouchHistoryModal()">
+          📜 View Master Operations Touch &amp; Audit Trail
+        </button>
+
+        <button class="btn-dispatch btn-dispatch-sec" style="width:100%;justify-content:center;margin-bottom:10px" onclick="openNotificationCenter()">
+          🔔 Open Fleet Alerts &amp; Notification Center
+        </button>
+
+        <button class="btn-dispatch btn-dispatch-sec" style="width:100%;justify-content:center;margin-bottom:10px" onclick="exportBackupJSON()">
+          💾 Export Complete Fleet Database Backup (.JSON)
+        </button>
+
+        <button class="btn-dispatch btn-dispatch-sec" style="width:100%;justify-content:center" onclick="syncWithCloud()">
+          ☁️ Force Cloud Synchronization with Firebase
+        </button>
+      </div>
+
+      <div class="sec-header">
+        <div class="sec-title">📡 Network &amp; Device Information</div>
+      </div>
+      <div class="feed-box">
+        <div class="feed-row"><div>Local Wi-Fi Host:</div><div><b>http://192.168.1.18:3000</b></div></div>
+        <div class="feed-row"><div>Mac Safari Host:</div><div><b>http://localhost:3000</b></div></div>
+        <div class="feed-row"><div>Firebase Realtime DB:</div><div style="color:var(--ok)"><b>tugwatch-default-rtdb</b></div></div>
+        <div class="feed-row"><div>Installed Version:</div><div><b>TugWatch v8.5 Enterprise OS</b></div></div>
+      </div>
+    </div>
+
+  <!-- FLOATING QUICK-ACTION BUTTON (+) -->
+  <button id="fab-quick-action" class="fab-btn" onclick="openQuickLoggerMenu()" aria-label="Quick Action Logger" title="Quick Action Logger">
+    ➕
+  </button>
+  </main>
+
+  <!-- FIXED BOTTOM NAVIGATION BAR -->
+  <nav id="bottom-nav-bar">
+    <div class="nav-item active" onclick="switchTab('dashboard', this)">
+      <svg viewBox="0 0 24 24"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+      <span>Dashboard</span>
+    </div>
+    <div class="nav-item" onclick="switchTab('vessels', this)">
+      <svg viewBox="0 0 24 24"><path d="M2 21c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1 .6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M19.38 20A11.6 11.6 0 0 0 21 14l-9-4-9 4c0 2.9.94 5.34 2.81 7.76"/><path d="M19 13V7a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v6"/><line x1="12" y1="10" x2="12" y2="3"/></svg>
+      <span>Fleet</span>
+    </div>
+    <div class="nav-item" onclick="switchTab('certs', this)">
+      <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+      <span>Certs (44)</span>
+    </div>
+    <div class="nav-item" onclick="switchTab('fuel', this)">
+      <svg viewBox="0 0 24 24"><line x1="3" y1="22" x2="15" y2="22"/><path d="M4 9h10"/><path d="M14 22V4a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v18"/><path d="M14 13h2a2 2 0 0 1 2 2v2a2 2 0 0 0 2 2h0a2 2 0 0 0 2-2V9.83a2 2 0 0 0-.59-1.42L18 5"/></svg>
+      <span>Fuel ROB</span>
+    </div>
+    <div class="nav-item" onclick="switchTab('crew', this)">
+      <svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+      <span>Crew (4)</span>
+    </div>
+    <div class="nav-item" onclick="switchTab('more', this)">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></svg>
+      <span>Modules</span>
+    </div>
+  </nav>
+
+</div>
+
+<!-- BOTTOM SHEET / DETAIL DRAWER -->
+<div id="drawer-overlay" class="sheet-overlay" onclick="if(event.target===this)closeDrawer()">
+  <div class="bottom-drawer">
+    <div class="drawer-hdr">
+      <div id="drawer-heading" class="drawer-title">Details</div>
+      <button class="drawer-close" onclick="closeDrawer()">✕</button>
+    </div>
+    <div id="drawer-content-area" class="drawer-body"></div>
+  </div>
+</div>
+
+<div id="toast-popup">Notification</div>
+
+<script src="app.js?v=8.0.2"></script>
+</body>
+</html>

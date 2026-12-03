@@ -1,0 +1,361 @@
+/* ═══════════════════════════════════════════════════════════════════════
+   TugWatch v9.2.1 — Bulk entry (bunker receipts, running hours),
+   bunker receipt edit / delete, and removal of the old built-in demo data.
+   Loaded after 03-02. Uses helpers from earlier files: val, uid, meta,
+   saveDB, audit, toast, fmt, fmtDate, vname, twEsc, twExcelDownload, delItem.
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* ───────────── shared helpers ───────────── */
+function twBkList(name) { DB[name] = (typeof twCleanList === 'function') ? twCleanList(DB[name]) : (DB[name] || []); return DB[name]; }
+function twNormName(s) { return String(s || '').toLowerCase().replace(/^\s*(m\.?\s*t\.?|m\.?\s*v\.?|tug|t\.?\s*b\.?)\s+/, '').replace(/[^a-z0-9]/g, ''); }
+/* vessel typed in a sheet → vessel id ('shore' for shore stock, null when not found) */
+function twMatchVessel(text, allowShore) {
+  var t = String(text == null ? '' : text).trim(); if (!t) return null;
+  if (allowShore && /^shore|general stock/i.test(t)) return 'shore';
+  var vs = (DB.vessels || []).filter(Boolean), n = twNormName(t);
+  var hit = vs.filter(function (v) { return v.id === t; })[0]
+    || vs.filter(function (v) { return twNormName(v.name) === n; })[0]
+    || vs.filter(function (v) { return [v.officialNo, v.regNum, v.imo].some(function (x) { return x && String(x).trim().toLowerCase() === t.toLowerCase(); }); })[0];
+  return hit ? hit.id : null;
+}
+/* any date style people type in Excel → yyyy-mm-dd ('' when not a date) */
+function twParseDate(x) {
+  if (x == null || x === '') return '';
+  if (x instanceof Date && !isNaN(x)) return new Date(x.getTime() - x.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  if (typeof x === 'number' && x > 20000 && x < 80000) { var d = new Date(Math.round((x - 25569) * 86400000)); return d.toISOString().slice(0, 10); }
+  var s = String(x).trim(), m;
+  if ((m = s.match(/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})/))) return m[1] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[3]).slice(-2);
+  if ((m = s.match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{2,4})$/))) { var y = m[3].length === 2 ? '20' + m[3] : m[3]; return y + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2); }
+  var mon = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
+  if ((m = s.match(/^(\d{1,2})[\s\-\/.]*([a-z]{3})[a-z]*[\s\-\/.,]*(\d{2,4})$/i)) && mon[m[2].toLowerCase()]) { var yy = m[3].length === 2 ? '20' + m[3] : m[3]; return yy + '-' + ('0' + mon[m[2].toLowerCase()]).slice(-2) + '-' + ('0' + m[1]).slice(-2); }
+  return '';
+}
+function twParseNum(x) { if (typeof x === 'number') return x; var s = String(x == null ? '' : x).replace(/[,₹\s]|rs\.?|ltrs?|litres?|hrs?|hours?/gi, ''); if (s === '') return NaN; return parseFloat(s); }
+
+/* ───────────── bulk entry definitions ───────────── */
+var TW_BULK = {
+  bunker: {
+    title: '⛽ Bulk entry — Bunker receipts', col: 'bunkerReceipts', shore: true,
+    help: 'One row per bunker receipt. Copy rows from Excel and paste into the first cell (Ctrl+V), or import an Excel / CSV file. Vessel can be the vessel name or its Official No.',
+    cols: [
+      { k: 'date', l: 'Date', req: true, type: 'date', w: 110, alias: ['date', 'dt', 'delivery date'] },
+      { k: 'vessel', l: 'Vessel', req: true, type: 'vessel', w: 150, alias: ['vessel', 'tug', 'boat', 'ship'] },
+      { k: 'receiptNo', l: 'Receipt / DN No.', w: 110, alias: ['receipt', 'dn', 'bdn', 'note', 'voucher'] },
+      { k: 'supplier', l: 'Supplier', req: true, w: 150, alias: ['supplier', 'vendor', 'party'] },
+      { k: 'grade', l: 'Grade', w: 70, def: 'HSD', alias: ['grade', 'fuel', 'product'] },
+      { k: 'qty', l: 'Qty (L)', req: true, type: 'num', w: 80, alias: ['qty', 'quantity', 'litre', 'liter', 'ltr'] },
+      { k: 'rate', l: 'Rate ₹/L', type: 'num', w: 75, alias: ['rate', 'price'] },
+      { k: 'gst', l: 'GST ₹', type: 'num', w: 70, alias: ['gst', 'tax'] },
+      { k: 'vehicle', l: 'Vehicle No.', w: 100, alias: ['vehicle', 'tanker', 'truck'] },
+      { k: 'driver', l: 'Driver', w: 100, alias: ['driver'] },
+      { k: 'rem', l: 'Remarks', w: 140, alias: ['remark', 'note', 'comment'] }
+    ],
+    dupKey: function (r) { return r.receiptNo ? (r.vessel + '|' + String(r.receiptNo).trim().toLowerCase()) : ''; },
+    build: function (r) {
+      var qty = r.qty, rate = isNaN(r.rate) ? 0 : r.rate;
+      return meta({ id: uid(), date: r.date, vessel: r.vessel, receiptNo: r.receiptNo || '', supplier: r.supplier, grade: r.grade || 'HSD',
+        qty: qty, rate: rate, total: Math.round(qty * rate * 100) / 100, gst: isNaN(r.gst) ? 0 : r.gst,
+        vehicle: r.vehicle || '', driver: r.driver || '', rem: r.rem || '', docFile: '', docData: '', bulk: true });
+    },
+    after: function (recs) {
+      recs.forEach(function (r, i) { if (!r.receiptNo) r.receiptNo = 'DN-' + String(DB.bunkerReceipts.length - recs.length + i + 1).padStart(4, '0'); });
+      if (typeof findOrCreateVendor === 'function') { var seen = {}; recs.forEach(function (r) { var k = r.supplier.toLowerCase(); if (!seen[k]) { seen[k] = 1; try { findOrCreateVendor(r.supplier, { cat: 'Fuel & Lubricants', source: 'bunker receipt' }); } catch (e) {} } }); }
+      if (typeof renderBunker === 'function') renderBunker();
+    }
+  },
+  hours: {
+    title: '⏱ Bulk entry — Running hours', col: 'rhManualEntries',
+    help: 'One row per day per vessel: the engine running hours for that day. Paste from Excel into the first cell (Ctrl+V), or import an Excel / CSV file.',
+    cols: [
+      { k: 'date', l: 'Date', req: true, type: 'date', w: 120, alias: ['date', 'dt', 'day'] },
+      { k: 'vessel', l: 'Vessel', req: true, type: 'vessel', w: 180, alias: ['vessel', 'tug', 'boat', 'ship'] },
+      { k: 'hrs', l: 'Running hours', req: true, type: 'num', w: 110, alias: ['hour', 'hrs', 'running', 'rh'] },
+      { k: 'note', l: 'Note', w: 260, alias: ['note', 'remark', 'comment', 'job', 'detail'] }
+    ],
+    dupKey: function (r) { return r.vessel + '|' + r.date + '|' + r.hrs; },
+    build: function (r) { return { id: uid(), vessel: r.vessel, date: r.date, hrs: r.hrs, note: r.note || 'Bulk entry', _by: CU ? CU.name : '', _ts: new Date().toLocaleString('en-IN'), bulk: true }; },
+    after: function () { if (typeof renderRunningHours === 'function') renderRunningHours(); }
+  }
+};
+function twBulkExisting(kind) {
+  var d = TW_BULK[kind], set = {};
+  twBkList(d.col).forEach(function (r) {
+    var k = d.dupKey({ vessel: r.vessel, receiptNo: r.receiptNo, date: r.date, hrs: parseFloat(r.hrs) });
+    if (k) set[k] = 1;
+  });
+  return set;
+}
+
+/* ───────────── the grid ───────────── */
+function twBulkEntry(kind) {
+  var d = TW_BULK[kind]; if (!d) return;
+  var old = document.getElementById('tw-bulk'); if (old) old.remove();
+  window.__twBulkKind = kind;
+  var vnames = (DB.vessels || []).filter(Boolean).map(function (v) { return '<option value="' + twEsc(v.name) + '">'; }).join('') + (d.shore ? '<option value="Shore stock">' : '');
+  var m = document.createElement('div'); m.id = 'tw-bulk'; m.className = 'overlay on'; m.style.zIndex = 10050;
+  m.innerHTML = '<div class="modal" style="max-width:min(1200px,96vw);width:96vw;max-height:94vh;display:flex;flex-direction:column">'
+    + '<div class="modal-hdr" style="display:flex;justify-content:space-between;align-items:center"><div class="modal-title">' + d.title + '</div><button class="btn btn-ghost btn-sm" onclick="twBulkClose()">✕</button></div>'
+    + '<div style="font-size:11.5px;color:var(--t3);margin:4px 0 10px">' + d.help + '</div>'
+    + '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">'
+    + '<button class="btn btn-outline btn-sm" onclick="twBulkTemplate()">⬇ Excel template</button>'
+    + '<label class="btn btn-outline btn-sm" style="cursor:pointer">📂 Import Excel / CSV<input type="file" id="tw-bulk-file" accept=".xlsx,.xls,.csv" style="display:none" onchange="twBulkImport(this)"></label>'
+    + '<button class="btn btn-outline btn-sm" onclick="twBulkAddRows(10)">＋ 10 rows</button>'
+    + '<button class="btn btn-ghost btn-sm" onclick="if(confirm(\'Clear all rows in this grid?\'))twBulkFill([])">Clear grid</button>'
+    + '<span style="flex:1"></span><span id="tw-bulk-status" style="font-size:12px;align-self:center"></span></div>'
+    + '<datalist id="tw-bulk-vessels">' + vnames + '</datalist>'
+    + '<div style="overflow:auto;flex:1;border:1px solid var(--b1);border-radius:8px"><table id="tw-bulk-grid" style="border-collapse:collapse;font-size:12px;min-width:100%"><thead><tr style="background:var(--s2);position:sticky;top:0;z-index:1"><th style="padding:6px;width:34px">#</th>'
+    + d.cols.map(function (c) { return '<th style="padding:6px;text-align:left;min-width:' + c.w + 'px">' + twEsc(c.l) + (c.req ? ' <span style="color:var(--err)">*</span>' : '') + '</th>'; }).join('')
+    + '<th></th></tr></thead><tbody></tbody></table></div>'
+    + '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button class="btn btn-outline" onclick="twBulkCheck(true)">✔ Check</button><button class="btn btn-primary" onclick="twBulkSave()">💾 Save all rows</button></div></div>';
+  document.body.appendChild(m);
+  var tb = m.querySelector('tbody');
+  tb.addEventListener('paste', twBulkPaste);
+  tb.addEventListener('input', function () { clearTimeout(window.__twBulkT); window.__twBulkT = setTimeout(function () { twBulkCheck(false); }, 400); });
+  tb.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); var td = e.target.closest('td'), tr = td.parentNode, ci = [].indexOf.call(tr.children, td); var nx = tr.nextElementSibling || (twBulkAddRows(5), tr.nextElementSibling); var inp = nx && nx.children[ci] && nx.children[ci].querySelector('input'); if (inp) inp.focus(); } });
+  twBulkFill([]);
+}
+function twBulkClose() { var m = document.getElementById('tw-bulk'); if (!m) return; var n = twBulkRead().length; if (n && !confirm(n + ' row(s) are not saved yet. Close anyway?')) return; m.remove(); }
+function twBulkRowHtml(d, vals) {
+  vals = vals || {};
+  return '<tr><td style="padding:2px 6px;color:var(--t3);text-align:center" class="tw-bulk-n"></td>' + d.cols.map(function (c) {
+    var v = vals[c.k] != null ? vals[c.k] : '';
+    return '<td style="padding:1px"><input class="fi" data-k="' + c.k + '" value="' + twEsc(v) + '"' + (c.type === 'vessel' ? ' list="tw-bulk-vessels"' : '') + (c.type === 'date' ? ' placeholder="dd-mm-yyyy"' : '') + (c.type === 'num' ? ' inputmode="decimal"' : '') + ' style="padding:5px 6px;font-size:12px;border-radius:4px;width:100%;min-width:' + (c.w - 6) + 'px"></td>';
+  }).join('') + '<td style="padding:1px"><button class="btn btn-ghost btn-sm" title="Remove row" onclick="this.closest(\'tr\').remove();twBulkNumber();twBulkCheck(false)">✕</button></td></tr>';
+}
+function twBulkNumber() { document.querySelectorAll('#tw-bulk-grid tbody tr').forEach(function (tr, i) { tr.querySelector('.tw-bulk-n').textContent = i + 1; }); }
+function twBulkAddRows(n, valsList) {
+  var d = TW_BULK[window.__twBulkKind], tb = document.querySelector('#tw-bulk-grid tbody'); if (!tb) return;
+  var h = ''; for (var i = 0; i < n; i++) h += twBulkRowHtml(d, valsList && valsList[i]);
+  tb.insertAdjacentHTML('beforeend', h); twBulkNumber();
+}
+function twBulkFill(rows) {
+  var tb = document.querySelector('#tw-bulk-grid tbody'); if (!tb) return; tb.innerHTML = '';
+  twBulkAddRows(Math.max(rows.length + 5, 12), rows); twBulkCheck(false);
+}
+/* paste a block copied from Excel: fills from the cell you pasted into, adding rows as needed */
+function twBulkPaste(e) {
+  var t = e.target; if (!t || t.tagName !== 'INPUT') return;
+  var txt = (e.clipboardData || window.clipboardData).getData('text'); if (!txt || !/[\t\n]/.test(txt.replace(/\n$/, ''))) return;
+  e.preventDefault();
+  var lines = txt.replace(/\r/g, '').replace(/\n+$/, '').split('\n').map(function (l) { return l.split('\t'); });
+  var td = t.closest('td'), tr = td.parentNode, tb = tr.parentNode, ci = [].indexOf.call(tr.children, td), ri = [].indexOf.call(tb.children, tr);
+  var d = TW_BULK[window.__twBulkKind];
+  /* a header row copied with the data: map columns by name */
+  var map = null;
+  if (ci === 1 && lines.length > 1 && twBulkHeaderMap(lines[0], d)) { map = twBulkHeaderMap(lines[0], d); lines = lines.slice(1); }
+  var need = ri + lines.length - tb.children.length; if (need > 0) twBulkAddRows(need + 3);
+  lines.forEach(function (cells, li) {
+    var row = tb.children[ri + li];
+    if (map) { d.cols.forEach(function (c) { var j = map[c.k]; if (j != null) { var inp = row.querySelector('input[data-k="' + c.k + '"]'); if (inp) inp.value = (cells[j] || '').trim(); } }); }
+    else cells.forEach(function (v, j) { var cell = row.children[ci + j]; var inp = cell && cell.querySelector('input'); if (inp) inp.value = v.trim(); });
+  });
+  twBulkCheck(false);
+}
+/* header row → {key: column index}; null when it does not look like a header */
+function twBulkHeaderMap(hdr, d) {
+  var map = {}, hits = 0;
+  d.cols.forEach(function (c) {
+    for (var j = 0; j < hdr.length; j++) {
+      var h = String(hdr[j] == null ? '' : hdr[j]).toLowerCase().trim(); if (!h) continue;
+      if (Object.keys(map).some(function (k) { return map[k] === j; })) continue;
+      if (h === c.l.toLowerCase() || c.alias.some(function (a) { return h.indexOf(a) !== -1; })) { map[c.k] = j; hits++; break; }
+    }
+  });
+  return hits >= 2 ? map : null;
+}
+function twBulkRead() {
+  var out = [];
+  document.querySelectorAll('#tw-bulk-grid tbody tr').forEach(function (tr) {
+    var o = { _tr: tr }, any = false;
+    tr.querySelectorAll('input[data-k]').forEach(function (i) { o[i.dataset.k] = i.value.trim(); if (o[i.dataset.k]) any = true; });
+    if (any) out.push(o);
+  });
+  return out;
+}
+/* validates every row; marks problem cells red; returns {ok:[clean rows], bad:n} */
+function twBulkCheck(loud) {
+  var d = TW_BULK[window.__twBulkKind]; if (!d) return { ok: [], bad: 0 };
+  var rows = twBulkRead(), existing = twBulkExisting(window.__twBulkKind), inGrid = {}, ok = [], bad = 0;
+  document.querySelectorAll('#tw-bulk-grid input').forEach(function (i) { i.style.background = ''; i.title = ''; });
+  rows.forEach(function (raw) {
+    var r = {}, probs = 0;
+    var flag = function (k, msg) { var i = raw._tr.querySelector('input[data-k="' + k + '"]'); if (i) { i.style.background = 'rgba(250,62,62,.16)'; i.title = msg; } probs++; };
+    d.cols.forEach(function (c) {
+      var v = raw[c.k];
+      if (!v) { if (c.def) v = c.def; else if (c.req) { flag(c.k, c.l + ' is required'); return; } else return; }
+      if (c.type === 'date') { var dt = twParseDate(v); if (!dt) return flag(c.k, 'Not a date — use dd-mm-yyyy'); if (dt > today()) return flag(c.k, 'Date is in the future'); r[c.k] = dt; }
+      else if (c.type === 'num') { var n = twParseNum(v); if (isNaN(n) || n < 0) return flag(c.k, 'Not a number'); if (c.k === 'hrs' && n > 24) return flag(c.k, 'More than 24 hours in one day'); r[c.k] = n; }
+      else if (c.type === 'vessel') { var id = twMatchVessel(v, d.shore); if (!id) return flag(c.k, 'No vessel called "' + v + '" — pick from the list'); r[c.k] = id; }
+      else r[c.k] = v;
+    });
+    if (!probs && d.cols.some(function (c) { return c.k === 'qty'; }) && !(r.qty > 0)) flag('qty', 'Quantity must be more than 0');
+    if (!probs && d.cols.some(function (c) { return c.k === 'hrs'; }) && !(r.hrs > 0)) flag('hrs', 'Hours must be more than 0');
+    if (!probs) {
+      var key = d.dupKey(r);
+      if (key && existing[key]) flag(d.cols[1].k === 'vessel' && r.receiptNo ? 'receiptNo' : 'date', 'Already entered earlier — this would be a duplicate');
+      else if (key && inGrid[key]) flag(r.receiptNo ? 'receiptNo' : 'date', 'Same row appears twice in this grid');
+      if (key) inGrid[key] = 1;
+    }
+    if (probs) bad++; else { r._tr = raw._tr; ok.push(r); }
+  });
+  var st = document.getElementById('tw-bulk-status');
+  if (st) st.innerHTML = rows.length ? ('<b style="color:var(--ok)">' + ok.length + ' ready</b>' + (bad ? ' · <b style="color:var(--err)">' + bad + ' with problems</b> (point at a red cell to see why)' : '')) : '<span style="color:var(--t3)">No rows yet</span>';
+  if (loud) toast(bad ? bad + ' row(s) need fixing — see the red cells' : ok.length + ' row(s) look good ✓', bad ? 'var(--warn)' : 'var(--ok)');
+  return { ok: ok, bad: bad };
+}
+function twBulkSave() {
+  var kind = window.__twBulkKind, d = TW_BULK[kind]; if (!d) return;
+  var res = twBulkCheck(false);
+  if (!res.ok.length) { uiAlert(res.bad ? 'Every row has a problem — fix the red cells first (point at a cell to see what is wrong).' : 'Nothing to save yet — type or paste some rows.'); return; }
+  if (res.bad && !confirm(res.ok.length + ' row(s) are fine and will be saved.\n' + res.bad + ' row(s) have problems and will stay in the grid for you to fix.\n\nSave the good rows now?')) return;
+  var list = twBkList(d.col), recs = res.ok.map(function (r) { return d.build(r); });
+  recs.forEach(function (r) { list.push(r); });
+  if (d.after) d.after(recs);
+  saveDB();
+  if (typeof syncCollectionToCloud === 'function') { try { syncCollectionToCloud(d.col); } catch (e) {} }
+  if (typeof updateBadges === 'function') updateBadges();
+  audit('Bulk entry: ' + recs.length + ' ' + (kind === 'bunker' ? 'bunker receipt(s)' : 'running-hours row(s)') + ' added', 'var(--ok)');
+  res.ok.forEach(function (r) { r._tr.remove(); }); twBulkNumber();
+  toast(recs.length + ' row(s) saved ✓', 'var(--ok)');
+  if (!res.bad) { var m = document.getElementById('tw-bulk'); if (m) m.remove(); } else twBulkCheck(false);
+}
+function twBulkTemplate() {
+  var d = TW_BULK[window.__twBulkKind]; if (!d) return;
+  var v = (DB.vessels || []).filter(Boolean)[0], ex = {};
+  if (window.__twBulkKind === 'bunker') ex = { date: twNumDateSafe(today()), vessel: v ? v.name : '', receiptNo: 'DN-1001', supplier: 'Supplier name', grade: 'HSD', qty: 5000, rate: 92.5, gst: '', vehicle: 'GJ10 AB 1234', driver: '', rem: '' };
+  else ex = { date: twNumDateSafe(today()), vessel: v ? v.name : '', hrs: 8.5, note: 'Harbour towage' };
+  var vesselRows = [['Vessel names you can use']].concat((DB.vessels || []).filter(Boolean).map(function (x) { return [x.name + (x.officialNo ? '  (Official No. ' + x.officialNo + ')' : '')]; }));
+  twExcelDownload([{ name: 'Entries', rows: [d.cols.map(function (c) { return c.l; }), d.cols.map(function (c) { return ex[c.k] != null ? ex[c.k] : ''; })] }, { name: 'Vessels', rows: vesselRows }],
+    'TugWatch_' + (window.__twBulkKind === 'bunker' ? 'Bunker' : 'RunningHours') + '_template');
+}
+function twNumDateSafe(iso) { var p = String(iso || '').split('-'); return p.length === 3 ? p[2] + '-' + p[1] + '-' + p[0] : iso; }
+function twBulkImport(inp) {
+  var f = inp.files && inp.files[0]; if (!f) return;
+  if (typeof XLSX === 'undefined') { uiAlert('The Excel reader is still loading — try again in a moment.'); return; }
+  var d = TW_BULK[window.__twBulkKind], rd = new FileReader();
+  rd.onload = function () {
+    try {
+      var wb = XLSX.read(new Uint8Array(rd.result), { type: 'array', cellDates: true });
+      var ws = wb.Sheets[wb.SheetNames[0]], aoa = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: '' });
+      var hi = -1, map = null;
+      for (var i = 0; i < Math.min(aoa.length, 15); i++) { map = twBulkHeaderMap(aoa[i], d); if (map) { hi = i; break; } }
+      if (!map) { uiAlert('Could not find the column headings in this file. Download the Excel template, copy your rows into it, and import that.'); return; }
+      var rows = aoa.slice(hi + 1).filter(function (r) { return r.some(function (c) { return String(c).trim() !== ''; }); }).map(function (r) {
+        var o = {}; d.cols.forEach(function (c) { var j = map[c.k]; if (j == null) return; var v = r[j];
+          if (v instanceof Date) v = twNumDateSafe(twParseDate(v)); else if (c.type === 'date' && typeof v === 'number') v = twNumDateSafe(twParseDate(v));
+          o[c.k] = v == null ? '' : String(v); }); return o;
+      });
+      twBulkFill(rows);
+      toast(rows.length + ' row(s) loaded from ' + f.name + ' — check them, then Save', 'var(--accent)');
+    } catch (e) { uiAlert('Could not read this file: ' + e.message); }
+    inp.value = '';
+  };
+  rd.readAsArrayBuffer(f);
+}
+Object.assign(window, { twBulkEntry: twBulkEntry, twBulkClose: twBulkClose, twBulkAddRows: twBulkAddRows, twBulkFill: twBulkFill, twBulkCheck: twBulkCheck, twBulkSave: twBulkSave, twBulkTemplate: twBulkTemplate, twBulkImport: twBulkImport, twBulkNumber: twBulkNumber, twMatchVessel: twMatchVessel, twParseDate: twParseDate });
+
+/* ───────────── bunker receipts: edit & delete ───────────── */
+(function () {
+  if (typeof renderBunker !== 'function') return;
+  var orig = renderBunker;
+  renderBunker = window.renderBunker = function () {
+    twBkList('bunkerReceipts');
+    orig.apply(this, arguments);
+    var tb = document.getElementById('bunker-tbody'); if (!tb) return;
+    var thr = tb.parentNode.querySelector('thead tr');
+    if (thr && !thr.querySelector('.tw-bk-act')) thr.insertAdjacentHTML('beforeend', '<th class="tw-bk-act"></th>');
+    var list = DB.bunkerReceipts; if (!list.length) return;
+    var rev = list.slice().reverse();
+    [].forEach.call(tb.children, function (tr, i) {
+      var r = rev[i]; if (!r || tr.querySelector('.tw-bk-act')) return;
+      tr.insertAdjacentHTML('beforeend', '<td class="tw-bk-act" style="white-space:nowrap">'
+        + (r.docData ? '<button class="btn btn-ghost btn-sm" title="View receipt" onclick="twBunkerView(\'' + r.id + '\')">👁</button>' : '')
+        + '<button class="btn btn-ghost btn-sm" title="Edit" onclick="twBunkerEdit(\'' + r.id + '\')">✏️</button>'
+        + '<button class="btn btn-ghost btn-sm" title="Delete" onclick="twBunkerDelete(\'' + r.id + '\')">🗑</button></td>');
+    });
+  };
+})();
+function twBunkerFind(id) { var l = twBkList('bunkerReceipts'); for (var i = 0; i < l.length; i++) if (l[i].id === id) return i; return -1; }
+function twBunkerView(id) { var i = twBunkerFind(id); if (i < 0) return; var r = DB.bunkerReceipts[i]; if (typeof twViewFile === 'function') twViewFile(r.docData, r.docFile || 'bunker-receipt'); else window.open(r.docData, '_blank'); }
+function twBunkerDelete(id) {
+  var i = twBunkerFind(id); if (i < 0) { toast('This receipt was already removed', 'var(--warn)'); return; }
+  var r = DB.bunkerReceipts[i];
+  delItem(DB.bunkerReceipts, i, renderBunker, 'Bunker receipt ' + (r.receiptNo || '') + ' — ' + vname(r.vessel) + ' ' + fmt(r.qty) + 'L');
+}
+function twBunkerEdit(id) {
+  var i = twBunkerFind(id); if (i < 0) return; var r = DB.bunkerReceipts[i];
+  var old = document.getElementById('tw-bk-ed'); if (old) old.remove();
+  var vopts = (DB.vessels || []).filter(Boolean).map(function (v) { return '<option value="' + twEsc(v.id) + '"' + (v.id === r.vessel ? ' selected' : '') + '>' + twEsc(v.name) + '</option>'; }).join('') + '<option value="shore"' + (r.vessel === 'shore' ? ' selected' : '') + '>— Shore / General Stock —</option>';
+  var f = function (k, l, type) { return '<div class="fg"><label class="fl">' + l + '</label><input class="fi" id="tw-bk-' + k + '" type="' + (type || 'text') + '" value="' + twEsc(r[k] == null ? '' : r[k]) + '"></div>'; };
+  var m = document.createElement('div'); m.id = 'tw-bk-ed'; m.className = 'overlay on'; m.style.zIndex = 10050;
+  m.innerHTML = '<div class="modal" style="max-width:640px"><div class="modal-hdr" style="display:flex;justify-content:space-between"><div class="modal-title">✏️ Edit bunker receipt</div><button class="btn btn-ghost btn-sm" onclick="document.getElementById(\'tw-bk-ed\').remove()">✕</button></div>'
+    + '<div class="fr3">' + f('date', 'Date', 'date') + '<div class="fg"><label class="fl">Vessel</label><select class="fi" id="tw-bk-vessel">' + vopts + '</select></div>' + f('receiptNo', 'Receipt / DN No.') + '</div>'
+    + '<div class="fr3">' + f('supplier', 'Supplier') + f('grade', 'Grade') + f('qty', 'Qty (L)', 'number') + '</div>'
+    + '<div class="fr3">' + f('rate', 'Rate ₹/L', 'number') + f('gst', 'GST ₹', 'number') + f('vehicle', 'Vehicle No.') + '</div>'
+    + '<div class="fr2">' + f('driver', 'Driver') + f('rem', 'Remarks') + '</div>'
+    + '<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px"><button class="btn btn-outline" onclick="document.getElementById(\'tw-bk-ed\').remove()">Cancel</button><button class="btn btn-primary" onclick="twBunkerEditSave(\'' + r.id + '\')">💾 Save changes</button></div></div>';
+  document.body.appendChild(m);
+}
+function twBunkerEditSave(id) {
+  var i = twBunkerFind(id); if (i < 0) { uiAlert('This receipt no longer exists (it may have been deleted on another device).'); return; }
+  var g = function (k) { var e = document.getElementById('tw-bk-' + k); return e ? e.value.trim() : ''; };
+  var qty = parseFloat(g('qty')) || 0, rate = parseFloat(g('rate')) || 0;
+  if (!g('date') || !g('vessel') || !g('supplier') || !(qty > 0)) { uiAlert('Date, vessel, supplier and a quantity above 0 are required.'); return; }
+  var before = DB.bunkerReceipts[i];
+  var rec = meta(Object.assign({}, before, { date: g('date'), vessel: g('vessel'), receiptNo: g('receiptNo'), supplier: g('supplier'), grade: g('grade') || 'HSD', qty: qty, rate: rate, total: Math.round(qty * rate * 100) / 100, gst: parseFloat(g('gst')) || 0, vehicle: g('vehicle'), driver: g('driver'), rem: g('rem') }));
+  DB.bunkerReceipts[i] = rec;
+  saveDB(); if (typeof syncCollectionToCloud === 'function') { try { syncCollectionToCloud('bunkerReceipts'); } catch (e) {} }
+  audit('Bunker receipt edited: ' + (rec.receiptNo || '') + ' ' + vname(rec.vessel) + ' — ' + fmt(before.qty) + 'L → ' + fmt(qty) + 'L', 'var(--warn)');
+  document.getElementById('tw-bk-ed').remove(); renderBunker(); toast('Bunker receipt updated ✓', 'var(--ok)');
+}
+Object.assign(window, { twBunkerView: twBunkerView, twBunkerDelete: twBunkerDelete, twBunkerEdit: twBunkerEdit, twBunkerEditSave: twBunkerEditSave });
+
+/* ───────────── buttons on the pages ───────────── */
+function twBulkButtons() {
+  [['p-bunker', 'bunker'], ['p-running-hours', 'hours']].forEach(function (x) {
+    var pg = document.getElementById(x[0]); if (!pg || pg.querySelector('.tw-bulk-btn')) return;
+    var hdr = pg.querySelector('.page-hdr'); if (!hdr) return;
+    var host = hdr.querySelector('div:last-child') && hdr.children.length > 1 ? hdr.lastElementChild : hdr;
+    host.insertAdjacentHTML('beforeend', '<button class="btn btn-outline btn-sm tw-bulk-btn" style="margin-left:6px" onclick="twBulkEntry(\'' + x[1] + '\')">📥 Bulk entry</button>');
+  });
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', twBulkButtons); else twBulkButtons();
+
+/* ───────────── remove the old built-in demo data (SAARVIN 1) ─────────────
+   Older versions created a sample vessel "SAARVIN 1" with 4 sample certificates on every new
+   phone / browser, and uploaded them. Only those exact sample records are removed:
+   the vessel must still carry the fake sample details, and a certificate must have the sample
+   name, belong to that vessel and have no file attached. Anything you entered yourself is kept. */
+var TW_DEMO_CERT_NAMES = ['Certificate of Registry — SAARVIN 1', 'Certificate of Survey / Class — SAARVIN 1', 'Hull & Machinery Insurance — SAARVIN 1', 'P&I Club Cover ($5M USD) — SAARVIN 1'];
+function twIsDemoVessel(v) {
+  if (!v || v.id !== 'v_saarvin_1') return false;
+  var marks = [v.imo === '9845210', v.regNum === 'MUM-8921', v.radarSr === 'FUR-84920', v.hmPolicy === 'NIA-MAR-2026-9481', v.builder === 'Shoft Shipyard Pvt Ltd'];
+  return marks.filter(Boolean).length >= 2;
+}
+function twRemoveDemoData() {
+  if (typeof CU === 'undefined' || !CU || !DB) return 0;
+  var vs = twBkList('vessels'), demoV = vs.filter(twIsDemoVessel), realSameId = vs.some(function (v) { return v.id === 'v_saarvin_1' && !twIsDemoVessel(v); });
+  var certs = twBkList('certs');
+  var demoC = realSameId ? [] : certs.filter(function (c) { return c.vessel === 'v_saarvin_1' && TW_DEMO_CERT_NAMES.indexOf(c.name) !== -1 && !/data:|https?:/.test(JSON.stringify(c)); });
+  if (!demoV.length && !demoC.length) return 0;
+  if (window.TWSync && TWSync.allowMassChange) TWSync.allowMassChange(60000);
+  DB.vessels = vs.filter(function (v) { return demoV.indexOf(v) === -1; });
+  DB.certs = certs.filter(function (c) { return demoC.indexOf(c) === -1; });
+  saveDB();
+  try { if (typeof syncCollectionToCloud === 'function') { syncCollectionToCloud('vessels'); syncCollectionToCloud('certs'); } } catch (e) {}
+  audit('Removed old built-in demo data: ' + (demoV.length ? 'vessel SAARVIN 1 + ' : '') + demoC.length + ' sample certificate(s)', 'var(--warn)');
+  try { if (typeof fillVesselSelects === 'function') fillVesselSelects(); if (typeof updateBadges === 'function') updateBadges(); } catch (e) {}
+  return demoV.length + demoC.length;
+}
+window.twRemoveDemoData = twRemoveDemoData;
+/* runs after login and whenever cloud data arrives (sanitizeDB is called then) */
+(function () {
+  if (typeof sanitizeDB !== 'function') return;
+  var orig = sanitizeDB, t = null;
+  sanitizeDB = window.sanitizeDB = function () {
+    var r = orig.apply(this, arguments);
+    clearTimeout(t); t = setTimeout(function () { try { twRemoveDemoData(); } catch (e) { console.warn('demo cleanup', e); } }, 2500);
+    return r;
+  };
+})();
+setInterval(function () { try { twRemoveDemoData(); } catch (e) {} }, 60000);

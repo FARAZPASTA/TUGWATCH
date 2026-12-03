@@ -637,7 +637,7 @@ function submitStaffDeletionRequest() {
     return;
   }
 
-  DB.deletionRequests = DB.deletionRequests || [];
+  DB.deletionRequests = twCleanList(DB.deletionRequests);
   var ctx = _pendingDeletionContext;
   var reqId = 'delreq_' + uid();
   
@@ -674,7 +674,7 @@ window.submitStaffDeletionRequest = submitStaffDeletionRequest;
 
 function recordToRecentDeletes(col, item, title, vesselName) {
   if (!item) return;
-  DB.recentDeletions = DB.recentDeletions || [];
+  DB.recentDeletions = twCleanList(DB.recentDeletions);
   
   var recordTitle = title || item.name || item.title || item.item || item.desc || (col + ' Record');
   var vName = vesselName || (item.vessel ? vname(item.vessel) : '') || 'Fleet / Global';
@@ -705,8 +705,8 @@ function recordToRecentDeletes(col, item, title, vesselName) {
 window.recordToRecentDeletes = recordToRecentDeletes;
 
 function updateTrashBadge() {
-  var trashCount = (DB.recentDeletions || []).length;
-  var pendingReqs = (DB.deletionRequests || []).filter(function(r){ return r && r.status === 'pending'; }).length;
+  var trashCount = twCleanList(DB.recentDeletions).length;
+  var pendingReqs = twCleanList(DB.deletionRequests).filter(function(r){ return r && r.status === 'pending'; }).length;
   
   var b = document.getElementById('nb-trash');
   if (b) {
@@ -748,6 +748,10 @@ function switchTrashTab(tab) {
 }
 window.switchTrashTab = switchTrashTab;
 
+/* Firebase can hand lists back as objects ({"0":..,"3":..}) and with empty slots: always work on a clean list */
+function twCleanList(x) { return (Array.isArray(x) ? x : (x && typeof x === 'object' ? Object.keys(x).map(function (k) { return x[k]; }) : [])).filter(function (e) { return e && typeof e === 'object'; }); }
+window.twCleanList = twCleanList;
+
 function renderTrashHub() {
   updateTrashBadge();
   var curTab = window._activeTrashTab || 'requests';
@@ -760,7 +764,7 @@ function renderDeletionRequests(filterStatus) {
   var grid = document.getElementById('delreq-list-container');
   if (!grid) return;
 
-  var allReqs = DB.deletionRequests || [];
+  var allReqs = DB.deletionRequests = twCleanList(DB.deletionRequests);
   updateTrashBadge();
 
   var curFilter = filterStatus || window._delReqFilter || 'all';
@@ -846,7 +850,7 @@ function approveDeletionRequest(reqId) {
     toast('Admin or Master access required', 'var(--err)');
     return;
   }
-  var req = (DB.deletionRequests || []).find(function(r){ return r && r.id === reqId; });
+  var req = twCleanList(DB.deletionRequests).find(function(r){ return r && r.id === reqId; });
   if (!req) { toast('Deletion request not found', 'var(--err)'); return; }
   if (req.status !== 'pending') { toast('Request already ' + req.status, 'var(--warn)'); return; }
 
@@ -914,7 +918,7 @@ function rejectDeletionRequest(reqId) {
     toast('Admin or Master access required', 'var(--err)');
     return;
   }
-  var req = (DB.deletionRequests || []).find(function(r){ return r && r.id === reqId; });
+  var req = twCleanList(DB.deletionRequests).find(function(r){ return r && r.id === reqId; });
   if (!req) { toast('Deletion request not found', 'var(--err)'); return; }
   if (req.status !== 'pending') { toast('Request already ' + req.status, 'var(--warn)'); return; }
 
@@ -942,7 +946,7 @@ function renderTrashVault(filterCategory) {
   var grid = document.getElementById('trash-list-container');
   if (!grid) return;
 
-  var allDeletions = DB.recentDeletions || [];
+  var allDeletions = DB.recentDeletions = twCleanList(DB.recentDeletions);
   updateTrashBadge();
 
   var curFilter = filterCategory || window._trashFilter || 'all';
@@ -992,18 +996,19 @@ function renderTrashVault(filterCategory) {
       '<th style="text-align:right">Actions</th>' +
     '</tr></thead><tbody>' +
     list.map(function(t) {
-      var icon = COL_ICONS[t.col] || '📁';
-      var colLabel = t.col.charAt(0).toUpperCase() + t.col.slice(1);
+      var colKey = String(t.col || 'record');
+      var icon = COL_ICONS[colKey] || '📁';
+      var colLabel = colKey.charAt(0).toUpperCase() + colKey.slice(1);
       var delDate = t.deletedAt ? new Date(t.deletedAt).toLocaleString('en-IN') : '—';
 
       var purgeBtn = isMasterOrAdmin() ? ('<button class="btn btn-danger btn-sm" onclick="purgeFromTrash(\'' + t.trashId + '\')" title="Permanently Delete Forever">❌ Purge</button>') : '';
 
       return '<tr>' +
         '<td style="white-space:nowrap"><span class="chip chip-info" style="font-size:9.5px">' + icon + ' ' + colLabel + '</span></td>' +
-        '<td><strong>' + esc(t.title) + '</strong></td>' +
-        '<td><span style="font-size:11px;color:var(--t2)">' + esc(t.vesselName) + '</span></td>' +
+        '<td><strong>' + esc(t.title || (t.item && (t.item.name || t.item.title)) || 'Record') + '</strong></td>' +
+        '<td><span style="font-size:11px;color:var(--t2)">' + esc(t.vesselName || '—') + '</span></td>' +
         '<td style="font-size:11px;font-family:var(--fm)">' + delDate + '</td>' +
-        '<td style="font-size:10.5px;color:var(--t3)">' + esc(t.deletedBy) + '</td>' +
+        '<td style="font-size:10.5px;color:var(--t3)">' + esc(t.deletedBy || '—') + '</td>' +
         '<td style="text-align:right;white-space:nowrap">' +
           '<button class="btn btn-ok btn-sm" onclick="restoreFromTrash(\'' + t.trashId + '\')" style="margin-right:6px;font-weight:700" title="Restore back to original section">↩️ Restore</button>' +
           purgeBtn +
@@ -1021,7 +1026,7 @@ function restoreFromTrash(trashId) {
     toast('Admin access required to restore items', 'var(--err)');
     return;
   }
-  var allDeletions = DB.recentDeletions || [];
+  var allDeletions = DB.recentDeletions = twCleanList(DB.recentDeletions);
   var idx = allDeletions.findIndex(function(x){ return x.trashId === trashId; });
   if (idx === -1) return;
 
@@ -1030,7 +1035,7 @@ function restoreFromTrash(trashId) {
   var item = t.item;
 
   if (!col || !item) {
-    toast('Corrupted trash item', 'var(--err)');
+    toast('This old entry does not say which section it came from, so it cannot be restored automatically — you can Purge it.', 'var(--err)');
     return;
   }
 
@@ -1070,7 +1075,7 @@ function purgeFromTrash(trashId) {
     toast('Only Master & Admins can purge records', 'var(--err)');
     return;
   }
-  var allDeletions = DB.recentDeletions || [];
+  var allDeletions = DB.recentDeletions = twCleanList(DB.recentDeletions);
   var idx = allDeletions.findIndex(function(x){ return x.trashId === trashId; });
   if (idx === -1) return;
 
@@ -1094,7 +1099,7 @@ function emptyTrash() {
     toast('Only Master & Admins can empty the Recycle Bin', 'var(--err)');
     return;
   }
-  var count = (DB.recentDeletions || []).length;
+  var count = twCleanList(DB.recentDeletions).length;
   if (!count) {
     toast('Recycle Bin is already empty');
     return;

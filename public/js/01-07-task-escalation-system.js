@@ -921,10 +921,10 @@ function runGlobalSearch(q) {
     });
 
     // ── 29. RECYCLE BIN & DELETION REQUESTS ──────────────────
-    (DB.recentDeletions || []).forEach(function(rd) {
+    (typeof twCleanList==='function'?twCleanList(DB.recentDeletions):(DB.recentDeletions||[])).forEach(function(rd) {
       hit('Recycle Bin Item', 'ops', '🗑️', rd.title || 'Deleted Item', (rd.module||'Record') + (rd.deletedBy ? ' · Deleted by ' + rd.deletedBy : '') + (rd.deletedAt ? ' · ' + fmtDate(rd.deletedAt.split('T')[0]) : ''), 'trash', rd.id, (rd.reason||'') + ' ' + (rd.notes||''));
     });
-    (DB.deletionRequests || []).forEach(function(dr) {
+    (typeof twCleanList==='function'?twCleanList(DB.deletionRequests):(DB.deletionRequests||[])).forEach(function(dr) {
       hit('Deletion Request', 'ops', '⏳', dr.title || 'Deletion Request', (dr.module||'Record') + (dr.requestedBy ? ' · Requested by ' + dr.requestedBy : '') + (dr.status ? ' · ' + dr.status : ''), 'godpanel', dr.id, (dr.reason||''));
     });
 

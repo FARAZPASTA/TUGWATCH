@@ -519,50 +519,8 @@ function sanitizeDB() {
 function seedDefaultFleetIfEmpty() {
   if (!DB.accounts) DB.accounts = [];
   if (!DB.users) DB.users = [];
-  if (!DB.vessels || DB.vessels.length === 0) {
-    DB.vessels = [
-      {
-        id: 'v_saarvin_1',
-        name: 'SAARVIN 1',
-        type: 'Tug Boat',
-        cat: 'Harbour & Coastal Tug',
-        grt: 148, nrt: 44, dwt: 85,
-        len: 24.5, lwl: 22.8, bre: 7.8, hgt: 3.5, dra: 2.6, scandraft: 2.75,
-        hp: '1200 BHP (600 BHP x 2)', engmodel: 'Cummins KTA19-M3',
-        bp: '16 Ton BP', spd: '10.5 knots', gearbox: 'Advance HCD-400/A 4.43:1',
-        rudder: '2 Nos Semi-balanced', steer: '2 Nos / 750 kgm',
-        sha: '7.5m', shaThk: '280mm', pro: '2x4-Bladed Ø1500mm',
-        flag: 'India', portreg: 'Mumbai', imo: '9845210', regNum: 'MUM-8921',
-        status: 'Operational', stationed: 'Sikka Port / Bedi',
-        built: '2021', builder: 'Shoft Shipyard Pvt Ltd', notation: 'IRS RSV Type IV',
-        radarMake: 'FURUNO', radarModel: '1835', radarSr: 'FUR-84920',
-        gpsMake: 'SAMYUNG', gpsModel: 'SPR-1400', gpsSr: 'SAM-19402',
-        aisClass: 'Class A', aisMake: 'SAMYUNG SI-70A', aisSr: '419001234',
-        vhf1Make: 'ICOM', vhf1Model: 'IC-M330', vhf1Sr: 'IC-99201',
-        vhf2Make: 'STANDARD HORIZON', vhf2Model: 'GX1400', vhf2Sr: 'SH-55102',
-        echoMake: 'GARMIN', echoModel: '585 PLUS', echoSr: 'GAR-44910',
-        epirbMake: 'OCEAN SIGNAL', epirbModel: 'EPIRB3 PRO', epirbSr: 'HEX-9942A',
-        sartMake: 'SAMYUNG', sartModel: 'SART-08', sartSr: 'SAR-11029',
-        winch: 'Electric Hydraulic 22mm', windlassMotor: '7.5 kW / 415V', towhook: '20T Quick Release',
-        chainLen: '220 m (8 Shackles)', chainDia: '22 mm', anchorWt: '450 kg', anchorCount: '2 Main + 1 Spare',
-        fireEquip: '25 m³/hr', tankFuel: '48.5', tankFw: '22.0', accommodation: '8 Crew',
-        dgcount: '2', dg1: '63 KVA / Kirloskar', dg2: '40 KVA / Cummins', dg3: '',
-        hmInsurer: 'New India Assurance', hmPolicy: 'NIA-MAR-2026-9481', insval: 45000000, insexp: '2027-03-31',
-        piClub: 'The India Club P&I', piPolno: 'TIC-PI-8849', piSumUsd: '$5,000,000', piExpiry: '2027-02-20',
-        survAuth: 'Indian Register of Shipping (IRS)', survExpiry: '2027-04-15', fireAuth: 'Sikka Fire & Safety', fireExpiry: '2026-11-30',
-        photos: [], drawings: [], mandatoryDocs: {}
-      }
-    ];
-    if (!DB.certs || DB.certs.length === 0) {
-      DB.certs = [
-        { id: uid(), name: 'Certificate of Registry — SAARVIN 1', vessel: 'v_saarvin_1', issue: '2021-06-15', expiry: '', auth: 'MMD Mumbai' },
-        { id: uid(), name: 'Certificate of Survey / Class — SAARVIN 1', vessel: 'v_saarvin_1', issue: '2022-04-15', expiry: '2027-04-15', auth: 'IRS' },
-        { id: uid(), name: 'Hull & Machinery Insurance — SAARVIN 1', vessel: 'v_saarvin_1', issue: '2026-04-01', expiry: '2027-03-31', auth: 'New India Assurance' },
-        { id: uid(), name: 'P&I Club Cover ($5M USD) — SAARVIN 1', vessel: 'v_saarvin_1', issue: '2026-02-20', expiry: '2027-02-20', auth: 'The India Club' }
-      ];
-    }
-    saveDB();
-  }
+  // v9.2.1: the built-in demo vessel (SAARVIN 1 + 4 certificates) is no longer created.
+  // It was being re-created on every new phone/browser and uploaded, so deleted records kept coming back.
 }
 
 var DB_DEFAULT_SHAPE = {};
