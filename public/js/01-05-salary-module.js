@@ -6900,10 +6900,7 @@ function addCustomTickerMsg() {
   }
 
   DB.masterConfig = DB.masterConfig || {};
-  DB.masterConfig.customTickerMsgs = DB.masterConfig.customTickerMsgs || [
-    { tag:'[HSD-MARKET]', msg:'Kandla Marine Bunker Rate $48.50/L ▲ +1.8% | All Tugs Fueled', delta:'▲ +1.8%', type:'up' },
-    { tag:'[PORT-WATCH]', msg:'Kandla High Tide 7.2m @ 14:30 IST ▲ High Current Watch', delta:'▲ ACTIVE', type:'notice' }
-  ];
+  DB.masterConfig.customTickerMsgs = Array.isArray(DB.masterConfig.customTickerMsgs) ? DB.masterConfig.customTickerMsgs : [];
 
   DB.masterConfig.customTickerMsgs.unshift({ tag: tag, msg: text, delta: delta, type: type });
   saveDB();
@@ -6930,11 +6927,7 @@ function deleteCustomTickerMsg(idx) {
 function resetTickerDefaults() {
   if (!confirm('Reset Alert Ticker defaults?')) return;
   DB.masterConfig = DB.masterConfig || {};
-  DB.masterConfig.customTickerMsgs = [
-    { tag:'[EMERGENCY-ALERT]', msg:'Kandla Mooring Station Alert | All Tugs Prepared for Heavy Current', delta:'📢 URGENT ALERT', type:'alert' },
-    { tag:'[HSD-MARKET]', msg:'Kandla Marine Bunker Rate $48.50/L ▲ +1.8% | All Tugs Fueled', delta:'▲ +1.8%', type:'up' },
-    { tag:'[PORT-WATCH]', msg:'Kandla High Tide 7.2m @ 14:30 IST ▲ High Current Watch', delta:'▲ ACTIVE', type:'notice' }
-  ];
+  DB.masterConfig.customTickerMsgs = []; // reset = clear all custom notices (no sample data)
   saveDB();
   renderTickerMsgList();
   renderLiveTickerBar();

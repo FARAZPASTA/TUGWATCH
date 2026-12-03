@@ -56,6 +56,7 @@ window.addEventListener('unhandledrejection', function(e) {
   console.warn('🛡️ TugWatch Watchdog Captured Promise Rejection:', errObj);
 });
 </script>
+<script src="vendor/xlsx.full.min.js" onerror="this.onerror=null;this.src='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js'"></script>
 <script src="vendor/jszip.min.js" onerror="this.onerror=null;this.src='https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js'"></script>
 <script src="vendor/localforage.min.js" onerror="this.onerror=null;this.src='https://cdn.jsdelivr.net/npm/localforage@1.10.0/dist/localforage.min.js'"></script>
 <script src="vendor/firebase-app-compat.js" onerror="if(!this.dataset.cdn){this.dataset.cdn=1;this.src='https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js'}else{window.__fbLoadError=true}"></script>
@@ -74,6 +75,7 @@ window.addEventListener('unhandledrejection', function(e) {
 </script>
 <link rel="stylesheet" href="css/tugwatch.css"/>
 <style id="tw-mobile-fit">
+@media (max-width: 1500px) { #topbar-tide-mini-widget { display: none !important; } }
 @media (max-width: 600px) {
   #header-user-widget > div:nth-child(2) { display: none !important; }
   #header-user-widget button { font-size: 0 !important; padding: 5px !important; }
@@ -6313,6 +6315,7 @@ window.addEventListener('unhandledrejection', function(e) {
 <script src="js/02-01-master-governance-and-backup.js"></script>
 <script src="js/02-02-team-directory-accounts.js"></script>
 <script src="js/02-03-expiry-alerts-briefing-restore.js"></script>
+<script src="js/03-01-view-sign-print-excel.js"></script>
 
 <!-- MOBILE SPEED-DIAL RADIAL FAB CONTAINER -->
 <div id="fab-container">
