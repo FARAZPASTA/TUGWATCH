@@ -11,13 +11,20 @@ if (!fs.existsSync(htmlPath)) {
   process.exit(1);
 }
 
-const html = fs.readFileSync(htmlPath, 'utf8');
+const htmlRaw = fs.readFileSync(htmlPath, 'utf8');
+// v9+: app code lives in public/js/*.js (loaded in order by index.html). Scan them as if inline.
+const jsDir = path.join(__dirname, '..', 'public', 'js');
+const jsFiles = fs.existsSync(jsDir) ? fs.readdirSync(jsDir).filter(f => f.endsWith('.js')).sort() : [];
+const html = htmlRaw + jsFiles.map(f => '\n<script data-file="' + f + '">\n' + fs.readFileSync(path.join(jsDir, f), 'utf8') + '\n</script>').join('');
+if (jsFiles.length) console.log('Scanning index.html + ' + jsFiles.length + ' files in public/js/\n');
+// every <script src="js/..."> must exist
+(htmlRaw.match(/<script src="js\/[^"]+"/g) || []).forEach(t => { const f = t.slice(16, -1); if (!fs.existsSync(path.join(jsDir, f))) { console.error('❌ Missing file referenced by index.html: js/' + f); process.exitCode = 1; } });
 let totalErrors = 0;
 let totalWarnings = 0;
 
 // TEST 1: AST Syntax Validation for all <script> blocks
 console.log('1. Checking JavaScript AST Syntax Across Script Blocks...');
-const scriptRegex = /<script\b[^>]*>([\s\S]*?)<\/script>/gi;
+const scriptRegex = /<script\b(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi;
 let match;
 let blockIndex = 0;
 while ((match = scriptRegex.exec(html)) !== null) {

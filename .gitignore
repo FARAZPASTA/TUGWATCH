@@ -2,3 +2,27 @@ node_modules/
 .firebase/
 *.bak
 .DS_Store
+
+# build outputs & binaries (publish APKs via GitHub Releases, not git)
+www/
+dist/
+releases/
+*.apk
+*.aab
+*.keystore
+*.jks
+
+# Capacitor native build folders (the android/ and ios/ projects themselves SHOULD be committed)
+android/.gradle/
+android/app/build/
+android/build/
+android/local.properties
+android/capacitor-cordova-android-plugins/build/
+ios/App/Pods/
+ios/App/build/
+ios/DerivedData/
+
+# local tooling / safety copies
+_signing/
+graphify-out/
+_safety_backups/

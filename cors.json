@@ -1,0 +1,7 @@
+[
+  {
+    "origin": ["https://tugwatch.saarvin.in", "https://tugwatch.web.app", "https://tugwatch.firebaseapp.com", "https://localhost", "capacitor://localhost", "http://localhost:3000"],
+    "method": ["GET", "HEAD"],
+    "maxAgeSeconds": 3600
+  }
+]

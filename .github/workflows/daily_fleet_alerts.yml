@@ -19,4 +19,6 @@ jobs:
           node-version: '20'
 
       - name: Run Daily Fleet Expiry Scan
+        env:
+          FIREBASE_DB_SECRET: ${{ secrets.FIREBASE_DB_SECRET }}
         run: node scripts/daily_fleet_alert_cron.js

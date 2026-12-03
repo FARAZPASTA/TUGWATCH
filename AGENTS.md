@@ -43,13 +43,34 @@ graph TD
 
 When writing code or modifying TugWatch, all AI agents must enforce the following rules:
 
-### Rule 1: Non-Destructive Real-Time Synchronization
-- ❌ **NEVER** perform destructive array replacements (e.g. `DB[collection] = snapshot.val()`) when processing Firebase real-time listeners.
-- ✅ **ALWAYS** perform key-based merging using `id` or `username`. This prevents race conditions from overwriting records added simultaneously on another PC (e.g. in Gujarat vs. Maharashtra).
-- ✅ **ALWAYS** invoke `saveDB()` after modifying any array in `DB` to ensure changes immediately persist to `localStorage` and push to Firebase.
+### Rule 1: Cloud Sync goes ONLY through the TWSync engine (v9.0+)
+- All cloud writes go through `TWSync` (defined just above `initFirebase()` in `public/index.html`). It sends only the records this device changed or deleted, merged into the latest cloud copy inside a Firebase transaction.
+- ❌ **NEVER** write whole collections to Firebase (`ref('tugwatch/<col>').set(...)`, `ref('tugwatch').update(DB)`, REST `PUT .../tugwatch/<col>.json`). This is what caused data loss before v9.0: one stale PC overwrote everyone else's work.
+- ❌ **NEVER** assign cloud data straight into `DB` in listeners. Use `TWSync.applyIncoming(col, value)`, which keeps pending local/offline edits.
+- ✅ After changing `DB`, call `saveDB()` (debounced, record-level, safe). For urgent account changes use `TWSync.syncNow(['accounts','users','dynamicAdmins'])`.
+- ✅ Restores/clears that intentionally remove many records must call `TWSync.allowMassChange()` first; otherwise deletions of more than 50% of a collection are blocked as a data-protection measure.
+- ✅ Disaster-recovery snapshots live at `/tugwatch_backups` and `/tugwatch_backups_meta`, **never** inside `/tugwatch` (old snapshots nested inside each other and bloated every load).
+- ✅ Run `npm run test:sync` after touching sync code — it simulates several PCs/phones (incl. offline) and must print `ALL PASSED`.
+
+
+### Rule 1b: Code layout (v9.0+) — index.html is split
+- `public/index.html` = page markup only. Styles: `public/css/tugwatch.css`. App code: `public/js/NN-NN-*.js`, loaded **in filename order** by `<script src>` tags.
+- Files run one after another, so a function used at load time must be defined in the same or an EARLIER file. Do not move code between files or reorder the `<script>` tags without checking this.
+- `public/desktop.html` must stay an exact copy of `public/index.html` (`npm run deploy:safe` copies it).
+- New JS files must also be added to the `PRECACHE` list in `public/sw.js` (offline mode).
+
+### Rule 1c: Security (v9.0+)
+- Logins use Firebase Authentication via `TWAuth`. **Never** store, display, log or hard-code passwords. No password fields in `DB.accounts / users / dynamicAdmins`, in `CU`, or in session storage.
+- Database access is controlled by `tugwatch_roles/<uid>` + `database.rules.secure.json`. Never weaken these rules.
+- Admin password resets: put the new password in the account record; `TWAuth.reconcile()` converts it to a secure login within seconds and wipes it.
+
+### Rule 1d: Files (v9.0+)
+- Attachments go to Firebase Storage (`uploadAttachment()` / `TWFiles`). Records hold a link `https://firebasestorage...#.<ext>`.
+- Never delete files from Storage in app code — backups, restore points and undo depend on them.
+- To read a file's bytes use `twFileBytes(src)` (works for links and old inline files).
 
 ### Rule 2: Master Administrator Supremacy
-- The Master Admin account (`FARAZ` / `ocaptain`) has absolute, irrevocable override permissions.
+- The Master Admin account (`FARAZ`) has absolute, irrevocable override permissions.
 - Dynamic Admins and Staff Users are stored in `DB.dynamicAdmins`, `DB.accounts`, and `DB.users`.
 - Role-based visibility and page locks must strictly check `CU.role` and `CU.perms`.
 

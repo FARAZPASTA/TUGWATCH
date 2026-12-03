@@ -1,0 +1,70 @@
+name: Build Android App (APK)
+
+# Run manually from GitHub -> Actions -> "Build Android App (APK)" -> Run workflow,
+# or automatically when you push a version tag such as v9.0.0
+on:
+  workflow_dispatch:
+  push:
+    tags: [ 'v*' ]
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    env:
+      KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install dependencies
+        run: npm ci || npm install
+
+      - name: Verify code integrity
+        run: npm run verify
+
+      - name: Build web bundle & sync into Android project
+        run: |
+          npm run build:www
+          npx cap sync android
+
+      - name: Prepare release signing (only if secrets are set)
+        if: env.KEYSTORE_B64 != ''
+        run: echo "$KEYSTORE_B64" | base64 -d > android/app/tugwatch-release.keystore
+
+      - name: Build APK
+        env:
+          TW_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          TW_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          TW_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          cd android
+          chmod +x gradlew
+          if [ -n "$KEYSTORE_B64" ]; then ./gradlew assembleRelease; else ./gradlew assembleDebug; fi
+          mkdir -p ../dist
+          find app/build/outputs/apk -name "*.apk" -exec cp {} ../dist/ \;
+          cd ../dist && for f in *.apk; do mv "$f" "TugWatch-${GITHUB_REF_NAME//\//-}-$f"; done; ls -la
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TugWatch-Android-APK
+          path: dist/*.apk
+
+      - name: Publish GitHub Release (tag builds only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*.apk

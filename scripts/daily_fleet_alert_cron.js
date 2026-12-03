@@ -10,7 +10,11 @@
 
 const https = require('https');
 
-const FIREBASE_DB_URL = 'https://tugwatch-default-rtdb.asia-southeast1.firebasedatabase.app/tugwatch.json';
+// After the database rules are locked, reading needs a database secret:
+// Firebase console -> Project settings -> Service accounts -> Database secrets -> copy,
+// then GitHub -> Settings -> Secrets -> Actions -> new secret FIREBASE_DB_SECRET.
+const FIREBASE_DB_URL = 'https://tugwatch-default-rtdb.firebaseio.com/tugwatch.json' +
+  (process.env.FIREBASE_DB_SECRET ? '?auth=' + encodeURIComponent(process.env.FIREBASE_DB_SECRET) : '');
 
 function fetchJSON(url) {
   return new Promise((resolve, reject) => {

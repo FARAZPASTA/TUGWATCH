@@ -1,0 +1,6 @@
+{
+  "version": "9.0.0",
+  "minVersion": "9.0.0",
+  "notes": "Safe record-level cloud sync (no more data loss), complete backup with files, cloud restore points, phone layout fixes.",
+  "apk": "https://github.com/FARAZPASTA/TUGWATCH/releases/latest"
+}
