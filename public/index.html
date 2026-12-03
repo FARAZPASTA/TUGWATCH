@@ -76,6 +76,9 @@ window.addEventListener('unhandledrejection', function(e) {
 <link rel="stylesheet" href="css/tugwatch.css"/>
 <style id="tw-mobile-fit">
 @media (max-width: 1500px) { #topbar-tide-mini-widget { display: none !important; } }
+/* v9.2.3: no lifting / bouncing under the mouse — it made cards and buttons jitter */
+.kpi:hover,.alert-kpi-card:hover,.data-card:hover,.vault-folder:hover,#login-btn:hover,#theme-toggle:hover{transform:none !important}
+.data-card,.kpi,.alert-kpi-card,.vault-folder{transition:box-shadow .15s !important}
 @media (max-width: 600px) {
   #header-user-widget > div:nth-child(2) { display: none !important; }
   #header-user-widget button { font-size: 0 !important; padding: 5px !important; }

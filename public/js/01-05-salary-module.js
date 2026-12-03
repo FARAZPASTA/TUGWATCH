@@ -3468,7 +3468,7 @@ function renderDrydockGanttCalendar(filteredList) {
         if (eTime >= tStart && sTime <= tEnd) {
           var leftPct = ((sTime - tStart) / totalTime) * 100;
           var widthPct = Math.max(3.5, ((eTime - sTime) / totalTime) * 100);
-          timelineHtml += '<div onclick="openDrydock(\'' + ev.id + '\')" title="' + esc(ev.title) + ' (' + fmtDate(ev.start) + ' to ' + fmtDate(ev.end) + ') - ' + esc(ev.status) + '" style="position:absolute;left:' + leftPct + '%;width:' + widthPct + '%;background:' + ev.bgColor + ';border:1px solid ' + ev.borderColor + ';color:' + ev.color + ';border-radius:4px;padding:3px 6px;font-size:9px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,0.06);transition:transform .15s" onmouseover="this.style.transform=\'scale(1.02)\'" onmouseout="this.style.transform=\'scale(1)\'">'
+          timelineHtml += '<div onclick="openDrydock(\'' + ev.id + '\')" title="' + esc(ev.title) + ' (' + fmtDate(ev.start) + ' to ' + fmtDate(ev.end) + ') - ' + esc(ev.status) + '" style="position:absolute;left:' + leftPct + '%;width:' + widthPct + '%;background:' + ev.bgColor + ';border:1px solid ' + ev.borderColor + ';color:' + ev.color + ';border-radius:4px;padding:3px 6px;font-size:9px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,0.06);transition:transform .15s" >'
             + '● ' + esc(ev.title)
           + '</div>';
         }

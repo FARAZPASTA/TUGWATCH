@@ -1,5 +1,5 @@
 {
-  "version": "9.2.2",
+  "version": "9.2.3",
   "minVersion": "9.0.0",
   "notes": "Print formats on letterhead with signature & stamp, official no. auto-fill, crew ration, bulk entry for bunker & running hours, bunker edit/delete, recycle bin and demo-data fixes.",
   "apk": "https://github.com/FARAZPASTA/TUGWATCH/releases/latest"
