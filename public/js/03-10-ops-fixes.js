@@ -351,3 +351,61 @@ if (typeof TW_REGISTERS !== 'undefined') {
 
 /* ───────────── 13. Login screen: lighter background (large blur filters made typing lag on slower phones/laptops) ───────────── */
 (function () { var st = document.createElement('style'); st.textContent = '#login-screen > [aria-hidden] > div{filter:none!important}#login-screen{contain:strict}'; document.head.appendChild(st); })();
+
+/* ───────────── 14. Show the real version on the login screen, splash and sidebar ───────────── */
+(function () {
+  function paint() { var v = 'v' + (window.TW_APP_VERSION || ''); if (v === 'v') return; document.querySelectorAll('.login-ver-badge,.logo-ver,.splash-wordmark p').forEach(function (e) { if (e.textContent.trim() !== v) e.textContent = v; }); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', paint); else paint();
+  setTimeout(paint, 3000);
+})();
+
+/* ───────────── 15. Shrink oversized pictures stored inside company profiles ─────────────
+   Logos, stamps and letterheads were stored at camera / scanner size (one logo was 3.8 MB). Every company
+   save sent ~12 MB to the cloud, which timed out ("Retry") and made the app stutter. Pictures are resized
+   once to a sensible print size (letterhead ≈ A4 at 150 dpi, logo / stamp / signature ≤ 600 px). */
+var TW_IMG_RULES = { logo: [600, 'png'], stamp: [700, 'png'], stampImage: [700, 'png'], signature: [700, 'png'], sigImage: [700, 'png'], image: [700, 'png'], letterhead: [1240, 'jpeg'], letterheadImage: [1240, 'jpeg'], letterheadPage: [1240, 'jpeg'], footerImage: [1240, 'jpeg'], headerImage: [1240, 'jpeg'] };
+function twShrinkDataUrl(src, maxW, fmt) {
+  return new Promise(function (res) {
+    var im = new Image();
+    im.onload = function () {
+      var w = im.naturalWidth, h = im.naturalHeight, k = Math.min(1, maxW / Math.max(w, 1));
+      var c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
+      var g = c.getContext('2d'); if (fmt === 'jpeg') { g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); }
+      g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, c.width, c.height);
+      var out = c.toDataURL('image/' + fmt, 0.85);
+      if (fmt === 'png' && out.length > 400000) { var j = c.toDataURL('image/webp', 0.9); if (j.indexOf('data:image/webp') === 0 && j.length < out.length) out = j; }
+      res(out.length < src.length * 0.9 ? out : null);
+    };
+    im.onerror = function () { res(null); };
+    im.src = src;
+  });
+}
+function twCompactCompanyImages(silent) {
+  var jobs = [];
+  ['companies', 'signatures'].forEach(function (col) {
+    (DB[col] || []).forEach(function (rec) {
+      if (!rec) return;
+      Object.keys(TW_IMG_RULES).forEach(function (f) {
+        var v = rec[f]; if (typeof v !== 'string' || v.indexOf('data:image/') !== 0 || v.length < 250000 || /svg/.test(v.slice(0, 30))) return;
+        jobs.push(function () { return twShrinkDataUrl(v, TW_IMG_RULES[f][0], TW_IMG_RULES[f][1]).then(function (o) { if (o && rec[f] === v) { rec[f] = o; return v.length - o.length; } return 0; }); });
+      });
+    });
+  });
+  if (!jobs.length) { if (!silent) toast('Pictures are already a good size ✓', 'var(--ok)'); return Promise.resolve(0); }
+  var saved = 0, p = Promise.resolve();
+  jobs.forEach(function (j) { p = p.then(j).then(function (n) { saved += n; }); });
+  return p.then(function () {
+    if (saved > 0) { saveDB(); audit('Company pictures resized — ' + (saved / 1048576).toFixed(1) + ' MB smaller', 'var(--accent)'); toast('Company pictures resized — data is ' + (saved / 1048576).toFixed(1) + ' MB lighter ✓', 'var(--ok)'); }
+    return saved;
+  });
+}
+window.twCompactCompanyImages = twCompactCompanyImages;
+/* checked after each sign-in for the Master / Admin (also catches newly uploaded big pictures), a while after sign-in when the app is idle */
+(function () {
+  var t = setInterval(function () {
+    if (!window.CU || (CU.role !== 'master' && CU.role !== 'admin')) return;
+    if (!window.TWSync || !TWSync.ready || !TWSync.ready()) return;
+    clearInterval(t);
+    setTimeout(function () { twCompactCompanyImages(true); }, 20000);
+  }, 5000);
+})();

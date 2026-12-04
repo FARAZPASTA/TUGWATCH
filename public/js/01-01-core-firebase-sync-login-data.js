@@ -1329,6 +1329,7 @@ var TWSync = (function () {
     var idx = { keys: [], map: {}, h: {}, pos: {} }, seen = {};
     (arr || []).forEach(function (item, i) {
       if (!item || typeof item !== 'object') return;
+      if (norm(item) === undefined) return; // v9.9.1: empty records ([] / {}) can't be stored in the cloud — they made an endless "Saving" loop
       var k = itemKey(item);
       if (seen[k]) { seen[k]++; k = k + '#' + seen[k]; } else { seen[k] = 1; }
       idx.keys.push(k); idx.map[k] = item; idx.h[k] = hashOf(item); idx.pos[k] = i;
