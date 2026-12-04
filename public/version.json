@@ -1,6 +1,6 @@
 {
-  "version": "9.4.0",
+  "version": "9.6.0",
   "minVersion": "9.0.0",
-  "notes": "Survey Applied, NDC and Port Clearance registers with documents, notifications and Excel. Vessel edit: all fields, Save always visible. No hover blinking. Typing suggestions. Plus everything in 9.3.0.",
+  "notes": "Due & overdue list with WhatsApp summary, monthly vessel report, full spec sheet, insurance and performance details, location from voyages/NDC, ticker pauses on hover, no more page redraw while you work, steadier Offline badge, test-data clean-up.",
   "apk": "https://github.com/FARAZPASTA/TUGWATCH/releases/latest"
 }

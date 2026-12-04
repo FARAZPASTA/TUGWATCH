@@ -1624,9 +1624,11 @@ var TWSync = (function () {
         var activePage = document.querySelector('.page.on');
         if (activePage && typeof PAGE_HOOKS !== 'undefined') {
           var hook = PAGE_HOOKS[activePage.id.replace('p-', '')];
-          // don't re-render while the user is typing in a modal
-          var typing = document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) && document.querySelector('.overlay.on');
-          if (!typing && hook && typeof window[hook] === 'function') window[hook]();
+          // never redraw under the person: while a box, list or dropdown has focus, or a window is open, wait until they leave it
+          var ae = document.activeElement, busy = (ae && (/INPUT|TEXTAREA|SELECT/.test(ae.tagName) || ae.isContentEditable)) || document.querySelector('.overlay.on, #tw-reg-ed, #tw-bulk, #tw-doc-editor');
+          if (busy) {
+            if (!window.__twDeferredRender) { window.__twDeferredRender = true; var again = function () { document.removeEventListener('focusout', again, true); setTimeout(function () { window.__twDeferredRender = false; afterIncomingRender(); }, 1500); }; document.addEventListener('focusout', again, true); setTimeout(again, 60000); }
+          } else if (hook && typeof window[hook] === 'function') window[hook]();
         }
       } catch (e) {}
     }, 250);
@@ -1639,7 +1641,9 @@ var TWSync = (function () {
         if (typeof FB_DB !== 'undefined' && FB_DB) {
           FB_DB.ref('.info/connected').on('value', function (s) {
             connected = !!s.val();
-            setIndicator(connected ? 'ok' : 'offline');
+            /* short drops (Wi-Fi blips, background tab) are normal: only show "Offline" if it lasts 10 s */
+            clearTimeout(window.__twOffT);
+            if (connected) setIndicator('ok'); else window.__twOffT = setTimeout(function () { if (!connected) setIndicator('offline'); }, 10000);
             if (connected) schedule(200);
           });
           FB_DB.ref(META_ROOT + '/tombstones').once('value').then(function (s) { tombs = s.val() || {}; }).catch(function () {});

@@ -2193,6 +2193,7 @@ function renderMatReq(filter){
       else if (r.status==='Approved') adminBtns = '<button class="btn btn-primary btn-sm" onclick="openFulfill('+idx+')">Procure / Fulfill</button>';
     }
     adminBtns += ' <button class="btn btn-ghost btn-sm" onclick="showRequestChain(\''+r.id+'\')">Trail</button>';
+    adminBtns += ' <button class="btn btn-ghost btn-sm" title="Delete" style="color:var(--err)" onclick="twReqDelete(\''+r.id+'\')">🗑</button>';
     return `<tr>
       <td style="font-family:var(--fm)"><strong>${r.ref}</strong></td>
       <td>${fmtDate(r.date)}</td><td>${vname(r.vessel)}</td>

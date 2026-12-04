@@ -5397,6 +5397,7 @@ renderMatReq = function(filter) {
       ? '<button class="btn btn-success btn-sm" onclick="openFulfill('+idx+')">Fulfill</button>' +
         '<button class="btn btn-warn btn-sm" style="font-size:9px" onclick="returnReqForClarification('+idx+')">Return</button>'
       : '';
+    adminBtns += ' <button class="btn btn-ghost btn-sm" title="Delete" style="color:var(--err)" onclick="twReqDelete(\''+r.id+'\')">🗑</button>';
     var photoIcon = r.photoFile ? '<span class="chip chip-accent" style="font-size:8px">📷 Photo</span>' : '';
     var locationBadge = r.location && r.location !== 'Vessel' ? '<span class="chip chip-muted" style="font-size:8px">'+r.location+'</span>' : '';
     var clarNote = r.returnReason ? '<div style="font-size:8px;color:var(--warn);margin-top:2px">↩ Returned: '+r.returnReason+'</div>' : '';
@@ -6144,7 +6145,9 @@ function renderLiveTickerBar() {
   if (!all.length) all.push(block(null, [[sGreen, '✅ ALL CLEAR'], [sWhite, 'No overdue certificates, open deficiencies, pending requests or tasks'], [sCyan, new Date().toLocaleDateString('en-GB')]]));
 
   var singleHtml = '<div class="ticker-unit" style="display:inline-flex!important;align-items:center!important;white-space:nowrap!important;height:100%!important;">' + all.join('') + '</div>';
-  streamEl.innerHTML = singleHtml + singleHtml + singleHtml;
+  var __twNh = singleHtml + singleHtml + singleHtml;
+  if (streamEl.__twHtml === __twNh && _tickerAnimId) return;   // nothing changed: keep scrolling smoothly
+  streamEl.innerHTML = __twNh; streamEl.__twHtml = __twNh; streamEl.__twW = 0;
   streamEl.style.animation = 'none';
   streamEl.style.webkitAnimation = 'none';
   streamEl.style.padding = '0';
@@ -6166,8 +6169,8 @@ function startTickerLoop() {
       var isLTR = (DB.masterConfig && DB.masterConfig.tickerDir === 'ltr');
       var pxPerSec = (60 / Math.max(speedSec, 5)) * 0.95 * 60;
       var stepPx = pxPerSec * dt / 1000;
-      var unitEl = streamEl.querySelector('.ticker-unit');
-      var unitWidth = unitEl ? unitEl.offsetWidth : 1200;
+      if (!streamEl.__twW) { var unitEl = streamEl.querySelector('.ticker-unit'); streamEl.__twW = unitEl ? unitEl.offsetWidth : 1200; }
+      var unitWidth = streamEl.__twW;
       if (isLTR) { _tickerPos += stepPx; if (_tickerPos >= 0) _tickerPos = -unitWidth; }
       else { _tickerPos -= stepPx; if (Math.abs(_tickerPos) >= unitWidth) _tickerPos = 0; }
       streamEl.style.transform = 'translate3d(' + _tickerPos + 'px, 0, 0)';
