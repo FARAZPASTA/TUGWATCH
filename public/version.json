@@ -1,6 +1,6 @@
 {
-  "version": "9.3.0",
+  "version": "9.4.0",
   "minVersion": "9.0.0",
-  "notes": "Certificates: preview, name list, registry no expiry, survey annual endorsements. CAPITALS typing. Ration handover pending. Vessel edit fix. Quiet sync indicator. In-app confirm.",
+  "notes": "Survey Applied, NDC and Port Clearance registers with documents, notifications and Excel. Vessel edit: all fields, Save always visible. No hover blinking. Typing suggestions. Plus everything in 9.3.0.",
   "apk": "https://github.com/FARAZPASTA/TUGWATCH/releases/latest"
 }
