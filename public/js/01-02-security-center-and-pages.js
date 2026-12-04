@@ -366,7 +366,8 @@ function getTugWatchIDB(cb) {
 function saveToIDB(data) {
   if (typeof localforage !== 'undefined') {
     try {
-      localforage.setItem('tugwatch_master_db', data).catch(function(e){
+      var __at = window.__twSaveAt || Date.now();
+      localforage.setItem('tugwatch_master_db', data).then(function(){ return localforage.setItem('tugwatch_master_db_at', __at); }).catch(function(e){
         console.warn('localForage save error:', e);
       });
       return;
@@ -413,6 +414,10 @@ function fallbackNativeIDB(cb) {
 }
 
 function saveDB() {
+  /* v9.8: never write the saved copies before they have been read back at start-up —
+     otherwise an empty start-up state overwrote the real data (and the cloud then lost records) */
+  if (window.__twLocalReady === false) { window.__twPendingSave = true; return; }
+  window.__twSaveAt = Date.now();
   // 1. Unlimited Persistent Storage via IndexedDB (Never fails on base64 images or PDFs)
   saveToIDB(DB);
 
@@ -421,6 +426,7 @@ function saveDB() {
     if (DB.backups) { try { delete DB.backups; } catch(eb){} }
     var serialized = JSON.stringify(DB);
     localStorage.setItem(LS_KEY, serialized);
+    try { localStorage.setItem('tw_ls_at', String(window.__twSaveAt)); } catch (e0) {}
     saveLocalSnapshot();
     _quotaWarned = false;
   } catch(e) {
@@ -440,7 +446,11 @@ function saveDB() {
         }
       });
       localStorage.setItem(LS_KEY, JSON.stringify(lightDB));
-    } catch(e2){}
+      try { localStorage.setItem('tw_ls_at', String(window.__twSaveAt)); } catch (e0) {}
+    } catch(e2){
+      /* v9.8: the quick copy could not be written — remove it so an old copy is never loaded later */
+      try { localStorage.removeItem(LS_KEY); localStorage.setItem('tw_ls_at', '0'); } catch (e3) {}
+    }
   }
   // Also save to Firebase if connected
   if (FB_READY && FB_DB) {
@@ -525,6 +535,7 @@ function seedDefaultFleetIfEmpty() {
 
 var DB_DEFAULT_SHAPE = {};
 function loadDB() {
+  if (window.__twLoadDBDone) return; window.__twLoadDBDone = true;   // v9.8: runs once, before anything else touches the data
   // 1. Fast Synchronous Load from LocalStorage
   try {
     var possibleKeys = [LS_KEY, 'tugwatch_db_v1', 'tugwatch_db', 'tugwatch_v6_db', 'tw_db'];
@@ -563,8 +574,21 @@ function loadDB() {
   } catch(e) { console.warn('Load failed:', e); }
 
   // 2. High-Fidelity Hydration from IndexedDB (Preserves rich images & full dataset)
+  window.__twLocalReady = false;
+  var __lsAt = +(localStorage.getItem('tw_ls_at') || 0);
+  var __finishLocal = function () { if (window.__twLocalReady === true) return; window.__twLocalReady = true; if (window.__twPendingSave) { window.__twPendingSave = false; setTimeout(function () { try { saveDB(); } catch (e) {} }, 0); } };
+  setTimeout(__finishLocal, 15000);   // never wait for ever
   loadFromIDB(function(idbData) {
-    if (typeof _cloudHydrated !== 'undefined' && _cloudHydrated) return; // cloud already merged; avoid resurrecting deleted records
+    var __apply = function (idbAt) {
+    if (typeof _cloudHydrated !== 'undefined' && _cloudHydrated) { __finishLocal(); return; }
+    /* v9.8: use the NEWER local copy as a whole. Mixing an old quick copy with the full copy brought deleted
+       records back, and made the cloud merge think newer records had been deleted. */
+    if (idbData && typeof idbData === 'object' && (!__lsAt || !idbAt || idbAt >= __lsAt)) {
+      Object.keys(idbData).forEach(function (k) { if (idbData[k] !== undefined && idbData[k] !== null) DB[k] = idbData[k]; });
+      try { sanitizeDB(); if (typeof updateBadges === 'function') updateBadges(); } catch (e) {}
+      __finishLocal(); return;
+    }
+    if (idbData && typeof idbData === 'object' && idbAt && idbAt < __lsAt) { __finishLocal(); return; }   // the quick copy is newer: keep it
     if (idbData && typeof idbData === 'object') {
       Object.keys(idbData).forEach(function(k) {
         if (idbData[k] !== undefined && idbData[k] !== null) {
@@ -595,6 +619,10 @@ function loadDB() {
         if (typeof renderCrew === 'function') renderCrew();
       } catch(e){}
     }
+    __finishLocal();
+    };
+    if (typeof localforage !== 'undefined') { try { localforage.getItem('tugwatch_master_db_at').then(function (a) { __apply(+a || 0); }, function () { __apply(0); }); } catch (e) { __apply(0); } }
+    else __apply(0);
   });
 
   seedDefaultFleetIfEmpty();

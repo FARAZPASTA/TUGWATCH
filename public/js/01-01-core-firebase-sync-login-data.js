@@ -1,3 +1,5 @@
+/* v9.8: cloud data is merged only after this device's saved data has loaded (set true by loadDB) */
+window.__twLocalReady = false;
 
 /* CRITICAL EARLY RESET — runs synchronously before body renders */
 window.onerror = function(msg, src, line, col, err) {
@@ -1488,7 +1490,7 @@ var TWSync = (function () {
   /* ── cloud writes ───────────────────────────────────────── */
   function ready() {
     return typeof FB_READY !== 'undefined' && FB_READY && typeof FB_DB !== 'undefined' && FB_DB &&
-      shadowLoaded && connected && (typeof _cloudHydrated === 'undefined' || _cloudHydrated);
+      shadowLoaded && connected && window.__twLocalReady !== false && (typeof _cloudHydrated === 'undefined' || _cloudHydrated);
   }
   function schedule(delay) {
     if (timer) clearTimeout(timer);
@@ -1981,6 +1983,7 @@ function setupGranularRealtimeListeners() {
 
 // Initialize Firebase & Production Features when page loads
 document.addEventListener('DOMContentLoaded', function() {
+  try { if (typeof loadDB === 'function') loadDB(); } catch (e) { console.warn('loadDB', e); }   // v9.8: saved data first
   initFirebase();
   restoreUserSession();
   setTimeout(function() {
@@ -2138,6 +2141,8 @@ function safeArrayExtract(val) {
 /* ── Load DB from Firebase ─────────────────────────────── */
 function loadFromFirebase(callback) {
   if (!FB_READY || !FB_DB) { if (callback) callback(false); return; }
+  /* v9.8: merge the cloud only after this device's own saved data has fully loaded */
+  if (window.__twLocalReady === false) { var __w0 = Date.now(); var __wt = setInterval(function () { if (window.__twLocalReady !== false || Date.now() - __w0 > 16000) { clearInterval(__wt); loadFromFirebase(callback); } }, 100); return; }
   
   FB_DB.ref('tugwatch').once('value')
     .then(function(snapshot) {

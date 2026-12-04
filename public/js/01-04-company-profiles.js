@@ -2395,15 +2395,17 @@ function renderVaultStatutoryFolders() {
 
   list.forEach(function(v) {
     var md = v.mandatoryDocs || {};
-    var vCerts = (DB.certs||[]).filter(function(c){ return c.vessel === v.id; });
+    var vCerts = (DB.certs||[]).filter(function(c){ return c && c.vessel === v.id; });
+    /* v9.8: certificates added later are filed in the matching folder by their name */
+    var twCertDocs = function (cat) { return vCerts.filter(function (c) { return c.fileData && twCertFolderOf(c.name) === cat; }).map(function (c) { return { name: (c.name || 'Cert') + '.' + (getExt(c.file || '') || 'pdf'), data: c.fileData, fileType: c.fileType, issue: c.issue, expiry: c.expiry }; }); };
 
     var folders = [
-      {icon:'📋', name:'Registry Certificate',  cat:'registry',  col:'#1877f2', docs: md.registry  && !md.registry.bypassed  && md.registry.data  ? [md.registry]  : []},
-      {icon:'🔍', name:'Survey Certificate',     cat:'survey',    col:'#7b68ee', docs: md.survey    && !md.survey.bypassed    && md.survey.data    ? [md.survey]    : []},
-      {icon:'🔥', name:'Fire Extinguisher Cert', cat:'fire',      col:'#fa3e3e', docs: md.fire      && !md.fire.bypassed      && md.fire.data      ? [md.fire]      : []},
-      {icon:'🛡️', name:'H&M Insurance',          cat:'insurance', col:'#e67700', docs: md.insurance && !md.insurance.bypassed && md.insurance.data ? [md.insurance] : []},
-      {icon:'⚓', name:'P&I Insurance',           cat:'pi',        col:'#00a651', docs: md.pi        && !md.pi.bypassed        && md.pi.data        ? [md.pi]        : []},
-      {icon:'📜', name:'Other Certificates',      cat:'certs',     col:'#65676b', docs: vCerts.filter(function(c){return c.fileData;}).map(function(c){return {name:(c.name||'Cert')+'.'+(getExt(c.file||'')||'pdf'),data:c.fileData,fileType:c.fileType,issue:c.issue,expiry:c.expiry};})},
+      {icon:'📋', name:'Registry Certificate',  cat:'registry',  col:'#1877f2', docs: (md.registry && !md.registry.bypassed && md.registry.data ? [md.registry] : []).concat(twCertDocs('registry'))},
+      {icon:'🔍', name:'Survey Certificate',     cat:'survey',    col:'#7b68ee', docs: (md.survey && !md.survey.bypassed && md.survey.data ? [md.survey] : []).concat(twCertDocs('survey'))},
+      {icon:'🔥', name:'Fire Extinguisher Cert', cat:'fire',      col:'#fa3e3e', docs: (md.fire && !md.fire.bypassed && md.fire.data ? [md.fire] : []).concat(twCertDocs('fire'))},
+      {icon:'🛡️', name:'H&M Insurance',          cat:'insurance', col:'#e67700', docs: (md.insurance && !md.insurance.bypassed && md.insurance.data ? [md.insurance] : []).concat(twCertDocs('insurance'))},
+      {icon:'⚓', name:'P&I Insurance',           cat:'pi',        col:'#00a651', docs: (md.pi && !md.pi.bypassed && md.pi.data ? [md.pi] : []).concat(twCertDocs('pi'))},
+      {icon:'📜', name:'Other Certificates',      cat:'certs',     col:'#65676b', docs: vCerts.filter(function(c){return c.fileData && twCertFolderOf(c.name)==='certs';}).map(function(c){return {name:(c.name||'Cert')+'.'+(getExt(c.file||'')||'pdf'),data:c.fileData,fileType:c.fileType,issue:c.issue,expiry:c.expiry};})},
     ];
     (DB.vaultFolders||[]).filter(function(f){return f.vessel===v.id;}).forEach(function(f){
       folders.push({icon:'📁',name:f.name,cat:'custom-'+f.id,col:'#1877f2',docs:(f.files||[]).map(function(ff){return {name:ff.name,data:ff.data,fileType:ff.type};})});
@@ -2861,3 +2863,14 @@ function downloadAllDocuments() {
 
 
 
+
+/* which vault folder a certificate belongs in, by its name */
+function twCertFolderOf(name) {
+  var n = String(name || '').toUpperCase();
+  if (/REGIST(RY|RATION)/.test(n)) return 'registry';
+  if (/P\s*&\s*I|P AND I|PROTECTION.*INDEMNITY/.test(n)) return 'pi';
+  if (/H\s*&\s*M|HULL/.test(n)) return 'insurance';
+  if (/FIRE|EXTINGUISH|FFA\b/.test(n)) return 'fire';
+  if (/SURVEY|LOAD\s*LINE|SAFETY CONSTRUCTION|SEAWORTH/.test(n)) return 'survey';
+  return 'certs';
+}

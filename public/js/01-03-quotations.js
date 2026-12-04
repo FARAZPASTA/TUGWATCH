@@ -1731,6 +1731,8 @@ function executeBatchDelete() {
 
   var msg = 'Are you sure you want to delete ' + count + ' selected ' + (count === 1 ? 'item' : 'items') + ' from ' + colTitle + '?\n\nThese records will be moved to the Recycle Bin.';
   if (!confirm(msg)) return;
+  /* a deliberate, confirmed deletion: tell the data-protection guard so it does not put the records back */
+  if (window.TWSync && TWSync.allowMassChange) TWSync.allowMassChange(2 * 60 * 1000);
 
   if (Array.isArray(DB[col])) {
     var idSet = new Set(ids);

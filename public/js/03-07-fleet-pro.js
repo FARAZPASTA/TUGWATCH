@@ -98,12 +98,7 @@ function twSpecSheet(vid) {
   var v = (DB.vessels || []).filter(function (x) { return x && x.id === vid; })[0]; if (!v) { uiAlert('Vessel not found.'); return; }
   var photo = (Array.isArray(v.photos) && v.photos[0]) || v.photo || '';
   var certs = (DB.certs || []).filter(function (c) { return c && c.vessel === vid; });
-  var groups = TW_SPEC_GROUPS.map(function (g) {
-    var rows = g[1].map(function (f) { var val = twSpecVal(v, f[0]); return val ? [f[1], val] : null; }).filter(Boolean);
-    if (!rows.length) return '';
-    var cells = ''; for (var i = 0; i < rows.length; i += 2) cells += '<tr><td style="width:22%;color:#555">' + twEsc(rows[i][0]) + '</td><td style="width:28%;font-weight:700">' + twEsc(rows[i][1]) + '</td><td style="width:22%;color:#555">' + (rows[i + 1] ? twEsc(rows[i + 1][0]) : '') + '</td><td style="width:28%;font-weight:700">' + (rows[i + 1] ? twEsc(rows[i + 1][1]) : '') + '</td></tr>';
-    return '<h3 style="font-size:11pt;margin:14px 0 4px;color:#0b2545;border-bottom:2px solid #0b2545;padding-bottom:2px">' + twEsc(g[0]) + '</h3><table style="width:100%;border-collapse:collapse;font-size:9.5pt" border="1" cellpadding="4">' + cells + '</table>';
-  }).join('');
+  var groups = typeof twSpecGroupsHtml === 'function' ? twSpecGroupsHtml(v) : '';
   var certTable = certs.length ? '<h3 style="font-size:11pt;margin:14px 0 4px;color:#0b2545;border-bottom:2px solid #0b2545;padding-bottom:2px">Certificates</h3><table style="width:100%;border-collapse:collapse;font-size:9pt" border="1" cellpadding="4"><tr style="background:#eef2f7"><th align="left">Certificate</th><th align="left">Issued by</th><th align="left">Issued</th><th align="left">Valid till</th></tr>'
     + certs.map(function (c) { return '<tr><td>' + twEsc(c.name) + '</td><td>' + twEsc(c.auth || '') + '</td><td>' + (c.issue ? fmtDate(c.issue) : '') + '</td><td>' + (c.expiry ? fmtDate(c.expiry) : (typeof twCertRule === 'function' && twCertRule(c.name).noExpiry ? 'No expiry' : '—')) + '</td></tr>'; }).join('') + '</table>' : '';
   var html = '<div style="text-align:center;margin-bottom:8px"><div style="font-size:18pt;font-weight:800;letter-spacing:1px">' + twEsc(String(v.name || '').toUpperCase()) + '</div><div style="font-size:10pt;color:#444">TECHNICAL SPECIFICATION' + (v.type ? ' — ' + twEsc(String(v.type).toUpperCase()) : '') + '</div></div>'

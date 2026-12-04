@@ -3174,7 +3174,7 @@ function renderPartSpecs() {
       + '<td style="font-size:10px">'+[p.make,p.model].filter(Boolean).join(' / ')+'</td>'
       + '<td style="font-size:9px;color:var(--t3)">'+(p.partNo||'')+'</td>'
       + '<td>'+photo+'</td>'
-      + '<td><button class="btn btn-outline btn-sm" style="font-size:9px" onclick="editPartSpec(\''+p.id+'\')">Edit</button></td></tr>';
+      + '<td style="white-space:nowrap"><button class="btn btn-outline btn-sm" style="font-size:9px" onclick="editPartSpec(\''+p.id+'\')">Edit</button> <button class="btn btn-primary btn-sm" style="font-size:9px" title="Raise a material request for this part" onclick="twPartRequest(\''+p.id+'\')">📦 Request</button></td></tr>';
   }).join('');
   host.innerHTML = '<div class="data-card"><table style="width:100%;font-size:11px"><thead><tr><th>Vessel</th><th>Equipment</th><th>Part</th><th>Spec / Size</th><th>Make / Model</th><th>Part No.</th><th>Photo</th><th></th></tr></thead><tbody>'
     + (rows||'<tr><td colspan=8 class=empty>No part specs yet. Click Add Part Spec.</td></tr>')+'</tbody></table></div>';
