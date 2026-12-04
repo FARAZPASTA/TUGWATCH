@@ -103,9 +103,16 @@ function twAddViewButtons(root) {
 }
 (function () {
   var pending = false;
-  var mo = new MutationObserver(function () {
-    if (pending) return; pending = true;
-    requestAnimationFrame(function () { pending = false; try { twAddViewButtons(document.body); } catch (e) {} });
+  /* v9.7: only look at newly added content (not the clock / ticker ticking), and at most twice a second */
+  var roots = [];
+  var mo = new MutationObserver(function (muts) {
+    for (var i = 0; i < muts.length; i++) {
+      var t = muts[i].target; if (!t || t.nodeType !== 1) continue;
+      if (t.closest && t.closest('#ticker-content-stream, .topbar, #topbar, #tw-chat-msgs, #tw-mob-alert')) continue;
+      for (var j = 0; j < muts[i].addedNodes.length; j++) { var n = muts[i].addedNodes[j]; if (n.nodeType === 1 && roots.indexOf(n) < 0) roots.push(n); }
+    }
+    if (!roots.length || pending) return; pending = true;
+    setTimeout(function () { pending = false; var r = roots; roots = []; r.forEach(function (n) { try { if (n.isConnected) { twAddViewButtons(n); if (n.matches && n.matches('button, a')) twAddViewButtons(n.parentNode); } } catch (e) {} }); }, 500);
   });
   document.addEventListener('DOMContentLoaded', function () { mo.observe(document.body, { childList: true, subtree: true }); twAddViewButtons(document.body); });
 })();

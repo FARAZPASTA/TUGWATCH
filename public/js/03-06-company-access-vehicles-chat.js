@@ -181,7 +181,7 @@ function twApplyLimits() {
     var sp = showPage;
     showPage = window.showPage = function () { twApplyLimits(); return sp.apply(this, arguments); };
   }
-  setInterval(function () { try { twApplyLimits(); twHideLimitedNav(); } catch (x) {} }, 3000);
+  setInterval(function () { try { twApplyLimits(); twHideLimitedNav(); } catch (x) {} }, 10000);
 })();
 function twHideLimitedNav() {
   var hide = CU && CU.role !== 'master' ? (twLimits().hide || []) : [];
@@ -217,10 +217,11 @@ Object.assign(window, { twOpenUserLimits: twOpenUserLimits, twSaveUserLimits: tw
 /* button in Master Governance next to "Add Staff User" */
 setInterval(function () {
   if (!CU || CU.role !== 'master') return;
-  [].forEach.call(document.querySelectorAll('button'), function (b) {
+  var gp = document.querySelector('.page.on'); if (!gp || /dashboard|chat|due/.test(gp.id)) return;
+  [].forEach.call(gp.querySelectorAll('button'), function (b) {
     if (/Add Staff User/.test(b.textContent) && !b.parentNode.querySelector('.tw-ul-btn')) b.insertAdjacentHTML('afterend', '<button class="btn btn-outline btn-sm tw-ul-btn tw-ro-ok" style="margin-left:6px" onclick="twOpenUserLimits()">🔒 User limits</button>');
   });
-}, 2000);
+}, 5000);
 
 /* ───────────── 5. Vehicles: extra documents ───────────── */
 var TW_VEH_DOC_TYPES = ['PERMIT', 'ROAD TAX', 'DRIVER LICENCE', 'SERVICE RECORD', 'PHOTO', 'POLLUTION', 'LOAN / HYPOTHECATION', 'FASTAG', 'OTHER'];

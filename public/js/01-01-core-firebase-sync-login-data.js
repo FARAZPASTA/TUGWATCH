@@ -1280,7 +1280,25 @@ var TWSync = (function () {
     for (var i = 0; i < s.length; i++) { var c = s.charCodeAt(i); h1 = (h1 * 33) ^ c; h2 = (h2 * 33) ^ c; }
     return (h1 >>> 0).toString(36) + (h2 >>> 0).toString(36) + s.length.toString(36);
   }
-  function hashOf(v) { var n = norm(v); return n === undefined ? '∅' : hashStr(JSON.stringify(n)); }
+  function hashOfFull(v) { var n = norm(v); return n === undefined ? '∅' : hashStr(JSON.stringify(n)); }
+  /* v9.7: same result as before, but remembered per record. A record is fully re-read only when its
+     quick signature changes (all short fields exactly; big files by length + samples of their content).
+     Phones were re-reading every embedded PDF / photo / signature on every save — that was the lag. */
+  var HCACHE = typeof WeakMap === 'function' ? new WeakMap() : null;
+  function quickSig(v) {
+    try {
+      return JSON.stringify(v, function (k, x) {
+        if (typeof x === 'string' && x.length > 2048) { var L = x.length; return '\u0001' + L + ':' + x.slice(0, 64) + x.slice(-64) + x.charAt(L >> 1) + x.charAt(L >> 2) + x.charAt((L * 3) >> 2) + x.slice((L >> 1) - 32, (L >> 1) + 32); }
+        return x;
+      });
+    } catch (e) { return null; }
+  }
+  function hashOf(v) {
+    if (!HCACHE || !v || typeof v !== 'object') return hashOfFull(v);
+    var sig = quickSig(v); if (sig === null) return hashOfFull(v);
+    var c = HCACHE.get(v); if (c && c.s === sig) return c.h;
+    var h = hashOfFull(v); HCACHE.set(v, { s: sig, h: h }); return h;
+  }
   // Make a value safe for Firebase (no undefined / NaN / functions / illegal key chars)
   function clean(v) {
     if (v === undefined || typeof v === 'function') return null;

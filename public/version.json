@@ -1,6 +1,6 @@
 {
-  "version": "9.6.0",
+  "version": "9.7.0",
   "minVersion": "9.0.0",
-  "notes": "Due & overdue list with WhatsApp summary, monthly vessel report, full spec sheet, insurance and performance details, location from voyages/NDC, ticker pauses on hover, no more page redraw while you work, steadier Offline badge, test-data clean-up.",
+  "notes": "Phone: menu works, PDFs open, alert strip instead of ticker, much lighter and faster; faster cloud saving. Plus everything in 9.6.0.",
   "apk": "https://github.com/FARAZPASTA/TUGWATCH/releases/latest"
 }
