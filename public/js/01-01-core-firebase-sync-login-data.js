@@ -1479,14 +1479,27 @@ var TWSync = (function () {
   function withTimeout(p, ms) {
     return Promise.race([p, new Promise(function (_, rej) { setTimeout(function () { rej(new Error('sync timeout')); }, ms); })]);
   }
+  var shownState = null, showTimer = null;
   function setIndicator(state) {
     window.TW_SYNC_STATE = state;
-    var si = document.getElementById('fb-sync-indicator');
-    if (si && state === 'ok') { si.style.opacity = '1'; setTimeout(function () { si.style.opacity = '0'; }, 1500); }
+    /* v9.2.3: the floating "Syncing to cloud…" badge sat on top of Password / Sign Out and flashed on every
+       check — it is gone; the small chip in the top bar shows the state, and only when it really changes. */
+    if (state === 'syncing') { if (!showTimer && shownState !== 'syncing') showTimer = setTimeout(function () { showTimer = null; if (window.TW_SYNC_STATE === 'syncing') paint('syncing'); }, 900); return; }
+    if (showTimer) { clearTimeout(showTimer); showTimer = null; }
+    paint(state);
+  }
+  function paint(state) {
+    if (state === shownState) {
+      var c0 = document.getElementById('tw-sync-chip');
+      if (c0 && (window.TW_SYNC_LOG || []).length) c0.title = c0.title.split('\n\nLast saves:')[0] + '\n\nLast saves:\n' + window.TW_SYNC_LOG.slice().reverse().join('\n');
+      return;
+    }
+    shownState = state;
     var chip = document.getElementById('tw-sync-chip');
     if (chip) {
       var map = { ok: ['☁️ Saved', 'var(--ok)', 'All changes saved to cloud'], syncing: ['⏳ Saving', 'var(--accent)', 'Saving changes to cloud…'], offline: ['📡 Offline', 'var(--warn)', 'Offline — changes are kept on this device and sync automatically when back online'], error: ['⚠️ Retry', 'var(--err)', 'Cloud sync will retry automatically'] };
-      var m = map[state] || map.ok; chip.textContent = m[0]; chip.style.color = m[1]; chip.title = m[2];
+      var m = map[state] || map.ok; chip.textContent = m[0]; chip.style.color = m[1];
+      chip.title = m[2] + ((window.TW_SYNC_LOG || []).length ? '\n\nLast saves:\n' + window.TW_SYNC_LOG.slice().reverse().join('\n') : '');
     }
   }
   function blockMassDelete(col, d) {
@@ -1562,6 +1575,7 @@ var TWSync = (function () {
       return localDiff(c).n > 0;
     });
     if (!work.length) { running = false; forceCols = {}; setIndicator('ok'); return Promise.resolve(true); }
+    try { var L = window.TW_SYNC_LOG = window.TW_SYNC_LOG || []; L.push(new Date().toLocaleTimeString('en-IN') + '  ' + work.join(', ')); if (L.length > 12) L.shift(); } catch (e) {}
     setIndicator('syncing');
     var failed = false, needAnother = false;
     var chain = Promise.resolve();

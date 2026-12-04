@@ -1,6 +1,6 @@
 {
-  "version": "9.2.3",
+  "version": "9.3.0",
   "minVersion": "9.0.0",
-  "notes": "Print formats on letterhead with signature & stamp, official no. auto-fill, crew ration, bulk entry for bunker & running hours, bunker edit/delete, recycle bin and demo-data fixes.",
+  "notes": "Certificates: preview, name list, registry no expiry, survey annual endorsements. CAPITALS typing. Ration handover pending. Vessel edit fix. Quiet sync indicator. In-app confirm.",
   "apk": "https://github.com/FARAZPASTA/TUGWATCH/releases/latest"
 }

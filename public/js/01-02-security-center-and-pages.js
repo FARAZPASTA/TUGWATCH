@@ -2073,12 +2073,12 @@ function renderVessels() {
           <span class="chip chip-muted" style="font-size:9px">${v.type||'Vessel'}</span>
           ${vesselDocChip(v)}
           <button class="btn btn-outline btn-sm" style="font-size:10px" onclick="event.stopPropagation();generateVesselReport('${v.id}')" title="Download full vessel report (PDF)">📄 Report</button>
-          <button class="btn btn-outline btn-sm" style="font-size:10px" onclick="event.stopPropagation();shareVesselSpec(DB.vessels.indexOf(v))" title="Share vessel details via WhatsApp, Email, or Mobile Apps">📤 Share</button>
-          <button class="btn btn-outline btn-sm" style="font-size:10px" onclick="event.stopPropagation();printSpecSheet(DB.vessels.indexOf(v))">
+          <button class="btn btn-outline btn-sm" style="font-size:10px" onclick="event.stopPropagation();shareVesselSpec(DB.vessels.findIndex(function(x){return x&&x.id==='${v.id}'}))" title="Share vessel details via WhatsApp, Email, or Mobile Apps">📤 Share</button>
+          <button class="btn btn-outline btn-sm" style="font-size:10px" onclick="event.stopPropagation();printSpecSheet(DB.vessels.findIndex(function(x){return x&&x.id==='${v.id}'}))">
             <svg viewBox="0 0 24 24" style="width:10px;height:10px;stroke:currentColor;fill:none;stroke-width:2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>Spec Sheet
           </button>
           ${v.gdrive ? `<a class="edit-btn" style="color:#16a34a;border-color:#16a34a;text-decoration:none;display:inline-flex;align-items:center;gap:4px" href="${v.gdrive}" target="_blank" onclick="event.stopPropagation()"><svg viewBox="0 0 24 24" style="width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>Google Drive</a>` : ''}
-          <button class="edit-btn" onclick="event.stopPropagation();openEdit('vessel',DB.vessels.indexOf(v))"><svg viewBox="0 0 24 24" fill="none"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>Edit</button>
+          <button class="edit-btn" onclick="event.stopPropagation();openEdit('vessel',DB.vessels.findIndex(function(x){return x&&x.id==='${v.id}'}))"><svg viewBox="0 0 24 24" fill="none"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>Edit</button>
           <button class="edit-btn" style="color:var(--err);border-color:var(--err)" onclick="event.stopPropagation();deleteVessel('${v.id}')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"/></svg>Delete</button>
           <span class="chip chip-accent">${(v.drawings||[]).length} drawings</span>
           <svg class="chev ${isOpen?'open':''}" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
