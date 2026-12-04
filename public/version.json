@@ -1,6 +1,6 @@
 {
-  "version": "9.8.0",
+  "version": "9.9.0",
   "minVersion": "9.0.0",
-  "notes": "IMPORTANT data-safety fix: reloads no longer lose or bring back records. Tidy vessel record with units, kW+BHP, solar, one insurance section, amounts 10,00,000/-; full profile tab; survey approved flow; vault folders; Filters & Parts requests; vehicle documents in the form; matching menu icons.",
+  "notes": "Includes the 9.8.0 data-safety fix. User Management list back; merge duplicate companies; view documents in the Vault and choose the folder; deficiency photos; upload / document limits per user; salary list for payment with mark-paid; Petty Cash, Expense Claims and Bank Statements removed; search covers every section; edit crew contracts before printing; material request suggestions; equipment change register; lighter login screen.",
   "apk": "https://github.com/FARAZPASTA/TUGWATCH/releases/latest"
 }
