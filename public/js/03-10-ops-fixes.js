@@ -94,11 +94,36 @@ Object.assign(window, { twMergeCompanies: twMergeCompanies, twMergeDo: twMergeDo
 })();
 var TW_VAULT_FOLDERS = [['auto', 'Automatic (by name)'], ['registry', 'Registry Certificate'], ['survey', 'Survey Certificate'], ['fire', 'Fire Extinguisher'], ['insurance', 'H&M Insurance'], ['pi', 'P&I Insurance'], ['general', 'General Particulars'], ['certs', 'Other Certificates']];
 (function () {
-  function addFolderPick() {
-    var exp = document.getElementById('c-expiry'); if (!exp || document.getElementById('c-folder')) return;
-    var fg = exp.closest('.fg'); if (!fg) return;
-    fg.insertAdjacentHTML('afterend', '<div class="fg"><label class="fl">File in vessel folder</label><select class="fi" id="c-folder">' + TW_VAULT_FOLDERS.map(function (f) { return '<option value="' + f[0] + '">' + f[1] + '</option>'; }).join('') + '</select></div>');
+  /* the list also shows the folders you made inside the chosen vessel's folder */
+  function folderOptions() {
+    var vid = (document.getElementById('c-vessel') || {}).value;
+    var mine = (DB.vaultFolders || []).filter(function (f) { return f && f.vessel && f.vessel === vid; });
+    return TW_VAULT_FOLDERS.map(function (f) { return '<option value="' + f[0] + '">' + f[1] + '</option>'; }).join('')
+      + (mine.length ? '<optgroup label="Your folders for this vessel">' + mine.map(function (f) { return '<option value="custom-' + twEsc(f.id) + '">📁 ' + twEsc(f.name) + '</option>'; }).join('') + '</optgroup>' : '');
   }
+  function refreshFolders() { var s = document.getElementById('c-folder'); if (!s) return; var cur = s.value, html = folderOptions(); if (s.__h === html) return; s.innerHTML = html; s.__h = html; s.value = [].some.call(s.options, function (o) { return o.value === cur; }) ? cur : 'auto'; }
+  function addFolderPick() {
+    var exp = document.getElementById('c-expiry'); if (!exp) return;
+    if (document.getElementById('c-folder')) return refreshFolders();
+    var fg = exp.closest('.fg'); if (!fg) return;
+    fg.insertAdjacentHTML('afterend', '<div class="fg"><label class="fl">File in vessel folder</label><select class="fi" id="c-folder"></select></div>');
+    refreshFolders();
+  }
+  document.addEventListener('change', function (e) { if (e.target && e.target.id === 'c-vessel') refreshFolders(); });
+  /* typing a certificate name that matches one of your folders picks that folder automatically */
+  document.addEventListener('input', function (e) {
+    if (!e.target || e.target.id !== 'c-name') return; refreshFolders();
+    var sel = document.getElementById('c-folder'); if (!sel || (sel.value !== 'auto' && !sel.__auto)) return;
+    var n = String(e.target.value || '').toUpperCase().replace(/[^A-Z0-9]+/g, ' ').trim(), hit = '';
+    if (n.length >= 3) [].forEach.call(sel.options, function (o) {
+      if (hit || o.value.indexOf('custom-') !== 0) return;
+      var words = o.textContent.replace('📁', '').toUpperCase().replace(/[^A-Z0-9]+/g, ' ').trim().split(' ').filter(function (w) { return w.length >= 3 || /\d/.test(w); });
+      if (words.length && words.some(function (w) { return (' ' + n + ' ').indexOf(' ' + w + ' ') >= 0 || n.replace(/ /g, '').indexOf(w) >= 0; })) hit = o.value;
+    });
+    if (hit) { sel.value = hit; sel.__auto = true; } else if (sel.__auto) { sel.value = 'auto'; sel.__auto = false; }
+  });
+  document.addEventListener('change', function (e) { if (e.target && e.target.id === 'c-folder') e.target.__auto = false; });
+  document.addEventListener('mousedown', function (e) { if (e.target && e.target.id === 'c-folder') refreshFolders(); }, true);
   setInterval(addFolderPick, 2000);
   if (typeof addCert === 'function') {
     var o = addCert;

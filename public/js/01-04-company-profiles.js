@@ -2409,7 +2409,7 @@ function renderVaultStatutoryFolders() {
       {icon:'📜', name:'Other Certificates',      cat:'certs',     col:'#65676b', docs: vCerts.filter(function(c){return c.fileData && twCertFolderOf(c.name, c)==='certs';}).map(function(c){return {name:(c.name||'Cert')+'.'+(getExt(c.file||'')||'pdf'),data:c.fileData,fileType:c.fileType,issue:c.issue,expiry:c.expiry};})},
     ];
     (DB.vaultFolders||[]).filter(function(f){return f.vessel===v.id;}).forEach(function(f){
-      folders.push({icon:'📁',name:f.name,cat:'custom-'+f.id,col:'#1877f2',docs:(f.files||[]).map(function(ff){return {name:ff.name,data:ff.data||ff.url,fileType:ff.type};})});
+      folders.push({icon:'📁',name:f.name,cat:'custom-'+f.id,col:'#1877f2',docs:(f.files||[]).map(function(ff){return {name:ff.name,data:ff.data||ff.url,fileType:ff.type};}).concat(twCertDocs('custom-'+f.id))});
     });
 
     var docCount = folders.reduce(function(a,f){return a+f.docs.length;},0);
@@ -2760,7 +2760,12 @@ function getDocFromVault(vid, cat, idx) {
   if (!v) return null;
   var md = v.mandatoryDocs || {};
   var list = [];
-  if (String(cat).indexOf('custom-') === 0) { var cf = (DB.vaultFolders || []).filter(function (f) { return f && 'custom-' + f.id === cat; })[0]; return cf && (cf.files || [])[idx || 0] ? { name: cf.files[idx || 0].name, data: cf.files[idx || 0].data || cf.files[idx || 0].url, type: cf.files[idx || 0].type } : null; }
+  if (String(cat).indexOf('custom-') === 0) {
+    var cf = (DB.vaultFolders || []).filter(function (f) { return f && 'custom-' + f.id === cat; })[0]; if (!cf) return null;
+    var cl = (cf.files || []).map(function (x) { return { name: x.name, data: x.data || x.url, type: x.type }; })
+      .concat((DB.certs || []).filter(function (c) { return c && c.vessel === cf.vessel && c.fileData && c.folder === cat; }).map(function (c) { return { name: (c.name || 'Cert') + '.' + (getExt(c.file || '') || 'pdf'), data: c.fileData, type: c.fileType }; }));
+    return cl[idx || 0] || null;
+  }
   if (cat !== 'certs' && md[cat] && !md[cat].bypassed && md[cat].data) list.push({name: md[cat].name, data: md[cat].data, type: md[cat].type});
   (DB.certs || []).filter(function(c){ return c && c.vessel === vid && c.fileData && twCertFolderOf(c.name, c) === cat; }).forEach(function(c){ list.push({name: (c.name || 'Cert') + '.' + (getExt(c.file || '') || 'pdf'), data: c.fileData, type: c.fileType}); });
   return list[idx || 0] || null;

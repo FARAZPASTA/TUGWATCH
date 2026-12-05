@@ -337,7 +337,9 @@ function twRemoveDemoData() {
   var vs = twBkList('vessels'), demoV = vs.filter(twIsDemoVessel), realSameId = vs.some(function (v) { return v.id === 'v_saarvin_1' && !twIsDemoVessel(v); });
   var certs = twBkList('certs');
   var demoC = realSameId ? [] : certs.filter(function (c) { return c.vessel === 'v_saarvin_1' && TW_DEMO_CERT_NAMES.indexOf(c.name) !== -1 && !/data:|https?:/.test(JSON.stringify(c)); });
-  if (!demoV.length && !demoC.length) return 0;
+  var reqs = twBkList('requests'), demoR = realSameId ? [] : reqs.filter(function (r) { return r && /^req_00\d$/.test(r.id || '') && r.vessel === 'v_saarvin_1'; });
+  if (demoR.length) { DB.requests = reqs.filter(function (r) { return demoR.indexOf(r) === -1; }); saveDB(); audit('Removed ' + demoR.length + ' built-in sample material request(s)', 'var(--warn)'); try { if (typeof renderMatReq === 'function') renderMatReq(window._reqFilter || 'All'); } catch (e) {} }
+  if (!demoV.length && !demoC.length) return demoR.length;
   if (window.TWSync && TWSync.allowMassChange) TWSync.allowMassChange(60000);
   DB.vessels = vs.filter(function (v) { return demoV.indexOf(v) === -1; });
   DB.certs = certs.filter(function (c) { return demoC.indexOf(c) === -1; });

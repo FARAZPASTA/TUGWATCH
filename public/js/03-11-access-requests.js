@@ -181,7 +181,7 @@ Object.assign(window, { twAccessWizard: twAccessWizard, twAccPreset: twAccPreset
 })();
 
 /* ── requests ── */
-var TW_REQ_TYPES = [['access', '🔓 Access to a section'], ['subscription', '💳 Subscription / software to buy'], ['purchase', '🛒 Purchase / equipment'], ['leave', '🏖 Leave / time off'], ['other', '✳️ Anything else']];
+var TW_REQ_TYPES = [['access', '🔓 Access to a locked section'], ['other', '✳️ Other approval (not materials — use Mat. Requests for those)'], ['subscription', '💳 Subscription / software'], ['purchase', '🛒 Purchase']];
 function twReqList() { DB.accessRequests = typeof twCleanList === 'function' ? twCleanList(DB.accessRequests) : (DB.accessRequests || []); return DB.accessRequests; }
 function twRequestAccess(page) {
   if (CU && (twAccOf() || {}).noRequests) { uiAlert('🔒 ' + twAccModLabel(page) + ' is not available on your account.'); return; }
@@ -193,18 +193,18 @@ function twRequestNew(type, page) {
   var m = document.createElement('div'); m.id = 'tw-req'; m.className = 'overlay on'; m.style.zIndex = 10075;
   var mine = twReqList().filter(function (x) { return x.user === twMe(); }).sort(function (a, b) { return String(b.at).localeCompare(String(a.at)); }).slice(0, 6);
   m.innerHTML = '<div class="modal" style="max-width:600px;max-height:92vh;overflow:auto"><div class="modal-title">🙋 Send a request to the Master Admin</div>'
-    + (page ? '<div class="modal-sub">🔒 <b>' + twEsc(twAccModLabel(page)) + '</b> is locked for your account. Ask for access below — you can use it as soon as it is approved.</div>' : '<div class="modal-sub">Ask for anything — access, a subscription, a purchase… You will be notified when it is approved.</div>')
-    + '<div class="fg"><label class="fl">What do you need?</label><select class="fi" id="twr-type" onchange="twReqTypeUi()">' + TW_REQ_TYPES.map(function (t) { return '<option value="' + t[0] + '"' + (t[0] === (type || 'access') ? ' selected' : '') + '>' + t[1] + '</option>'; }).join('') + '</select></div>'
+    + (page ? '<div class="modal-sub">🔒 <b>' + twEsc(twAccModLabel(page)) + '</b> is locked for your account. Ask for access below — you can use it as soon as it is approved.</div>' : '<div class="modal-sub">Ask for access to a locked section, or for any other approval. You will be notified when it is decided.</div>')
+    + '<div class="fg"><label class="fl">What do you need?</label><select class="fi" id="twr-type" onchange="twReqTypeUi()">' + TW_REQ_TYPES.slice(0, 2).map(function (t) { return '<option value="' + t[0] + '"' + (t[0] === (type || 'access') ? ' selected' : '') + '>' + t[1] + '</option>'; }).join('') + '</select></div>'
     + '<div id="twr-access"><div class="fg"><label class="fl">Section</label><select class="fi" id="twr-page">' + mods.map(function (md) { return '<option value="' + md.page + '"' + (md.page === page ? ' selected' : '') + '>' + twEsc(md.sec + ' › ' + md.label) + '</option>'; }).join('') + '</select></div>'
     + '<div class="fg"><label class="fl">I need to…</label><div style="display:flex;gap:12px;flex-wrap:wrap;font-size:13px">' + TW_ACC_ACTIONS.map(function (a) { return '<label><input type="checkbox" class="twr-act" value="' + a[0] + '"' + (a[0] === 'v' || (r.v && !r[a[0]] && a[0] === 'e') ? ' checked' : '') + '> ' + a[1] + '</label>'; }).join('') + '</div></div></div>'
-    + '<div id="twr-gen" style="display:none"><div class="fg"><label class="fl">Title</label><input class="fi" id="twr-title" placeholder="e.g. Canva Pro yearly plan / New laptop / 2 days leave"></div><div class="fr2"><div class="fg"><label class="fl">Approx. cost (₹, optional)</label><input class="fi" id="twr-amt" inputmode="numeric"></div><div class="fg"><label class="fl">Needed by</label><input class="fi" id="twr-by" type="date"></div></div></div>'
+    + '<div id="twr-gen" style="display:none"><div class="fg"><label class="fl">Title</label><input class="fi" id="twr-title" placeholder="e.g. Permission to issue a letter / 2 days leave"></div><div class="fr2"><div class="fg"><label class="fl">Approx. cost (₹, optional)</label><input class="fi" id="twr-amt" inputmode="numeric"></div><div class="fg"><label class="fl">Needed by</label><input class="fi" id="twr-by" type="date"></div></div></div>'
     + '<div class="fg"><label class="fl">Why do you need it?</label><textarea class="fi" id="twr-why" rows="3" placeholder="A short reason helps the admin approve quickly"></textarea></div>'
     + (mine.length ? '<div style="font-size:12px;margin-top:6px"><b>Your recent requests</b>' + mine.map(function (x) { return '<div style="display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-top:1px solid var(--b1)"><span>' + twEsc(twReqTitle(x)) + '</span><span style="font-weight:700;color:' + (x.status === 'Approved' ? 'var(--ok)' : x.status === 'Rejected' ? 'var(--err)' : 'var(--warn)') + '">' + x.status + (x.reply ? ' — ' + twEsc(x.reply) : '') + '</span></div>'; }).join('') + '</div>' : '')
     + '<div class="modal-footer"><button class="btn btn-ghost" onclick="document.getElementById(\'tw-req\').remove()">Cancel</button><button class="btn btn-primary tw-ro-ok" onclick="twReqSend()">📤 Send request</button></div></div>';
   document.body.appendChild(m); twReqTypeUi();
 }
 function twReqTypeUi() { var t = (document.getElementById('twr-type') || {}).value; var a = document.getElementById('twr-access'), g = document.getElementById('twr-gen'); if (a) a.style.display = t === 'access' ? '' : 'none'; if (g) g.style.display = t === 'access' ? 'none' : ''; }
-function twReqTitle(x) { return x.type === 'access' ? 'Access: ' + twAccModLabel(x.page) + ' (' + (x.actions || []).map(function (a) { return (TW_ACC_ACTIONS.filter(function (y) { return y[0] === a; })[0] || [0, a])[1].toLowerCase(); }).join(', ') + ')' : ((TW_REQ_TYPES.filter(function (t) { return t[0] === x.type; })[0] || [0, ''])[1].replace(/^\S+\s/, '') + ': ' + (x.title || '')); }
+function twReqTitle(x) { return x.type === 'access' ? 'Access: ' + twAccModLabel(x.page) + ' (' + (x.actions || []).map(function (a) { return (TW_ACC_ACTIONS.filter(function (y) { return y[0] === a; })[0] || [0, a])[1].toLowerCase(); }).join(', ') + ')' : ((TW_REQ_TYPES.filter(function (t) { return t[0] === x.type; })[0] || [0, ''])[1].replace(/^\S+\s/, '').replace(/\s*\(.*\)$/, '') + ': ' + (x.title || '')); }
 function twReqSend() {
   var g = function (id) { return ((document.getElementById(id) || {}).value || '').trim(); };
   var t = g('twr-type'), x = { id: uid(), type: t, user: twMe(), name: CU ? CU.name : '', role: CU ? CU.role : '', why: g('twr-why'), status: 'Pending', at: new Date().toISOString() };
@@ -286,9 +286,14 @@ function twAccUi() {
   var anchor = document.querySelector('.nav-item[data-page="dashboard"]');
   if (boss && anchor && !document.querySelector('.nav-item[data-page="approvals"]')) { var n = document.createElement('div'); n.className = 'nav-item'; n.setAttribute('data-page', 'approvals'); n.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M9 12l2 2 4-4"/><rect x="3" y="3" width="18" height="18" rx="4"/></svg>Approval Panel'; n.onclick = function () { go('approvals'); }; anchor.parentNode.insertBefore(n, anchor.nextSibling); }
   var chip = document.getElementById('tw-sync-chip'), bar = chip && chip.parentNode;
-  if (bar && !document.getElementById('tw-ap-btn')) {
-    var b = document.createElement('button'); b.className = 'btn btn-outline btn-sm tw-ro-ok'; b.id = 'tw-ap-btn'; b.style.marginRight = '6px';
-    if (boss) { b.onclick = function () { go('approvals'); }; } else { b.textContent = '🙋 Request'; b.onclick = function () { twRequestNew(); }; b.id = 'tw-rq-btn'; }
+  /* one button only: Approvals for admins; for others "🙋 Request" only when something is locked for them */
+  document.querySelectorAll('#tw-rq-btn').forEach(function (x, i) { if (i) x.remove(); });
+  var lockedN = (!boss && twAccOf() && !(twAccOf() || {}).noRequests) ? twAccModules().filter(function (md) { return !canAccessPage(md.page); }).length : 0;
+  var want = boss ? 'tw-ap-btn' : (lockedN ? 'tw-rq-btn' : '');
+  ['tw-ap-btn', 'tw-rq-btn'].forEach(function (id) { var x = document.getElementById(id); if (x && id !== want) x.remove(); });
+  if (bar && want && !document.getElementById(want)) {
+    var b = document.createElement('button'); b.className = 'btn btn-outline btn-sm tw-ro-ok'; b.id = want; b.style.marginRight = '6px';
+    if (boss) b.onclick = function () { go('approvals'); }; else { b.textContent = '🙋 Request access'; b.title = lockedN + ' section(s) are locked for you — ask the Master Admin'; b.onclick = function () { twRequestNew(); }; }
     bar.insertBefore(b, chip);
   }
   if (!document.getElementById('tw-chat-fab')) { var f = document.createElement('button'); f.id = 'tw-chat-fab'; f.title = 'Chat'; f.innerHTML = '💬<span class="tw-unread" style="display:none"></span>'; f.onclick = function () { go('chat'); }; document.body.appendChild(f); }
@@ -362,4 +367,13 @@ Object.assign(window, { twVaultNewFolder: twVaultNewFolder, twVaultUpload: twVau
 (function () {
   if (typeof doSaveVessel !== 'function') return; var o = doSaveVessel;
   doSaveVessel = window.doSaveVessel = function () { var off = ((document.getElementById('v-officialNo') || {}).value || '').trim(), n0 = (DB.vessels || []).length; var r = o.apply(this, arguments); if (off && DB.vessels.length > n0) { DB.vessels[DB.vessels.length - 1].officialNo = off; saveDB(); } var e = document.getElementById('v-officialNo'); if (e) e.value = ''; return r; };
+})();
+
+/* material requests made by older screens use other field names — show them properly */
+(function () {
+  if (typeof renderMatReq !== 'function') return; var o = renderMatReq;
+  renderMatReq = window.renderMatReq = function () {
+    (DB.requests || []).forEach(function (r) { if (!r) return; if (!r.ref && r.reqNo) r.ref = r.reqNo; if (!r.urg && r.urgency) r.urg = r.urgency; if (!r._by && (r.requestedBy || r.by)) r._by = r.requestedBy || r.by; if (!r.rem && r.remarks) r.rem = r.remarks; if (!r.unit) r.unit = 'NOS'; if (!r.ref) r.ref = 'REQ-' + String(r.id || '').slice(-5).toUpperCase(); if (!r.urg) r.urg = 'Normal'; });
+    return o.apply(this, arguments);
+  };
 })();

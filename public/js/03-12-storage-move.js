@@ -163,3 +163,33 @@ setInterval(function () {
     return o.apply(this, arguments);
   };
 })();
+
+/* ───────────── Ticker: smooth scrolling that never stalls ─────────────
+   The ticker was moved by JavaScript every frame, so any moment the browser was busy (saving, a sync,
+   drawing a page) it froze for that moment. Now the browser's own animation engine moves it on a separate
+   thread, so it keeps gliding even while TugWatch is working. Pointing at it still stops it. */
+(function () {
+  var st = document.createElement('style'); st.id = 'tw-tick-kf'; document.head.appendChild(st);
+  var cur = '';
+  startTickerLoop = window.startTickerLoop = function () {
+    try { if (typeof _tickerAnimId === 'number' && _tickerAnimId > 0) cancelAnimationFrame(_tickerAnimId); } catch (e) {}
+    var el = document.getElementById('ticker-content-stream'); if (!el) return;
+    var unit = el.querySelector('.ticker-unit'), w = unit ? unit.offsetWidth : 0;
+    if (!w) { setTimeout(function () { if (document.getElementById('ticker-content-stream')) startTickerLoop(); }, 800); _tickerAnimId = -1; return; }
+    var cfg = DB.masterConfig || {}, speedSec = (cfg.tickerSpeed && !isNaN(cfg.tickerSpeed)) ? cfg.tickerSpeed : 30;
+    var pxPerSec = (60 / Math.max(speedSec, 5)) * 0.95 * 60, dur = Math.max(4, w / pxPerSec), ltr = cfg.tickerDir === 'ltr';
+    var key = w + '|' + dur.toFixed(2) + '|' + ltr;
+    st.textContent = '@keyframes twTick{from{transform:translate3d(' + (ltr ? -w : 0) + 'px,0,0)}to{transform:translate3d(' + (ltr ? 0 : -w) + 'px,0,0)}}'
+      + '#ticker-content-stream.tw-tick{animation:twTick ' + dur.toFixed(2) + 's linear infinite!important;will-change:transform}'
+      + '#ticker-content-stream.tw-tick.tw-tick-paused,#fleet-live-ticker-bar:hover #ticker-content-stream.tw-tick{animation-play-state:paused!important}';
+    el.style.transform = ''; el.style.animation = ''; el.style.webkitAnimation = '';
+    if (key !== cur || !el.classList.contains('tw-tick')) { cur = key; el.classList.remove('tw-tick'); void el.offsetWidth; el.classList.add('tw-tick'); }
+    _tickerAnimId = -1;   /* tells older code the ticker is running */
+  };
+  /* follow the pause button in Ticker Settings */
+  setInterval(function () { var el = document.getElementById('ticker-content-stream'); if (el) el.classList.toggle('tw-tick-paused', !!window.tickerIsPaused && !document.querySelector('#fleet-live-ticker-bar:hover')); }, 500);
+  /* speed / direction changed in settings: restart with the new values */
+  var lastCfg = '';
+  setInterval(function () { var c = DB.masterConfig || {}, k = c.tickerSpeed + '|' + c.tickerDir; if (lastCfg && k !== lastCfg) startTickerLoop(); lastCfg = k; }, 3000);
+  setTimeout(function () { if (document.getElementById('ticker-content-stream')) startTickerLoop(); }, 1500);
+})();
