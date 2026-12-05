@@ -1539,7 +1539,7 @@ function printVesselSpec(vid) {
     + '@media print{@page{margin:10mm;size:A4}.hdr{-webkit-print-color-adjust:exact;print-color-adjust:exact}}'
     + '</style></head><body>'
     + '<div class="hdr">'
-    + '<div><div style="font-size:22pt;font-weight:800;letter-spacing:-0.5px">M.V. ' + esc(v.name) + '</div>'
+    + '<div><div style="font-size:22pt;font-weight:800;letter-spacing:-0.5px">' + (window.twVPre ? twVPre(v) : '') + esc(v.name) + '</div>'
     + '<div style="opacity:.92;margin-top:4px;font-size:10.5pt;font-weight:500">' + esc(v.type || 'Tug Boat') + ' · Flag: ' + esc(v.flag || 'India') + ' · IMO/Reg: ' + esc(v.imo || v.regNum || '—') + '</div>'
     + (v.builder ? '<div style="font-size:8.5pt;opacity:.8;margin-top:2px">Built by: ' + esc(v.builder) + (v.yardno ? ' (Yard No. ' + esc(v.yardno) + ')' : '') + '</div>' : '') + '</div>'
     + '<div style="text-align:right"><div style="font-size:10pt;font-weight:700;letter-spacing:.5px;text-transform:uppercase">Vessel Specification Sheet</div>'
@@ -1548,7 +1548,7 @@ function printVesselSpec(vid) {
     + '<div class="wrap">'
     + '<table>'
     + sec('General Particulars', '📋')
-    + row('Vessel Name / Type', '<strong>M.V. ' + esc(v.name) + '</strong> (' + esc(v.type || 'Tug') + ')')
+    + row('Vessel Name / Type', '<strong>' + (window.twVPre ? twVPre(v) : '') + esc(v.name) + '</strong> (' + esc(v.type || 'Tug') + ')')
     + row('Official No. / IMO / Call Sign', [v.imo ? 'IMO: ' + v.imo : '', v.regNum ? 'Official: ' + v.regNum : '', v.call ? 'Call Sign: ' + v.call : '', v.mmsi ? 'MMSI: ' + v.mmsi : ''].filter(Boolean).join(' · '))
     + row('Port of Registry / Flag', esc(v.portreg || '—') + ' / ' + esc(v.flag || 'India'))
     + row('Year Built / Builder', esc(v.built || '—') + (v.builder ? ' by ' + esc(v.builder) : ''))
@@ -1583,7 +1583,7 @@ function printVesselSpec(vid) {
       + '</tbody></table>' : '')
     + '</div>'
     + '<div class="sigs"><div class="sig">Master / Vessel Incharge</div><div class="sig">Technical Superintendent</div><div class="sig">Managing Director / Authorized Signatory</div></div>'
-    + '<div class="foot"><span>M.V. ' + esc(v.name) + ' · Technical Particulars</span><span>TugWatch Fleet System · Confidential</span><span>Generated: ' + new Date().toLocaleString('en-IN') + '</span></div>'
+    + '<div class="foot"><span>' + (window.twVPre ? twVPre(v) : '') + esc(v.name) + ' · Technical Particulars</span><span>TugWatch Fleet System · Confidential</span><span>Generated: ' + new Date().toLocaleString('en-IN') + '</span></div>'
     + '</body></html>');
 
   win.document.close();

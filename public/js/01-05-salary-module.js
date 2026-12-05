@@ -6996,7 +6996,7 @@ function renderDashboardFleetDeck() {
       + '<div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:8px">'
       + '<div>'
       + '<div style="display:flex;align-items:center;gap:8px">'
-      + '<span style="font-size:16px;font-weight:800;color:var(--t1)">M.V. '+esc(v.name)+'</span>'
+      + '<span style="font-size:16px;font-weight:800;color:var(--t1)">'+(window.twVPre?twVPre(v):'')+esc(v.name)+'</span>'
       + '<span class="chip" style="background:rgba(16,185,129,.15);color:#10b981;font-weight:700;font-size:10px">'+esc(v.status||'Operational')+'</span>'
       + '<span style="font-size:11px;color:var(--t3)">'+esc(v.type||'Tug')+' · '+esc(v.flag||'India')+'</span>'
       + '</div>'

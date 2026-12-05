@@ -409,3 +409,74 @@ window.twCompactCompanyImages = twCompactCompanyImages;
     setTimeout(function () { twCompactCompanyImages(true); }, 20000);
   }, 5000);
 })();
+
+/* ───────────── 16. Tasks are for office people, not vessel crew ───────────── */
+function twOfficePeople() {
+  var seen = {}, out = [];
+  function add(p, role) {
+    if (!p) return; var name = String(p.name || p.fullName || p.username || '').trim(); if (!name) return;
+    var key = name.toUpperCase(); if (seen[key]) return; seen[key] = 1;
+    out.push({ id: p.id || p.username || name, name: name, role: role || p.desig || p.designation || p.role || 'Staff' });
+  }
+  (DB.accounts || []).forEach(function (a) { if (a && a.role !== 'crew' && !a.disabled) add(a); });
+  (DB.users || []).forEach(function (u) { add(u); });
+  (DB.dynamicAdmins || []).forEach(function (a) { add(a, 'Admin'); });
+  (DB.officeStaff || []).forEach(function (s) { add(s); });
+  if (window.CU) add({ id: CU.id || CU.username, name: CU.name, role: CU.role === 'master' ? 'Master Admin' : CU.role });
+  return out.sort(function (a, b) { return a.name.localeCompare(b.name); });
+}
+function twFillOfficeSelect(id, placeholder) {
+  var el = document.getElementById(id); if (!el || el.tagName !== 'SELECT') return;
+  var cur = el.value;
+  el.innerHTML = '<option value="">' + placeholder + '</option>' + twOfficePeople().map(function (p) { return '<option value="' + twEsc(p.id) + '">' + twEsc(p.name) + ' (' + twEsc(p.role) + ')</option>'; }).join('');
+  if (cur) el.value = cur;
+}
+window.twOfficePeople = twOfficePeople;
+(function () {
+  if (typeof openModal === 'function') { var om = openModal; openModal = window.openModal = function (id) { var r = om.apply(this, arguments); if (id === 'm-task-add') [0, 60, 400].forEach(function (ms) { setTimeout(function () { twFillOfficeSelect('tl-assign', '— Select office staff —'); }, ms); }); if (id === 'm-ticker-config') twFillOfficeSelect('tk-task-staff', 'Select office staff…'); return r; }; }
+  ['fillVesselSelects', 'fillAssignSelects'].forEach(function (fn) { if (typeof window[fn] !== 'function') return; var f = window[fn]; window[fn] = function () { var r = f.apply(this, arguments); twFillOfficeSelect('tl-assign', '— Select office staff —'); return r; }; try { if (fn === 'fillVesselSelects') fillVesselSelects = window[fn]; else fillAssignSelects = window[fn]; } catch (e) {} });
+  if (typeof populateStaffSelectsInTicker === 'function') { var ps = populateStaffSelectsInTicker; populateStaffSelectsInTicker = window.populateStaffSelectsInTicker = function () { var r = ps.apply(this, arguments); twFillOfficeSelect('tk-task-staff', 'Select office staff…'); return r; }; }
+  if (typeof allocateStaffTaskFromTicker === 'function') {
+    var al = allocateStaffTaskFromTicker;
+    allocateStaffTaskFromTicker = window.allocateStaffTaskFromTicker = function () {
+      var sel = document.getElementById('tk-task-staff'), nm = sel && sel.selectedIndex > 0 ? sel.options[sel.selectedIndex].text.replace(/ \([^)]*\)$/, '') : '';
+      var r = al.apply(this, arguments);
+      try { var t = ((DB.masterConfig || {}).allocatedTasks || [])[0]; if (t && nm && t.staffName === 'Staff Member') { t.staffName = nm; saveDB(); } } catch (e) {}
+      return r;
+    };
+  }
+})();
+
+/* ───────────── 17. Vessel name prefix (M.V., M.T., TUG…) chosen per vessel; blank = none ───────────── */
+function twVPre(v) { var p = v && String(v.prefix || '').trim(); return p ? p + ' ' : ''; }
+window.twVPre = twVPre;
+document.addEventListener('focusin', function (e) {
+  if (!e.target || e.target.id !== 'edx-prefix') return;
+  var dl = document.getElementById('tw-vpre-dl'); if (!dl) { dl = document.createElement('datalist'); dl.id = 'tw-vpre-dl'; dl.innerHTML = ['M.V.', 'M.T.', 'TUG', 'M.TUG', 'T.B.', 'M.L.', 'BARGE', 'M.B.', 'S.T.'].map(function (x) { return '<option value="' + x + '">'; }).join(''); document.body.appendChild(dl); }
+  e.target.setAttribute('list', 'tw-vpre-dl');
+});
+
+/* ───────────── 18. Company documents shown in the Document Vault ───────────── */
+var TW_CO_DOC_LABEL = { gst: 'GST Certificate', msme: 'MSME / Udyam Certificate', pan: 'PAN Card', coi: 'Incorporation Certificate', cin: 'Incorporation Certificate', tan: 'TAN', iec: 'IEC', cheque: 'Cancelled Cheque', partnership: 'Partnership Deed', moa: 'MOA / AOA' };
+function twCoDocs(c) {
+  var out = [];
+  var md = c.mandatoryDocs || {};
+  Object.keys(md).forEach(function (k) { var d = md[k]; if (d && (d.data || d.url)) out.push({ title: TW_CO_DOC_LABEL[k] || k.toUpperCase(), name: d.name || k, data: d.data || d.url }); });
+  (Array.isArray(c.docs) ? c.docs : []).forEach(function (d) { if (d && (d.data || d.url)) out.push({ title: d.title || d.name || 'Document', name: d.name || d.title || 'document', data: d.data || d.url }); });
+  ['letterheadPage', 'letterheadImage', 'stampImage'].forEach(function (k) { if (c[k] && /^data:|^https?:/.test(c[k])) out.push({ title: { letterheadPage: 'Letterhead', letterheadImage: 'Letterhead', stampImage: 'Stamp / Seal' }[k], name: k + '.png', data: c[k] }); });
+  var seen = {}; return out.filter(function (d) { if (seen[d.title]) return false; seen[d.title] = 1; return true; });
+}
+function twCoDocView(ci, di) { var c = (DB.companies || []).filter(Boolean)[ci]; if (!c) return; var d = twCoDocs(c)[di]; if (d) twViewFile(d.data, d.name); }
+window.twCoDocView = twCoDocView;
+function twRenderVaultCompanies() {
+  var host = document.getElementById('vault-statutory-section'); if (!host) return;
+  var box = document.getElementById('tw-vault-co'); if (!box) { box = document.createElement('div'); box.id = 'tw-vault-co'; host.parentNode.insertBefore(box, host.nextSibling); }
+  var cos = (DB.companies || []).filter(Boolean);
+  box.innerHTML = '<div class="data-card" style="padding:14px;margin-top:14px"><div style="font-weight:800;font-size:14px;margin-bottom:10px">🏢 Company documents</div>'
+    + (cos.length ? '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px">' + cos.map(function (c, ci) {
+        var docs = twCoDocs(c);
+        return '<div style="border:1px solid var(--b2);border-radius:10px;padding:10px"><div style="display:flex;gap:8px;align-items:center;margin-bottom:6px">' + (c.logo ? '<img src="' + twEsc(c.logo) + '" style="width:28px;height:28px;object-fit:contain">' : '🏢') + '<b style="font-size:12.5px">' + twEsc(c.name) + '</b><span style="margin-left:auto;font-size:11px;color:var(--t3)">' + docs.length + ' doc(s)</span></div>'
+          + (docs.length ? docs.map(function (d, di) { return '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;padding:4px 0;border-top:1px solid var(--b1);font-size:12px"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">📄 ' + twEsc(d.title) + '</span><button class="btn btn-ghost btn-sm tw-view-btn" onclick="twCoDocView(' + ci + ',' + di + ')">👁 View</button></div>'; }).join('') : '<div style="font-size:11px;color:var(--t3)">No documents uploaded.</div>') + '</div>';
+      }).join('') + '</div>' : '<div class="empty">No companies yet.</div>') + '</div>';
+}
+(function () { if (typeof renderVault !== 'function') return; var o = renderVault; renderVault = window.renderVault = function () { var r = o.apply(this, arguments); try { twRenderVaultCompanies(); } catch (e) { console.warn(e); } return r; }; })();

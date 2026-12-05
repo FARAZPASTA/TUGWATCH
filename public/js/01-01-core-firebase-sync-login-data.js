@@ -1245,6 +1245,7 @@ var TWSync = (function () {
   var tombs = {};             // col -> { encKey: ts }
   var queuedIncoming = {};    // incoming values that arrived before shadow loaded
   var running = false, pending = false, timer = null, retryTimer = null;
+  var stuck = {}, okRuns = {}, failStreak = 0, failingSince = 0; // v9.9.2: loop breaker + calm retry
   var connected = false;
   var massDeleteAllowedUntil = 0;
   var forceCols = {};
@@ -1505,7 +1506,7 @@ var TWSync = (function () {
     window.TW_SYNC_STATE = state;
     /* v9.2.3: the floating "Syncing to cloud…" badge sat on top of Password / Sign Out and flashed on every
        check — it is gone; the small chip in the top bar shows the state, and only when it really changes. */
-    if (state === 'syncing') { if (!showTimer && shownState !== 'syncing') showTimer = setTimeout(function () { showTimer = null; if (window.TW_SYNC_STATE === 'syncing') paint('syncing'); }, 900); return; }
+    if (state === 'syncing') { if (!showTimer && shownState !== 'syncing') showTimer = setTimeout(function () { showTimer = null; if (window.TW_SYNC_STATE === 'syncing') paint('syncing'); }, 4000); return; }
     if (showTimer) { clearTimeout(showTimer); showTimer = null; }
     paint(state);
   }
@@ -1518,7 +1519,7 @@ var TWSync = (function () {
     shownState = state;
     var chip = document.getElementById('tw-sync-chip');
     if (chip) {
-      var map = { ok: ['☁️ Saved', 'var(--ok)', 'All changes saved to cloud'], syncing: ['⏳ Saving', 'var(--accent)', 'Saving changes to cloud…'], offline: ['📡 Offline', 'var(--warn)', 'Offline — changes are kept on this device and sync automatically when back online'], error: ['⚠️ Retry', 'var(--err)', 'Cloud sync will retry automatically'] };
+      var map = { ok: ['☁️ Saved', 'var(--ok)', 'All changes saved to cloud'], syncing: ['⏳ Saving', 'var(--accent)', 'Saving changes to cloud…'], offline: ['📡 Offline', 'var(--warn)', 'Offline — changes are kept on this device and sync automatically when back online'], error: ['⚠️ Not saved', 'var(--err)', 'Could not reach the cloud for over 2 minutes — your changes are safe on this device and will be sent automatically'], local: ['💾 Saved', 'var(--t3)', 'Saved on this device — sending to the cloud…'] };
       var m = map[state] || map.ok; chip.textContent = m[0]; chip.style.color = m[1];
       chip.title = m[2] + ((window.TW_SYNC_LOG || []).length ? '\n\nLast saves:\n' + window.TW_SYNC_LOG.slice().reverse().join('\n') : '');
     }
@@ -1593,7 +1594,9 @@ var TWSync = (function () {
     var list = Object.keys(cols).filter(function (k) { return !NEVER_SYNC[k] && validPathKey(k); });
     var work = list.filter(function (c) {
       if (!shadow[c]) return DB[c] !== undefined && DB[c] !== null;
-      return localDiff(c).n > 0;
+      if (localDiff(c).n === 0) { delete stuck[c]; return false; }
+      if (stuck[c] && stuck[c] === hashOf(DB[c])) return false; // saved already; the cloud just stores it differently
+      return true;
     });
     if (!work.length) { running = false; forceCols = {}; setIndicator('ok'); return Promise.resolve(true); }
     try { var L = window.TW_SYNC_LOG = window.TW_SYNC_LOG || []; L.push(new Date().toLocaleTimeString('en-IN') + '  ' + work.join(', ')); if (L.length > 12) L.shift(); } catch (e) {}
@@ -1605,7 +1608,13 @@ var TWSync = (function () {
     batches.forEach(function (b) {
       chain = chain.then(function () {
         return Promise.all(b.map(function (c) {
-          return syncCol(c).then(function (r) { if (r === 'bootstrapped') needAnother = true; })
+          return syncCol(c).then(function (r) {
+            if (r === 'bootstrapped') needAnother = true;
+            if (r === 'ok' && localDiff(c).n > 0) {
+              var o = okRuns[c] = okRuns[c] && Date.now() - okRuns[c].t < 60000 ? okRuns[c] : { t: Date.now(), n: 0 };
+              if (++o.n >= 2) { stuck[c] = hashOf(DB[c]); console.warn('TWSync: "' + c + '" keeps differing after saving — stopped re-sending it until it changes'); }
+            }
+          })
             .catch(function (e) {
               if (/permission/i.test(String(e && (e.code || e.message)))) {
                 console.warn('TWSync: no permission to change "' + c + '" here — keeping the cloud version');
@@ -1624,11 +1633,15 @@ var TWSync = (function () {
     });
     return chain.then(function () {
       running = false;
-      if (!failed) { forceCols = {}; lastSyncAt = Date.now(); lastError = null; }
-      setIndicator(failed ? 'error' : 'ok');
-      afterIncomingRender();
+      if (!failed) { forceCols = {}; lastSyncAt = Date.now(); lastError = null; failStreak = 0; failingSince = 0; }
+      else { failStreak++; if (!failingSince) failingSince = Date.now(); }
+      /* only call it a problem when saving has failed for over 2 minutes; until then the change is safe on this device */
+      setIndicator(failed ? (Date.now() - failingSince > 120000 ? 'error' : 'local') : 'ok');
+      /* v9.9.2: our own save finishing is not new data — do not redraw the page / ticker for it
+         (other people's changes still arrive through the live listeners and redraw as before) */
+      if (needAnother) afterIncomingRender();
       try { if (typeof saveToIDB === 'function') saveToIDB(DB); } catch (e) {}
-      if (failed) { if (retryTimer) clearTimeout(retryTimer); retryTimer = setTimeout(function () { schedule(0); }, 8000); }
+      if (failed) { if (retryTimer) clearTimeout(retryTimer); retryTimer = setTimeout(function () { schedule(0); }, [8000, 20000, 45000, 90000][Math.min(failStreak - 1, 3)] || 90000); }
       if (pending || needAnother) schedule(needAnother ? 50 : 400);
       return !failed;
     });
@@ -1698,6 +1711,7 @@ var TWSync = (function () {
     itemKey: itemKey,
     hashOf: hashOf,
     clean: clean,
+    afterIncomingRender: afterIncomingRender,
     _shadow: function () { return shadow; }
   };
 })();
@@ -1917,70 +1931,32 @@ function setupGranularRealtimeListeners() {
   syncCollections.forEach(function(col) {
     var ref = FB_DB.ref('tugwatch/' + col);
     ref.on('value', function(snapshot) {
-      // SAFE MERGE: cloud value merged with any pending local edits (never wipes unsynced work)
+      /* v9.9.2: this fired for every collection on every save (including our own) and each time it re-saved the
+         whole database to the browser store and redrew the page twice — the main cause of the lag and stutter.
+         Now: merge, and only if something really changed, do one combined redraw and one delayed local save. */
+      var before = TWSync.hashOf(DB[col]);
       TWSync.applyIncoming(col, snapshot.val());
-      if ((col === 'accounts' || col === 'users') && typeof renderUnifiedAccountsTable === 'function') {
-        try { renderUnifiedAccountsTable(); } catch(e){}
-      }
-
-      // Persist to IndexedDB & local cache
-      if (typeof saveToIDB === 'function') saveToIDB(DB);
-      
-      sanitizeDB();
-      try {
-        if (typeof updateBadges === 'function') updateBadges();
-        if (typeof updateDashCounts === 'function') updateDashCounts();
-        
-        var activePage = document.querySelector('.page.on');
-        if (activePage) {
-          var pageId = activePage.id.replace('p-', '');
-          
-          // Universal Dynamic Hook Execution
-          var hook = (typeof PAGE_HOOKS !== 'undefined' && PAGE_HOOKS[pageId]);
-          if (hook && typeof window[hook] === 'function') {
-            try { window[hook](); } catch(e){}
-          }
-          
-          // Dedicated Fallback Render Handlers for instant live updates across PCs
-          if (pageId === 'fuel' && typeof renderHSD === 'function') renderHSD();
-          if (pageId === 'vessels' && typeof renderVessels === 'function') renderVessels();
-          if (pageId === 'certificates' && typeof renderCerts === 'function') renderCerts();
-          if (pageId === 'crew' && typeof renderCrew === 'function') renderCrew();
-          if (pageId === 'maintenance' && typeof renderMaint === 'function') renderMaint();
-          if (pageId === 'deficiency' && typeof renderDefs === 'function') renderDefs();
-          if (pageId === 'voyage' && typeof renderVoyages === 'function') renderVoyages();
-          if (pageId === 'bunker' && typeof renderBunker === 'function') renderBunker();
-          if (pageId === 'spares' && typeof renderSpares === 'function') renderSpares();
-          if (pageId === 'mat-provided' && typeof renderMatProvided === 'function') renderMatProvided();
-          if (pageId === 'mat-request' && typeof renderMatReq === 'function') renderMatReq();
-          if (pageId === 'doc-submissions' && typeof renderDocSubmissions === 'function') renderDocSubmissions();
-          if (pageId === 'expenses' && typeof renderExpenses === 'function') renderExpenses();
-          if (pageId === 'tasklist' && typeof renderTaskList === 'function') renderTaskList();
-          if (pageId === 'workorders' && typeof renderWorkOrdersAll === 'function') renderWorkOrdersAll();
-          if (pageId === 'visit' && typeof renderVisits === 'function') renderVisits();
-          if (pageId === 'vehicles' && typeof renderVehicles === 'function') renderVehicles();
-          if (pageId === 'office-staff' && typeof renderOfficeStaff === 'function') renderOfficeStaff();
-          if (pageId === 'companies' && typeof renderCompanies === 'function') renderCompanies();
-          if (pageId === 'vendors' && typeof renderVendors === 'function') renderVendors();
-          if (pageId === 'quotations' && typeof renderQuotations === 'function') renderQuotations();
-          if (pageId === 'po-module' && typeof renderPO === 'function') renderPO();
-          if (pageId === 'invoices' && typeof renderInvoices === 'function') renderInvoices();
-          if (pageId === 'dor' && typeof renderDOR === 'function') renderDOR();
-          if (pageId === 'vtms' && typeof renderVTMS === 'function') renderVTMS();
-          if (pageId === 'tides' && typeof renderTides === 'function') renderTides();
-          if (pageId === 'dashboard') {
-            if (typeof renderDashboardStats === 'function') renderDashboardStats();
-            if (typeof renderStaffDivisionDashboard === 'function' && CU && CU.role === 'staff') renderStaffDivisionDashboard();
-          }
-        }
-      } catch(renderErr) {
-        console.warn('Realtime re-render error:', renderErr);
-      }
+      if (TWSync.hashOf(DB[col]) === before) return;
+      twLiveChanged(col);
     });
     if (Array.isArray(FB_LISTENERS)) FB_LISTENERS.push(ref);
   });
   console.log('TugWatch: Universal Realtime Multi-User Cloud Sync Engine Active ✓');
 }
+
+var __twLiveCols = {}, __twLiveT = null, __twIdbT = null;
+function twLiveChanged(col) {
+  __twLiveCols[col] = 1;
+  clearTimeout(__twIdbT); __twIdbT = setTimeout(function () { try { if (typeof saveToIDB === 'function') saveToIDB(DB); } catch (e) {} }, 4000);
+  if (__twLiveT) return;
+  __twLiveT = setTimeout(function () {
+    __twLiveT = null; var cols = __twLiveCols; __twLiveCols = {};
+    try { if ((cols.accounts || cols.users) && typeof renderUnifiedAccountsTable === 'function') renderUnifiedAccountsTable(); } catch (e) {}
+    try { if (typeof updateDashCounts === 'function') updateDashCounts(); } catch (e) {}
+    try { TWSync.afterIncomingRender(); } catch (e) {}
+  }, 700);
+}
+window.twLiveChanged = twLiveChanged;
 
 // Initialize Firebase & Production Features when page loads
 document.addEventListener('DOMContentLoaded', function() {
