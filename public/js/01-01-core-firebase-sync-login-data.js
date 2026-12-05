@@ -2603,17 +2603,16 @@ function twVerifySecureSession() {
   if (!user) {
     if (localStorage.getItem('tw_auth_session_prompted') === CU.username && !TWAuth.authOnly()) return;
     localStorage.setItem('tw_auth_session_prompted', CU.username);
-    toast('🔐 Security upgrade: please sign in again once.', 'var(--warn)');
-    setTimeout(function () { try { doLogout(); } catch (e) {} }, 1800);
+    try { twReauthBanner('Security upgrade: please sign out and sign in again once.'); } catch (e) {}
     return;
   }
   FB_DB.ref('tugwatch_roles/' + user.uid).once('value').then(function (s) {
     var r = s.val();
-    if (!r || !r.role) { toast('This account no longer has access.', 'var(--err)'); setTimeout(function () { try { doLogout(); } catch (e) {} }, 1500); return; }
+    if (!r || !r.role) { if (CU.role === 'master') { TWAuth.scheduleReconcile(3000); return; } try { twReauthBanner('Your secure sign-in needs refreshing: please sign out and sign in again.'); } catch (e) {} return; }
     if (CU.role !== r.role) { CU.role = r.role; try { sessionStorage.setItem('tw_session_user', JSON.stringify(TWAuth.stripSecrets(CU))); } catch (e) {} if (typeof updateRoleVisibility === 'function') updateRoleVisibility(); }
     TWAuth.scheduleReconcile(3000);
     if (!document.getElementById('tw-force-pw')) TWAuth.pwChanged(user.uid).then(function (ok) {
-      if (!ok && !document.getElementById('tw-force-pw')) { toast('🔐 Please sign in again and choose your new password.', 'var(--warn)'); setTimeout(function () { try { doLogout(); } catch (e) {} }, 1800); }
+      if (!ok && !document.getElementById('tw-force-pw')) { try { twReauthBanner('Please sign out, sign in again and choose your new password.'); } catch (e) {} }
     }).catch(function () {});
   }).catch(function () {});
 }
