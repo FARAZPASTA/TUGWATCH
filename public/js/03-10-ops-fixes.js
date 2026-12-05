@@ -92,6 +92,35 @@ Object.assign(window, { twMergeCompanies: twMergeCompanies, twMergeDo: twMergeDo
     return o.apply(this, arguments);
   };
 })();
+/* several files for one certificate: the first is the certificate itself, the rest are kept with it */
+function twCertAddFiles(c, files) {
+  toast('Uploading ' + files.length + ' more file(s) for ' + (c.name || 'certificate') + '…', 'var(--accent)');
+  twUploadMany(files.map(function (f) { return { file: f, key: 'doc', label: f.name }; }), 'certs/' + (c.vessel || 'general'), function (up) {
+    c.extraFiles = (c.extraFiles || []).concat(up.map(function (u) { return { name: u.name, data: u.url, url: u.url, type: u.type, at: u.at || new Date().toISOString() }; }));
+    saveDB(); try { if (typeof renderCerts === 'function') renderCerts(); renderVaultStatutoryFolders(); } catch (e) {}
+    toast((c.extraFiles.length + 1) + ' files now kept with ' + (c.name || 'this certificate') + ' ✓', 'var(--ok)');
+  });
+}
+function twCertMoreFiles(i) {
+  var c = DB.certs[i]; if (!c) return; var inp = document.createElement('input'); inp.type = 'file'; inp.multiple = true; inp.accept = '.pdf,.jpg,.jpeg,.png';
+  inp.onchange = function () { var f = [].slice.call(inp.files || []); if (f.length) twCertAddFiles(c, f); }; inp.click();
+}
+function twCertFilesPick(i) {
+  var c = DB.certs[i]; if (!c) return; var list = twCertFiles(c);
+  var old = document.getElementById('tw-cfp'); if (old) old.remove();
+  var m = document.createElement('div'); m.id = 'tw-cfp'; m.className = 'overlay on'; m.style.zIndex = 10065;
+  m.innerHTML = '<div class="modal" style="max-width:480px"><div class="modal-title">📎 ' + twEsc(c.name || 'Certificate') + '</div><div class="modal-sub">' + list.length + ' file(s) · ' + twEsc(vname(c.vessel)) + '</div>'
+    + list.map(function (f, k) { return '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--b1);font-size:13px"><span>📄 ' + (k ? twEsc(f.name.replace((c.name || 'Cert') + ' ', '')) : 'Certificate') + '</span><span style="white-space:nowrap"><button class="btn btn-outline btn-sm tw-view-btn" onclick="twCertFileOpen(' + i + ',' + k + ')">👁 View</button>' + (k ? ' <button class="btn btn-ghost btn-sm" title="Remove this file" onclick="twCertFileDel(' + i + ',' + k + ')">🗑</button>' : '') + '</span></div>'; }).join('')
+    + '<div class="modal-footer"><button class="btn btn-ghost" onclick="document.getElementById(\'tw-cfp\').remove()">Close</button><button class="btn btn-primary tw-noup" onclick="document.getElementById(\'tw-cfp\').remove();twCertMoreFiles(' + i + ')">➕ Add more files</button></div></div>';
+  document.body.appendChild(m);
+}
+function twCertFileOpen(i, k) { var f = twCertFiles(DB.certs[i])[k]; if (f) twViewFile(f.data, f.name); }
+function twCertFileDel(i, k) { var c = DB.certs[i]; if (!c || !k) return; if (!confirm('Remove this extra file from the certificate?')) return; c.extraFiles.splice(k - 1, 1); saveDB(); twCertFilesPick(i); }
+Object.assign(window, { twCertAddFiles: twCertAddFiles, twCertMoreFiles: twCertMoreFiles, twCertFilesPick: twCertFilesPick, twCertFileOpen: twCertFileOpen, twCertFileDel: twCertFileDel });
+(function () {
+  if (typeof twCertPreview !== 'function') return; var o = twCertPreview;
+  twCertPreview = window.twCertPreview = function (i) { var c = DB.certs[i]; if (c && (c.extraFiles || []).length) return twCertFilesPick(i); return o.apply(this, arguments); };
+})();
 var TW_VAULT_FOLDERS = [['auto', 'Automatic (by name)'], ['registry', 'Registry Certificate'], ['survey', 'Survey Certificate'], ['fire', 'Fire Extinguisher'], ['insurance', 'H&M Insurance'], ['pi', 'P&I Insurance'], ['general', 'General Particulars'], ['certs', 'Other Certificates']];
 (function () {
   /* the list also shows the folders you made inside the chosen vessel's folder */
@@ -129,8 +158,15 @@ var TW_VAULT_FOLDERS = [['auto', 'Automatic (by name)'], ['registry', 'Registry 
     var o = addCert;
     addCert = window.addCert = function () {
       var folder = (document.getElementById('c-folder') || {}).value || 'auto', n0 = (DB.certs || []).length;
+      var fi = document.getElementById('c-file'), extra = fi && fi.files ? [].slice.call(fi.files, 1) : [];
       var r = o.apply(this, arguments);
-      setTimeout(function () { if ((DB.certs || []).length > n0 && folder !== 'auto') { DB.certs[DB.certs.length - 1].folder = folder; saveDB(); } var s = document.getElementById('c-folder'); if (s) s.value = 'auto'; }, 1500);
+      setTimeout(function () {
+        if ((DB.certs || []).length <= n0) return;
+        var c = DB.certs[DB.certs.length - 1];
+        if (folder !== 'auto') { c.folder = folder; saveDB(); }
+        var s = document.getElementById('c-folder'); if (s) { s.value = 'auto'; s.__auto = false; }
+        if (extra.length) twCertAddFiles(c, extra);
+      }, 1500);
       return r;
     };
   }
@@ -505,3 +541,17 @@ function twRenderVaultCompanies() {
       }).join('') + '</div>' : '<div class="empty">No companies yet.</div>') + '</div>';
 }
 (function () { if (typeof renderVault !== 'function') return; var o = renderVault; renderVault = window.renderVault = function () { var r = o.apply(this, arguments); try { twRenderVaultCompanies(); } catch (e) { console.warn(e); } return r; }; })();
+
+/* certificate rows: a 📎 button to see all files of a certificate and add more */
+(function () {
+  if (typeof renderCerts !== 'function') return; var o = renderCerts;
+  renderCerts = window.renderCerts = function () {
+    var r = o.apply(this, arguments);
+    document.querySelectorAll('#p-certificates [onclick^="twCertPreview("]').forEach(function (b) {
+      var m = b.getAttribute('onclick').match(/twCertPreview\((\d+)\)/); if (!m || b.parentNode.querySelector('.tw-cf-btn')) return;
+      var i = +m[1], c = DB.certs[i], n = c ? twCertFiles(c).length : 0;
+      b.insertAdjacentHTML('afterend', '<button class="btn btn-ghost btn-sm tw-cf-btn" title="All files of this certificate — add more" onclick="twCertFilesPick(' + i + ')">📎' + (n > 1 ? ' ' + n : '+') + '</button>');
+    });
+    return r;
+  };
+})();

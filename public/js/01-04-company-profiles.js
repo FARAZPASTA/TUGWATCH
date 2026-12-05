@@ -2397,7 +2397,7 @@ function renderVaultStatutoryFolders() {
     var md = v.mandatoryDocs || {};
     var vCerts = (DB.certs||[]).filter(function(c){ return c && c.vessel === v.id; });
     /* v9.8: certificates added later are filed in the matching folder by their name */
-    var twCertDocs = function (cat) { return vCerts.filter(function (c) { return c.fileData && twCertFolderOf(c.name, c) === cat; }).map(function (c) { return { name: (c.name || 'Cert') + '.' + (getExt(c.file || '') || 'pdf'), data: c.fileData, fileType: c.fileType, issue: c.issue, expiry: c.expiry }; }); };
+    var twCertDocs = function (cat) { var o = []; vCerts.filter(function (c) { return c.fileData && twCertFolderOf(c.name, c) === cat; }).forEach(function (c) { o = o.concat(twCertFiles(c)); }); return o; };
 
     var folders = [
       {icon:'📋', name:'Registry Certificate',  cat:'registry',  col:'#1877f2', docs: (md.registry && !md.registry.bypassed && md.registry.data ? [md.registry] : []).concat(twCertDocs('registry'))},
@@ -2406,7 +2406,7 @@ function renderVaultStatutoryFolders() {
       {icon:'🛡️', name:'H&M Insurance',          cat:'insurance', col:'#e67700', docs: (md.insurance && !md.insurance.bypassed && md.insurance.data ? [md.insurance] : []).concat(twCertDocs('insurance'))},
       {icon:'⚓', name:'P&I Insurance',           cat:'pi',        col:'#00a651', docs: (md.pi && !md.pi.bypassed && md.pi.data ? [md.pi] : []).concat(twCertDocs('pi'))},
       {icon:'📘', name:'General Particulars',     cat:'general',   col:'#0e7490', docs: twCertDocs('general')},
-      {icon:'📜', name:'Other Certificates',      cat:'certs',     col:'#65676b', docs: vCerts.filter(function(c){return c.fileData && twCertFolderOf(c.name, c)==='certs';}).map(function(c){return {name:(c.name||'Cert')+'.'+(getExt(c.file||'')||'pdf'),data:c.fileData,fileType:c.fileType,issue:c.issue,expiry:c.expiry};})},
+      {icon:'📜', name:'Other Certificates',      cat:'certs',     col:'#65676b', docs: twCertDocs('certs')},
     ];
     (DB.vaultFolders||[]).filter(function(f){return f.vessel===v.id;}).forEach(function(f){
       folders.push({icon:'📁',name:f.name,cat:'custom-'+f.id,col:'#1877f2',docs:(f.files||[]).map(function(ff){return {name:ff.name,data:ff.data||ff.url,fileType:ff.type};}).concat(twCertDocs('custom-'+f.id))});
@@ -2763,11 +2763,12 @@ function getDocFromVault(vid, cat, idx) {
   if (String(cat).indexOf('custom-') === 0) {
     var cf = (DB.vaultFolders || []).filter(function (f) { return f && 'custom-' + f.id === cat; })[0]; if (!cf) return null;
     var cl = (cf.files || []).map(function (x) { return { name: x.name, data: x.data || x.url, type: x.type }; })
-      .concat((DB.certs || []).filter(function (c) { return c && c.vessel === cf.vessel && c.fileData && c.folder === cat; }).map(function (c) { return { name: (c.name || 'Cert') + '.' + (getExt(c.file || '') || 'pdf'), data: c.fileData, type: c.fileType }; }));
+      ;
+    (DB.certs || []).filter(function (c) { return c && c.vessel === cf.vessel && c.fileData && c.folder === cat; }).forEach(function (c) { cl = cl.concat(twCertFiles(c)); });
     return cl[idx || 0] || null;
   }
   if (cat !== 'certs' && md[cat] && !md[cat].bypassed && md[cat].data) list.push({name: md[cat].name, data: md[cat].data, type: md[cat].type});
-  (DB.certs || []).filter(function(c){ return c && c.vessel === vid && c.fileData && twCertFolderOf(c.name, c) === cat; }).forEach(function(c){ list.push({name: (c.name || 'Cert') + '.' + (getExt(c.file || '') || 'pdf'), data: c.fileData, type: c.fileType}); });
+  (DB.certs || []).filter(function(c){ return c && c.vessel === vid && c.fileData && twCertFolderOf(c.name, c) === cat; }).forEach(function(c){ list = list.concat(twCertFiles(c)); });
   return list[idx || 0] || null;
 }
 
@@ -2870,6 +2871,13 @@ function downloadAllDocuments() {
 
 
 /* which vault folder a certificate belongs in, by its name */
+/* v9.11.4: a certificate can carry several files (main + extraFiles) */
+function twCertFiles(c) {
+  if (!c) return [];
+  var ext = getExt(c.file || '') || 'pdf', out = c.fileData ? [{ name: (c.name || 'Cert') + '.' + ext, data: c.fileData, type: c.fileType, fileType: c.fileType, issue: c.issue, expiry: c.expiry }] : [];
+  (c.extraFiles || []).forEach(function (f, i) { if (f && (f.data || f.url)) out.push({ name: (c.name || 'Cert') + ' (' + (out.length + 1) + ') — ' + (f.name || ''), data: f.data || f.url, type: f.type, fileType: f.type, issue: c.issue, expiry: c.expiry }); });
+  return out;
+}
 function twCertFolderOf(name, c) {
   if (c && c.folder && c.folder !== 'auto') return c.folder;
   var n = String(name || '').toUpperCase();
