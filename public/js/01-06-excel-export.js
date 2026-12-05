@@ -936,7 +936,7 @@ function openEdit(module, idx) {
       $('edit-sub').textContent   = 'Update vessel details. Documents managed separately in vessel drawings tab.';
       body.innerHTML = `
         <div class="fg"><label class="fl">Vessel Name</label><input class="fi" id="ed-name" value="${r.name||''}"/></div>
-        <div class="fr2"><div class="fg"><label class="fl">Vessel Type</label><select class="fi" id="ed-type"><option>IRS Classed Vessel</option><option>Inland Vessel (IWT)</option><option>Coastal Vessel</option><option>Non-IRS / Local Craft</option><option>Dredger</option><option>Barge</option><option>Other</option></select></div><div class="fg"><label class="fl">IMO / Official No.</label><input class="fi" id="ed-imo" value="${r.imo||''}"/></div></div>
+        <div class="fr2"><div class="fg"><label class="fl">Vessel Type</label><select class="fi" id="ed-type"><option>IRS Classed Vessel</option><option>Inland Vessel (IWT)</option><option>Coastal Vessel</option><option>Non-IRS / Local Craft</option><option>Dredger</option><option>Barge</option><option>Other</option></select></div><div class="fg"><label class="fl">IMO No.</label><input class="fi" id="ed-imo" value="${r.imo||''}"/></div></div>
         <div class="fg"><label class="fl">Description</label><input class="fi" id="ed-desc" value="${r.desc||''}"/></div>
         <div style="font-size:9px;color:var(--accent);font-weight:600;text-transform:uppercase;letter-spacing:.7px;margin:8px 0 6px">Dimensions</div>
         <div class="fr2"><div class="fg"><label class="fl">Length OA (m)</label><input class="fi" id="ed-len" type="number" value="${r.len||0}"/></div><div class="fg"><label class="fl">Breadth (m)</label><input class="fi" id="ed-bre" type="number" value="${r.bre||0}"/></div></div>

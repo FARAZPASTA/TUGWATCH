@@ -1,6 +1,6 @@
 {
-  "version": "9.9.2",
+  "version": "9.10.0",
   "minVersion": "9.0.0",
-  "notes": "Much lighter: a cloud update no longer re-saves the whole database and redraws the page; own saves never redraw; calm save indicator. Tasks assigned to office staff only; vessel name prefix per vessel; company documents in the Document Vault. Fixes the endless Saving / Retry loop and the stutter it caused; shrinks oversized company pictures so company saves stop timing out; real version number shown. Includes the 9.8.0 data-safety fix. User Management list back; merge duplicate companies; view documents in the Vault and choose the folder; deficiency photos; upload / document limits per user; salary list for payment with mark-paid; Petty Cash, Expense Claims and Bank Statements removed; search covers every section; edit crew contracts before printing; material request suggestions; equipment change register; lighter login screen.",
+  "notes": "Detailed access per person (view/add/edit/delete/upload/files per section + sensitive info) with step-by-step setup; requests for anything with a Master Admin Approval Panel; chat button next to +; your own folders inside vessel folders; IMO No. field. Much lighter: a cloud update no longer re-saves the whole database and redraws the page; own saves never redraw; calm save indicator. Tasks assigned to office staff only; vessel name prefix per vessel; company documents in the Document Vault. Fixes the endless Saving / Retry loop and the stutter it ",
   "apk": "https://github.com/FARAZPASTA/TUGWATCH/releases/latest"
 }
