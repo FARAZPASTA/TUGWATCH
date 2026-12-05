@@ -9,6 +9,29 @@
    printing and PDF making draw them directly.
    ═══════════════════════════════════════════════════════════════════════ */
 
+/* v9.14.7: up to 4 uploads at the same time */
+var TW_UP_PARALLEL = 4;
+(function () {
+  var active = 0, queue = [];
+  function pump() {
+    while (active < TW_UP_PARALLEL && queue.length) {
+      var job = queue.shift(); active++;
+      (function (j) {
+        var finished = false, fin = function () { if (finished) return; finished = true; active--; setTimeout(pump, 0); };
+        try {
+          j.fn.call(j.self, j.file, j.folder, function () { fin(); if (j.done) return j.done.apply(this, arguments); }, j.prog);
+        } catch (e) { console.error(e); fin(); if (j.done) j.done(null); }
+      })(job);
+    }
+  }
+  if (typeof uploadAttachment !== 'function') return; var o = uploadAttachment;
+  uploadAttachment = window.uploadAttachment = function (file, folder, onDone, onProgress) {
+    if (!file) return o.apply(this, arguments);
+    queue.push({ fn: o, self: this, file: file, folder: folder, done: onDone, prog: onProgress }); pump();
+  };
+})();
+
+
 var TW_MOVE_MIN = 40000;                     /* only files bigger than ~30 KB */
 var TW_MOVE_SKIP_KEYS = ['logo', 'stamp', 'stampImage', 'letterhead', 'letterheadImage', 'letterheadPage', 'headerImage', 'footerImage', 'sigImage', 'signature', 'image', 'img', 'photoThumb'];
 var TW_MOVE_SKIP_COLS = ['log', 'activityLog', 'notifications', 'masterPass', 'masterUsername', 'savedPasswords', 'letterheadVault'];
