@@ -819,7 +819,7 @@ window.openManualJSONInputModal = openManualJSONInputModal;
    Web: tells PCs left open for days that a new version is live (reload).
    Android/iOS app: tells the phone a newer app build is available.
 ══════════════════════════════════════════════════════════════ */
-var TW_APP_VERSION = '9.11.4';
+var TW_APP_VERSION = '9.12.0';
 window.TW_APP_VERSION = TW_APP_VERSION;
 function twIsNativeApp() { try { return !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()); } catch(e) { return false; } }
 function twVerNum(v) { return String(v || '0').split('.').map(function(x){ return parseInt(x, 10) || 0; }).reduce(function(a, n){ return a * 1000 + n; }, 0); }

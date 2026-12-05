@@ -159,14 +159,18 @@ var TW_VAULT_FOLDERS = [['auto', 'Automatic (by name)'], ['registry', 'Registry 
     addCert = window.addCert = function () {
       var folder = (document.getElementById('c-folder') || {}).value || 'auto', n0 = (DB.certs || []).length;
       var fi = document.getElementById('c-file'), extra = fi && fi.files ? [].slice.call(fi.files, 1) : [];
+      var before = {}; (DB.certs || []).forEach(function (c) { if (c && c.id) before[c.id] = 1; });
+      var name = ((document.getElementById('c-name') || {}).value || '').trim();
       var r = o.apply(this, arguments);
-      setTimeout(function () {
-        if ((DB.certs || []).length <= n0) return;
-        var c = DB.certs[DB.certs.length - 1];
-        if (folder !== 'auto') { c.folder = folder; saveDB(); }
-        var s = document.getElementById('c-folder'); if (s) { s.value = 'auto'; s.__auto = false; }
+      var s0 = document.getElementById('c-folder'); if (s0) { s0.value = 'auto'; s0.__auto = false; }
+      /* the certificate appears only after its file has uploaded — wait for it (up to 3 minutes) */
+      var t0 = Date.now();
+      (function wait() {
+        var c = (DB.certs || []).filter(function (x) { return x && x.id && !before[x.id] && (!name || String(x.name).toUpperCase() === name.toUpperCase()); })[0];
+        if (!c) { if (Date.now() - t0 < 180000) setTimeout(wait, 700); return; }
+        if (folder !== 'auto') { c.folder = folder; saveDB(); try { renderVaultStatutoryFolders(); } catch (e) {} }
         if (extra.length) twCertAddFiles(c, extra);
-      }, 1500);
+      })();
       return r;
     };
   }
