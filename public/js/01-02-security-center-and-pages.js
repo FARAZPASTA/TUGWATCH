@@ -1813,11 +1813,12 @@ function addVesselPhoto(e, vid) {
   var files = Array.from(e.target.files);
   var remaining = files.length;
   if (!remaining) return;
+  if (!Array.isArray(v.photos)) v.photos = [];
   var cloud = (FB_READY && FB_STORAGE);
   if (cloud) toast('Uploading ' + remaining + ' photo(s) to cloud…');
   files.forEach(function(f) {
     uploadAttachment(f, 'vessels/' + vid + '/photos', function(result) {
-      if (result) v.photos.push(result.url);
+      if (result) { if (!Array.isArray(v.photos)) v.photos = []; v.photos.push(result.url); }
       remaining--;
       if (remaining === 0) {
         var _d=new Date(); _d.setMonth(_d.getMonth()+4); v.photoNextDue=_d.toISOString().slice(0,10);
@@ -1834,11 +1835,11 @@ function addVesselPhoto(e, vid) {
 function delVesselPhoto(vid, idx) {
   var v = DB.vessels.find(function(x){ return x.id === vid; });
   if (!v) return;
-  var purl = v.photos[idx];
-  if (typeof purl === 'string' && purl.indexOf('firebasestorage') !== -1 && FB_READY && FB_STORAGE) {
-    try { FB_STORAGE.refFromURL(purl).delete().catch(function(){}); } catch(e){}
-  }
+  if (!Array.isArray(v.photos) || !v.photos[idx]) return;
+  if (!confirm('Remove this photo from the vessel?')) return;
+  /* the file itself is kept in Storage so backups and restore points still work */
   v.photos.splice(idx, 1);
+  saveDB();
   try{if(VC&&VC.open)VC.open[vid]=true;if(VC&&VC.tab)VC.tab[vid]='photos';}catch(e){}
   renderVessels();
   toast('Photo removed');
