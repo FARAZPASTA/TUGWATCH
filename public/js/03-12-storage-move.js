@@ -58,7 +58,8 @@ function twMoveOne(it) {
   var ext = TW_EXT[blob.type] || (blob.type.split('/')[1] || 'bin').replace(/[^a-z0-9]/gi, '').slice(0, 5) || 'bin';
   var path = 'tugwatch/moved/' + String(it.col).replace(/[^\w-]/g, '_') + '/' + String(it.rec || 'x').replace(/[^\w-]/g, '_').slice(0, 60) + '/' + it.key + '_' + Date.now() + '.' + ext;
   var ref = FB_STORAGE.ref(path);
-  return ref.put(blob, { contentType: blob.type, cacheControl: 'private, max-age=31536000' }).then(function () { return ref.getDownloadURL(); }).then(function (url) {
+  var prep = (window.twShrinkBlob ? window.twShrinkBlob(blob) : Promise.resolve(blob));
+  return prep.then(function (b2) { blob = b2 || blob; return ref.put(blob, { contentType: blob.type, cacheControl: 'private, max-age=31536000' }); }).then(function () { return ref.getDownloadURL(); }).then(function (url) {
     if (it.holder[it.key] !== v) return 0;           /* changed meanwhile — leave it */
     it.holder[it.key] = url + '#.' + ext;
     if (it.key === 'data' && it.holder.url === v) it.holder.url = it.holder[it.key];
