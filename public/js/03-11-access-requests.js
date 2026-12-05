@@ -292,6 +292,8 @@ function twAccUi() {
     bar.insertBefore(b, chip);
   }
   if (!document.getElementById('tw-chat-fab')) { var f = document.createElement('button'); f.id = 'tw-chat-fab'; f.title = 'Chat'; f.innerHTML = '💬<span class="tw-unread" style="display:none"></span>'; f.onclick = function () { go('chat'); }; document.body.appendChild(f); }
+  try { var fb = document.getElementById('fab-main'), cf = document.getElementById('tw-chat-fab');
+    if (fb && cf) { var rr = fb.getBoundingClientRect(); if (rr.width) { cf.style.bottom = Math.round(window.innerHeight - rr.top + 14) + 'px'; cf.style.right = Math.round(window.innerWidth - rr.right + (rr.width - 52) / 2) + 'px'; } } } catch (e) {}
   try { var cnt = 0; if (typeof twChatConvs === 'function') twChatConvs().forEach(function (k) { if (k.indexOf('DM:') === 0 && twIsBoss() && k.slice(3).split('|').indexOf(twMe()) < 0) return; cnt += twChatUnread(k); }); var cb = document.querySelector('#tw-chat-fab .tw-unread'); if (cb) { cb.textContent = cnt; cb.style.display = cnt ? '' : 'none'; } } catch (e) {}
   /* sections this person can't open: listed at the bottom of the menu with a request link */
   var side = document.querySelector('.nav-item[data-page="dashboard"]'); side = side && side.parentNode;
