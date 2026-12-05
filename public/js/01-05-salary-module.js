@@ -6129,7 +6129,8 @@ function renderLiveTickerBar() {
       .sort(function (a, b) { return a.days - b.days; })
       .forEach(function (x) {
         var exp = x.days < 0;
-        var it = block('certificates', [[sYellow, '[CERT / ' + vname(x.c.vessel) + ']'], [sWhite, x.c.name || 'Certificate'], [exp || x.days <= 7 ? sRed : sYellow, exp ? '▼ EXPIRED ' + Math.abs(x.days) + 'd AGO' : (x.days === 0 ? '▼ EXPIRES TODAY' : '▲ DUE IN ' + x.days + 'd')]]);
+        var rn = x.c.renewal && x.c.renewal.status, rnTxt = rn === 'applied' ? '· RENEWAL APPLIED ' + (x.c.renewal.appliedOn ? fmtDate(x.c.renewal.appliedOn) : '') : rn === 'issued' ? '· NEW ISSUED — UPLOAD DOCUMENT' : '· ACTION: APPLY FOR RENEWAL';
+        var it = block('certificates', [[sYellow, '[CERT / ' + vname(x.c.vessel) + ']'], [sWhite, x.c.name || 'Certificate'], [exp || x.days <= 7 ? sRed : sYellow, exp ? '▼ EXPIRED ' + Math.abs(x.days) + 'd AGO' : (x.days === 0 ? '▼ EXPIRES TODAY' : '▲ DUE IN ' + x.days + 'd')], [rn ? sCyan : sMagenta, rnTxt]]);
         (exp || x.days <= 7 ? priority : items).push(it);
       });
   }

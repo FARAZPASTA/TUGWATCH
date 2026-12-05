@@ -1519,7 +1519,7 @@ var TWSync = (function () {
     shownState = state;
     var chip = document.getElementById('tw-sync-chip');
     if (chip) {
-      var map = { ok: ['☁️ Saved', 'var(--ok)', 'All changes saved to cloud'], syncing: ['⏳ Saving', 'var(--accent)', 'Saving changes to cloud…'], offline: ['📡 Offline', 'var(--warn)', 'Offline — changes are kept on this device and sync automatically when back online'], error: ['⚠️ Not saved', 'var(--err)', 'Could not reach the cloud for over 2 minutes — your changes are safe on this device and will be sent automatically'], local: ['💾 Saved', 'var(--t3)', 'Saved on this device — sending to the cloud…'] };
+      var map = { ok: ['☁️', 'var(--ok)', 'All changes saved to cloud'], syncing: ['⏳', 'var(--accent)', 'Saving changes to cloud…'], offline: ['📡', 'var(--warn)', 'Offline — changes are kept on this device and sync automatically when back online'], error: ['⚠️', 'var(--err)', 'Could not reach the cloud for over 2 minutes — your changes are safe on this device and will be sent automatically'], local: ['💾', 'var(--t3)', 'Saved on this device — sending to the cloud…'] };
       var m = map[state] || map.ok; chip.textContent = m[0]; chip.style.color = m[1];
       chip.title = m[2] + ((window.TW_SYNC_LOG || []).length ? '\n\nLast saves:\n' + window.TW_SYNC_LOG.slice().reverse().join('\n') : '');
     }

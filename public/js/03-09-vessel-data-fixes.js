@@ -65,6 +65,8 @@ twVesselExtraHtml = window.twVesselExtraHtml = function (r) { return ''; };   //
     if (module !== 'vessel' || typeof editCtx === 'undefined' || !editCtx) return res;
     try {
       var r = DB.vessels[editCtx.idx]; if (!r) return res; twVesselMigrate(r);
+      /* number boxes threw away anything typed with a unit ("350 KG", "5000 LTRS") — they are plain text boxes now */
+      document.querySelectorAll('#edit-body input[type=number]').forEach(function (e) { e.type = 'text'; e.setAttribute('inputmode', 'decimal'); });
       var body = document.getElementById('edit-body'); if (!body) return res;
       body.querySelectorAll('.tw-vx').forEach(function (e) { e.remove(); });
       /* duplicates in the old form: one place only */
@@ -81,7 +83,7 @@ twVesselExtraHtml = window.twVesselExtraHtml = function (r) { return ''; };   //
           else if (t === 'cat' && catOpts.length) input = '<select class="fi" id="edx-' + k + '"><option value="">—</option>' + catOpts.concat(v && catOpts.indexOf(v) < 0 ? [v] : []).map(function (o) { return '<option' + (o === v ? ' selected' : '') + '>' + twEsc(o) + '</option>'; }).join('') + '</select>';
           else if (t === 'cur') input = '<select class="fi" id="edx-' + k + '">' + ['INR', 'USD', 'EUR', 'GBP'].map(function (c) { return '<option' + ((v || (k === 'piCurrency' ? 'USD' : 'INR')) === c ? ' selected' : '') + '>' + c + '</option>'; }).join('') + '</select>';
           else if (t === 'amount') input = '<input class="fi" id="edx-' + k + '" inputmode="numeric" value="' + twEsc(v) + '" oninput="this.value=this.value.replace(/[^0-9.]/g,\'\');twFmtAmtHint(this,(document.getElementById(\'edx-' + (k.indexOf('pi') === 0 ? 'piCurrency' : 'hmCurrency') + '\')||{}).value)"><div class="tw-amt-h" style="font-size:11px;color:var(--accent);margin-top:2px;font-weight:700">' + (v ? twAmt(v, r[k.indexOf('pi') === 0 ? 'piCurrency' : 'hmCurrency'] || (k.indexOf('pi') === 0 ? 'USD' : 'INR')) : '') + '</div>';
-          else input = '<input class="fi" id="edx-' + k + '" type="' + (t === 'number' || t === 'date' || t === 'url' ? t : 'text') + '" value="' + twEsc(v) + '"' + (t === 'url' ? ' data-nocaps' : '') + (t === 'number' ? ' step="any"' : '') + '>';
+          else input = '<input class="fi" id="edx-' + k + '"' + (t === 'number' ? ' inputmode="decimal" placeholder="e.g. 350 or 350 KG"' : '') + ' type="' + (t === 'date' || t === 'url' ? t : 'text') + '" value="' + twEsc(v) + '"' + (t === 'url' ? ' data-nocaps' : '') + (t === 'number' ? ' step="any"' : '') + '>';
           return '<div class="fg"><label class="fl">' + twEsc(f[1]) + '</label>' + input + '</div>';
         });
         if (!cells.length) return;
