@@ -338,3 +338,200 @@ var __twVuFiles = [];
     try { if (fn === 'twVaultUpload') twVaultUpload = window[fn]; else twCertMoreFiles = window[fn]; } catch (e) {}
   });
 })();
+
+/* ───────────── 6. Delete or rename a file inside a folder ───────────── */
+function twVaultDel(vid, cat, idx) {
+  var s = twVaultSources(vid, cat)[idx]; if (!s) return;
+  var what = s.kind === 'cert' && s.k === 0 ? 'the certificate "' + (s.c.name || '') + '"' + ((s.c.extraFiles || []).length ? ' and its ' + (s.c.extraFiles.length + 1) + ' files' : '') : '"' + (s.name || 'this file') + '"';
+  if (!confirm('Delete ' + what + '?\n\nIt goes to the Recycle Bin, so it can be restored.')) return;
+  var rb = function (col, rec, label) { try { recordToRecentDeletes(col, rec, label, ''); } catch (e) {} };
+  if (s.kind === 'file') { var fo = s.F.files[s.i]; rb('vaultFiles', Object.assign({ id: uid(), folder: s.F.name, vessel: s.F.vessel }, fo), (fo.name || 'File') + ' (from folder ' + s.F.name + ')'); s.F.files.splice(s.i, 1); }
+  else if (s.kind === 'cert' && s.k === 0) { rb('certs', s.c, s.c.name); var i = DB.certs.indexOf(s.c); if (i >= 0) DB.certs.splice(i, 1); }
+  else if (s.kind === 'cert') { var ef = s.c.extraFiles[s.k - 1]; rb('certFiles', Object.assign({ id: uid(), cert: s.c.name }, ef), (ef.name || 'File') + ' (from ' + s.c.name + ')'); s.c.extraFiles.splice(s.k - 1, 1); }
+  else if (s.kind === 'md') { rb('vesselDocs', Object.assign({ id: uid(), vessel: vid, cat: cat }, s.v.mandatoryDocs[cat]), (s.name || cat) + ' (' + s.v.name + ')'); delete s.v.mandatoryDocs[cat]; }
+  saveDB(); audit('Deleted from the Vault: ' + (s.name || ''), 'var(--warn)');
+  try { renderVaultStatutoryFolders(); } catch (e) {} try { renderCerts(); updateBadges(); } catch (e) {}
+  toast('Deleted — it is in the Recycle Bin if you need it back', 'var(--ok)');
+}
+function twVaultRename(vid, cat, idx) {
+  var s = twVaultSources(vid, cat)[idx]; if (!s) return;
+  if (s.kind === 'cert' && s.k === 0) { var n = prompt('Certificate name:', s.c.name || ''); if (!n || !n.trim()) return; s.c.name = n.trim().toUpperCase(); }
+  else if (s.kind === 'file') { var fo = s.F.files[s.i], ext = (String(fo.name).match(/\.\w{2,5}$/) || [''])[0], n2 = prompt('File name:', String(fo.name).replace(/\.\w{2,5}$/, '')); if (!n2 || !n2.trim()) return; fo.name = n2.trim() + ext; }
+  else if (s.kind === 'cert') { var ef = s.c.extraFiles[s.k - 1], ext2 = (String(ef.name).match(/\.\w{2,5}$/) || [''])[0], n3 = prompt('File name:', String(ef.name).replace(/\.\w{2,5}$/, '')); if (!n3 || !n3.trim()) return; ef.name = n3.trim() + ext2; }
+  else { uiAlert('This is the vessel’s main document — replace it from the vessel profile.'); return; }
+  saveDB(); try { renderVaultStatutoryFolders(); } catch (e) {} toast('Renamed ✓', 'var(--ok)');
+}
+Object.assign(window, { twVaultDel: twVaultDel, twVaultRename: twVaultRename });
+(function () {
+  var o = renderVaultStatutoryFolders;
+  renderVaultStatutoryFolders = window.renderVaultStatutoryFolders = function () {
+    var r = o.apply(this, arguments);
+    document.querySelectorAll('.vault-vessel-card .vault-doc-row').forEach(function (row) {
+      var d = row.querySelector('button[data-cat][data-di]'), mv = row.querySelector('.tw-mv1'); if (!d || !mv || row.querySelector('.tw-del1')) return;
+      var a = "'" + d.getAttribute('data-vid') + "','" + d.getAttribute('data-cat') + "'," + d.getAttribute('data-di');
+      var st = 'background:#fff;border-radius:8px;padding:4px 8px;font-size:11px;font-weight:700;cursor:pointer;flex-shrink:0;margin-right:4px;';
+      mv.insertAdjacentHTML('beforebegin', '<button class="tw-ren1" title="Rename" style="' + st + 'color:#65676b;border:1px solid #ccd0d5" onclick="event.stopPropagation();twVaultRename(' + a + ')">✏️</button><button class="tw-del1" title="Delete" style="' + st + 'color:#fa3e3e;border:1px solid #fa3e3e" onclick="event.stopPropagation();twVaultDel(' + a + ')">🗑</button>');
+    });
+    return r;
+  };
+})();
+
+/* ───────────── 6. Vault: delete / rename files, upload whole folders, drag & drop, search ───────────── */
+function twVaultDelFile(vid, cat, idx) {
+  var s = twVaultSources(vid, cat)[idx]; if (!s) return;
+  var what = s.kind === 'cert' && s.k === 0 ? 'the certificate "' + s.c.name + '"' + ((s.c.extraFiles || []).length ? ' and its ' + (s.c.extraFiles.length + 1) + ' files' : '') : '"' + (s.name || 'this file') + '"';
+  if (!confirm('Delete ' + what + '?\n\nIt goes to the Recycle Bin, so it can be restored.')) return;
+  try {
+    if (s.kind === 'file') { recordToRecentDeletes('vaultFiles', { id: uid(), folder: s.F.id, vessel: vid, file: s.F.files[s.i] }, s.name, vid); s.F.files.splice(s.i, 1); }
+    else if (s.kind === 'cert' && s.k === 0) { recordToRecentDeletes('certs', s.c, s.c.name, vid); DB.certs.splice(DB.certs.indexOf(s.c), 1); }
+    else if (s.kind === 'cert') { s.c.extraFiles.splice(s.k - 1, 1); }
+    else if (s.kind === 'md') { recordToRecentDeletes('vesselDocs', { id: uid(), vessel: vid, cat: cat, doc: s.v.mandatoryDocs[cat] }, s.name, vid); delete s.v.mandatoryDocs[cat]; }
+  } catch (e) { console.warn(e); }
+  saveDB(); audit('Vault: deleted ' + (s.name || 'file') + ' (' + vname(vid) + ')', 'var(--warn)');
+  try { renderVaultStatutoryFolders(); renderCerts(); updateVaultBadge(); } catch (e) {} toast('Deleted — it is in the Recycle Bin', 'var(--warn)');
+}
+function twVaultRenFile(vid, cat, idx) {
+  var s = twVaultSources(vid, cat)[idx]; if (!s) return;
+  var cur = s.kind === 'cert' && s.k === 0 ? s.c.name : s.name, n = prompt('New name:', cur); if (!n || !n.trim() || n === cur) return; n = n.trim();
+  if (s.kind === 'file') s.F.files[s.i].name = /\.\w{2,5}$/.test(n) ? n : n + ((String(s.name).match(/\.\w{2,5}$/) || [''])[0]);
+  else if (s.kind === 'cert' && s.k === 0) s.c.name = n.toUpperCase();
+  else if (s.kind === 'cert') s.c.extraFiles[s.k - 1].name = n;
+  else if (s.kind === 'md') s.v.mandatoryDocs[cat].name = n;
+  saveDB(); try { renderVaultStatutoryFolders(); renderCerts(); } catch (e) {} toast('Renamed ✓', 'var(--ok)');
+}
+function twVaultFolderByName(vid, name) {
+  DB.vaultFolders = DB.vaultFolders || []; name = String(name).trim().toUpperCase();
+  var F = DB.vaultFolders.filter(function (f) { return f && f.vessel === vid && String(f.name).toUpperCase() === name; })[0];
+  if (!F) { F = { id: uid(), vessel: vid, name: name, files: [], by: CU ? CU.name : '', at: new Date().toISOString() }; DB.vaultFolders.push(F); }
+  return F;
+}
+/* files: [{file, path}] — path is the folder path inside what was chosen ("" for loose files) */
+function twVaultPutFiles(vid, cat, entries, done) {
+  entries = entries.filter(function (e) { return e.file && !/^\./.test(e.file.name) && !/Thumbs\.db$/i.test(e.file.name); });
+  if (!entries.length) { toast('No files found', 'var(--warn)'); return; }
+  var groups = {};
+  entries.forEach(function (e) { var k = e.path || ''; (groups[k] = groups[k] || []).push(e.file); });
+  var keys = Object.keys(groups), total = entries.length, doneN = 0;
+  toast('Uploading ' + total + ' file(s)' + (keys.length > 1 || keys[0] ? ' in ' + keys.length + ' folder(s)' : '') + '…', 'var(--accent)');
+  (function next() {
+    if (!keys.length) { saveDB(); try { renderVaultStatutoryFolders(); updateVaultBadge(); } catch (e) {} toast(doneN + ' file(s) uploaded ✓', 'var(--ok)'); audit('Vault: ' + doneN + ' file(s) uploaded to ' + vname(vid), 'var(--ok)'); if (done) done(); return; }
+    var k = keys.shift(), files = groups[k];
+    twUploadMany(files.map(function (f) { return { file: f, key: 'doc', label: f.name }; }), 'vault/' + vid, function (up) {
+      doneN += up.length;
+      if (k) { /* a chosen folder: keep its name (sub-folders as "PARENT / SUB") */ var F = twVaultFolderByName(vid, k.split('/').join(' / ')); F.files = (F.files || []).concat(up.map(function (u) { return { name: u.name, url: u.url, data: u.url, type: u.type, by: u.by, at: u.at }; })); }
+      else if (String(cat).indexOf('custom-') === 0) { var G = (DB.vaultFolders || []).filter(function (f) { return 'custom-' + f.id === cat; })[0]; if (G) G.files = (G.files || []).concat(up.map(function (u) { return { name: u.name, url: u.url, data: u.url, type: u.type, by: u.by, at: u.at }; })); }
+      else up.forEach(function (u) { DB.certs.push(meta({ id: uid(), name: String(u.name).replace(/\.\w{2,5}$/, '').toUpperCase(), vessel: vid, folder: cat || 'certs', fileData: u.url, file: u.name, fileType: u.type, issue: '', expiry: '', auth: '' })); });
+      saveDB(); next();
+    });
+  })();
+}
+function twVaultPickFolder(vid) {
+  var inp = document.createElement('input'); inp.type = 'file'; inp.multiple = true; inp.webkitdirectory = true; inp.setAttribute('webkitdirectory', ''); inp.style.display = 'none'; document.body.appendChild(inp);
+  inp.onchange = function () {
+    var list = [].slice.call(inp.files || []).map(function (f) { var p = String(f.webkitRelativePath || f.name).split('/'); p.pop(); return { file: f, path: p.join('/') }; });
+    inp.remove(); if (list.length) twVaultPutFiles(vid, null, list);
+  };
+  inp.click();
+}
+/* drag & drop: files or whole folders */
+function twReadDrop(dt) {
+  var items = dt.items ? [].slice.call(dt.items) : [], out = [];
+  var entries = items.map(function (it) { return it.webkitGetAsEntry ? it.webkitGetAsEntry() : null; }).filter(Boolean);
+  if (!entries.length) return Promise.resolve([].slice.call(dt.files || []).map(function (f) { return { file: f, path: '' }; }));
+  function walk(en, path) {
+    return new Promise(function (res) {
+      if (en.isFile) en.file(function (f) { out.push({ file: f, path: path }); res(); }, function () { res(); });
+      else if (en.isDirectory) {
+        var rd = en.createReader(), all = [];
+        (function more() { rd.readEntries(function (batch) { if (!batch.length) { Promise.all(all.map(function (c) { return walk(c, path ? path + '/' + en.name : en.name); })).then(res); return; } all = all.concat([].slice.call(batch)); more(); }, function () { res(); }); })();
+      } else res();
+    });
+  }
+  return Promise.all(entries.map(function (e) { return walk(e, ''); })).then(function () { return out; });
+}
+Object.assign(window, { twVaultDelFile: twVaultDelFile, twVaultRenFile: twVaultRenFile, twVaultPickFolder: twVaultPickFolder, twVaultPutFiles: twVaultPutFiles });
+
+(function () {
+  var st = document.createElement('style');
+  st.textContent = '.vault-folder.tw-drop{outline:3px dashed #1877f2;outline-offset:-3px;background:#eef5ff}.vault-vessel-card.tw-drop{outline:3px dashed #0e7490;outline-offset:4px}'
+    + '.tw-vx-btn{background:#fff;border:1px solid var(--b2);border-radius:7px;padding:3px 7px;font-size:11px;cursor:pointer;flex-shrink:0;margin-right:3px}.tw-vx-btn:hover{border-color:#1877f2}'
+    + '#tw-vault-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0;padding:10px 12px;background:var(--bg1,#fff);border:1px solid var(--b2);border-radius:12px}'
+    + '#tw-vault-tools input{flex:1;min-width:200px}.vault-doc-row.tw-hit{background:#fff8d6;border-radius:6px}.vault-folder.tw-nohit{opacity:.35}'
+    + '.vault-folder .vault-folder-docs{max-height:340px;overflow:auto}';
+  document.head.appendChild(st);
+})();
+function twVaultSearch(q) {
+  window.__twVaultQ = q = String(q || '').trim().toLowerCase();
+  document.querySelectorAll('.vault-vessel-card .vault-folder').forEach(function (f) {
+    var rows = f.querySelectorAll('.vault-doc-row'), hit = 0;
+    rows.forEach(function (r) { var m = q && r.textContent.toLowerCase().indexOf(q) >= 0; r.classList.toggle('tw-hit', !!m); if (m) hit++; });
+    var nameHit = q && (f.querySelector('.vault-folder-name') || {}).textContent.toLowerCase().indexOf(q) >= 0;
+    f.classList.toggle('tw-nohit', !!q && !hit && !nameHit);
+    if (q && hit) f.classList.add('open');
+  });
+}
+window.twVaultSearch = twVaultSearch;
+function twVaultAll(open) { document.querySelectorAll('.vault-vessel-card .vault-folder').forEach(function (f, i) { f.classList.toggle('open', open); }); Object.keys(__twOpenFolders).forEach(function (k) { __twOpenFolders[k] = open; }); document.querySelectorAll('.vault-vessel-card').forEach(function (card) { var b = card.querySelector('[onclick*="downloadAllVesselDocs"]'), m = b && b.getAttribute('onclick').match(/downloadAllVesselDocs\('([^']+)'\)/); if (m) card.querySelectorAll('.vault-folder').forEach(function (f, i) { __twOpenFolders[m[1] + '|' + i] = open; }); }); }
+window.twVaultAll = twVaultAll;
+(function () {
+  var o = renderVaultStatutoryFolders;
+  renderVaultStatutoryFolders = window.renderVaultStatutoryFolders = function () {
+    var r = o.apply(this, arguments);
+    var sec = document.getElementById('vault-statutory-section');
+    if (sec && !document.getElementById('tw-vault-tools')) sec.insertAdjacentHTML('beforebegin', '<div id="tw-vault-tools">🔎 <input class="fi" placeholder="Search every folder — file name, certificate, date…" oninput="twVaultSearch(this.value)"><button class="btn btn-outline btn-sm" onclick="twVaultAll(true)">Open all</button><button class="btn btn-outline btn-sm" onclick="twVaultAll(false)">Close all</button><span style="font-size:11.5px;color:var(--t3)">Tip: drag files — or a whole folder from your computer — onto a folder or a vessel.</span></div>');
+    document.querySelectorAll('.vault-vessel-card').forEach(function (card) {
+      var b = card.querySelector('[onclick*="downloadAllVesselDocs"]'), m = b && b.getAttribute('onclick').match(/downloadAllVesselDocs\('([^']+)'\)/); if (!m) return;
+      var vid = m[1], cats = TW_FIXED_CATS.concat((DB.vaultFolders || []).filter(function (f) { return f && f.vessel === vid; }).map(function (f) { return 'custom-' + f.id; }));
+      var bar = card.querySelector('.tw-vf-bar');
+      if (bar && !bar.querySelector('.tw-up-dir')) bar.querySelector('button').insertAdjacentHTML('afterend', '<button class="btn btn-outline btn-sm tw-up-dir" onclick="twVaultPickFolder(\'' + vid + '\')" title="Choose a folder on your computer — it is uploaded with its name and sub-folders">📂⬆ Upload a folder</button>');
+      card.querySelectorAll('.vault-folder').forEach(function (el, i) {
+        var cat = cats[i]; if (!cat) return;
+        el.querySelectorAll('.vault-doc-row').forEach(function (row) {
+          var d = row.querySelector('[data-cat][data-di]'); if (!d || row.querySelector('.tw-del1')) return;
+          var di = d.getAttribute('data-di');
+          d.insertAdjacentHTML('afterend', '<button class="tw-vx-btn tw-ren1" title="Rename" onclick="event.stopPropagation();twVaultRenFile(\'' + vid + '\',\'' + cat + '\',' + di + ')">✏️</button><button class="tw-vx-btn tw-del1" title="Delete (goes to Recycle Bin)" style="color:#e11d48" onclick="event.stopPropagation();twVaultDelFile(\'' + vid + '\',\'' + cat + '\',' + di + ')">🗑</button>');
+        });
+        if (el.__twDrop) return; el.__twDrop = 1;
+        el.addEventListener('dragover', function (e) { e.preventDefault(); e.stopPropagation(); el.classList.add('tw-drop'); });
+        el.addEventListener('dragleave', function () { el.classList.remove('tw-drop'); });
+        el.addEventListener('drop', function (e) { e.preventDefault(); e.stopPropagation(); el.classList.remove('tw-drop'); twReadDrop(e.dataTransfer).then(function (list) { /* folders dropped on a folder keep their own names */ twVaultPutFiles(vid, cat, list); }); });
+      });
+      if (!card.__twDrop) {
+        card.__twDrop = 1;
+        card.addEventListener('dragover', function (e) { e.preventDefault(); card.classList.add('tw-drop'); });
+        card.addEventListener('dragleave', function (e) { if (!card.contains(e.relatedTarget)) card.classList.remove('tw-drop'); });
+        card.addEventListener('drop', function (e) { e.preventDefault(); card.classList.remove('tw-drop'); twReadDrop(e.dataTransfer).then(function (list) { twVaultPutFiles(vid, 'certs', list.map(function (x) { return x; })); }); });
+      }
+    });
+    if (window.__twVaultQ) { var si = document.querySelector('#tw-vault-tools input'); if (si && !si.value) si.value = window.__twVaultQ; twVaultSearch(window.__twVaultQ); }
+    twVaultCount();
+    return r;
+  };
+})();
+/* menu badge: every document in the Vault, not only the general uploads */
+function twVaultCount() {
+  var n = (DB.vaultDocs || []).filter(Boolean).length + (DB.vaultFolders || []).reduce(function (s, f) { return s + ((f && f.files) || []).length; }, 0);
+  (DB.certs || []).forEach(function (c) { if (c && c.fileData) n += twCertFiles(c).length; });
+  (DB.vessels || []).forEach(function (v) { var md = (v && v.mandatoryDocs) || {}; Object.keys(md).forEach(function (k) { if (md[k] && md[k].data && !md[k].bypassed) n++; }); });
+  var nb = document.getElementById('nb-vault'); if (nb && nb.textContent !== String(n)) nb.textContent = n;
+  return n;
+}
+window.twVaultCount = twVaultCount;
+setInterval(twVaultCount, 4000);
+(function () { if (typeof updateVaultBadge === 'function') { var u = updateVaultBadge; updateVaultBadge = window.updateVaultBadge = function () { var r = u.apply(this, arguments); twVaultCount(); return r; }; } })();
+/* Recycle Bin: put deleted Vault files back where they were */
+(function () {
+  if (typeof restoreFromTrash !== 'function') return; var o = restoreFromTrash;
+  restoreFromTrash = window.restoreFromTrash = function (trashId) {
+    var list = DB.recentDeletions || [], t = list.filter(function (x) { return x && x.trashId === trashId; })[0];
+    if (t && (t.col === 'vaultFiles' || t.col === 'vesselDocs')) {
+      var it = t.item || {};
+      if (t.col === 'vaultFiles') { var F = (DB.vaultFolders || []).filter(function (f) { return f && f.id === it.folder; })[0] || twVaultFolderByName(it.vessel, 'RESTORED FILES'); F.files = (F.files || []).concat([it.file]); }
+      else { var v = (DB.vessels || []).filter(function (x) { return x && x.id === it.vessel; })[0]; if (v) { v.mandatoryDocs = v.mandatoryDocs || {}; v.mandatoryDocs[it.cat] = it.doc; } }
+      list.splice(list.indexOf(t), 1); saveDB(); toast('Restored to the Document Vault ✓', 'var(--ok)'); try { if (typeof renderRecycleBin === 'function') renderRecycleBin(); } catch (e) {} try { showPage((document.querySelector('.page.on') || {}).id.slice(2)); } catch (e) {}
+      return;
+    }
+    return o.apply(this, arguments);
+  };
+})();
+(function () { if (typeof updateVaultSummaryCounts === 'function') { var u = updateVaultSummaryCounts; updateVaultSummaryCounts = window.updateVaultSummaryCounts = function () { var r = u.apply(this, arguments); twVaultCount(); return r; }; } if (typeof renderVault === 'function') { var rv = renderVault; renderVault = window.renderVault = function () { var r = rv.apply(this, arguments); twVaultCount(); return r; }; } })();
