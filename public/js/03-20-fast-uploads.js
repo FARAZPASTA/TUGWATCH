@@ -1,5 +1,5 @@
 /* ═══════════════════════════════════════════════════════════════════════
-   TugWatch v9.14.7 — faster uploads
+   TugWatch v9.14.6 — faster uploads
    Files used to go up strictly one after another. Now up to 4 upload at the same time
    (like Google Drive), which is several times faster for folders and many files, while
    still not choking a slow office or mobile connection. Originals are unchanged.
@@ -35,23 +35,34 @@ twUploadMany = window.twUploadMany = function (items, folder, done) {
     });
     saveDB(); try { tvxRender(); } catch (e) {}
     var stdName = ({ registry: 'Registry', survey: 'Survey', fire: 'Fire Extinguisher', insurance: 'H&M Insurance', pi: 'P&I Insurance', general: 'General Particulars', certs: 'Other Certificates' })[cat] || '';
+    /* each file is saved into its folder the moment it finishes, so nothing waits for the
+       rest of the batch and an interrupted upload keeps every file that already went up */
+    var total = entries.length, finished = 0;
+    var finish = function () {
+      if (++finished < total) return;
+      window.__twUpWhere = ''; try { updateVaultBadge(); } catch (e) {}
+      var failed = total - doneN;
+      toast(doneN + ' file(s) uploaded' + (Object.keys(created).length ? ' into ' + Object.keys(created).length + ' folder(s)' : '') + (failed ? ' · ' + failed + ' failed' : '') + ' ✓', failed ? 'var(--warn)' : 'var(--ok)');
+      audit('Vault: ' + doneN + ' file(s) uploaded to ' + vname(vid), 'var(--ok)');
+      if (done) done();
+    };
+    var redraw = function () { clearTimeout(window.__twUpRd); window.__twUpRd = setTimeout(function () { try { tvxRender(); } catch (e) {} }, 400); };
     keys.forEach(function (k) {
-      var target = targets[k];
+      var target = targets[k], tid = target ? target.id : null;
       window.__twUpWhere = vname(vid) + ' › ' + (target ? twVFPath(target.id).map(function (f) { return f.name; }).join(' › ') : stdName);
-      twUploadMany(groups[k].map(function (f) { return { file: f, key: 'doc', label: f.name }; }), 'vault/' + vid, function (up) {
-        doneN += up.length;
-        var rows = up.map(function (u) { return { name: u.name, url: u.url, data: u.url, type: u.type, by: u.by, at: u.at }; });
-        var live = target ? (twVFById(target.id) || target) : null;
-        if (live) live.files = (live.files || []).concat(rows);
-        else up.forEach(function (u) { DB.certs.push(meta({ id: uid(), name: String(u.name).replace(/\.\w{2,5}$/, '').toUpperCase(), vessel: vid, folder: cat || 'certs', fileData: u.url, file: u.name, fileType: u.type, issue: '', expiry: '', auth: '' })); });
-        saveDB(); try { tvxRender(); } catch (e) {}
-        if (--left === 0) {
-          window.__twUpWhere = ''; try { updateVaultBadge(); } catch (e) {}
-          var failed = entries.length - doneN;
-          toast(doneN + ' file(s) uploaded' + (Object.keys(created).length ? ' into ' + Object.keys(created).length + ' folder(s)' : '') + (failed ? ' · ' + failed + ' failed' : '') + ' ✓', failed ? 'var(--warn)' : 'var(--ok)');
-          audit('Vault: ' + doneN + ' file(s) uploaded to ' + vname(vid), 'var(--ok)');
-          if (done) done();
-        }
+      groups[k].forEach(function (f) {
+        uploadAttachment(f, 'vault/' + vid, function (u) {
+          if (u && (u.url || u.data)) {
+            doneN++;
+            var row = { name: u.name || f.name, url: u.url || u.data, data: u.url || u.data, type: u.type || f.type, by: CU ? CU.name : '', at: new Date().toISOString() };
+            var live = tid ? twVFById(tid) : null;
+            if (tid && !live) { live = target; (DB.vaultFolders = DB.vaultFolders || []).push(live); }
+            if (live) live.files = (live.files || []).concat([row]);
+            else DB.certs.push(meta({ id: uid(), name: String(row.name).replace(/\.\w{2,5}$/, '').toUpperCase(), vessel: vid, folder: cat || 'certs', fileData: row.url, file: row.name, fileType: row.type, issue: '', expiry: '', auth: '' }));
+            saveDB(); redraw();
+          }
+          finish();
+        });
       });
     });
     window.__twUpWhere = '';
