@@ -93,3 +93,24 @@ function twSyncHealth() {
 }
 window.twSyncHealth = twSyncHealth;
 setInterval(function () { var c = document.getElementById('tw-sync-chip'); if (c && !c.__tw) { c.__tw = 1; c.removeAttribute('onclick'); c.onclick = twSyncHealth; } }, 2000);
+
+/* a section too large to save: move its files to Storage automatically (Master / Admin), then save */
+setInterval(function () {
+  try {
+    if (!window.CU || (CU.role !== 'master' && CU.role !== 'admin') || window.__twMoving || !navigator.onLine) return;
+    var big = TWSync.tooLarge ? Object.keys(TWSync.tooLarge()) : []; if (!big.length) return;
+    var keep = TW_MOVE_SKIP_KEYS; TW_MOVE_SKIP_KEYS = []; var items; try { items = twMoveScan().filter(function (x) { return big.indexOf(x.col) >= 0; }); } finally { TW_MOVE_SKIP_KEYS = keep; } if (!items.length) return;
+    twStorageCheck().then(function (ok) {
+      if (!ok) return; window.__twMoving = true; toast('Moving ' + items.length + ' file(s) out of ' + big.join(', ') + ' so it can be saved…', 'var(--accent)');
+      twMoveRun(items).then(function (r) { window.__twMoving = false; try { TWSync.syncNow(); } catch (e) {} if (r.moved) toast('Done — ' + twMb(r.moved) + ' moved to Storage; saving now ✓', 'var(--ok)'); });
+    });
+  } catch (e) {}
+}, 20000);
+(function () {
+  var o = twSyncHealth;
+  twSyncHealth = window.twSyncHealth = function () {
+    o.apply(this, arguments);
+    var tl = TWSync.tooLarge ? TWSync.tooLarge() : {}, k = Object.keys(tl); if (!k.length) return;
+    var g = document.querySelector('#tw-sh .modal-title'); if (g) g.insertAdjacentHTML('afterend', '<div style="background:#fef2f2;border:1px solid #fecaca;color:#991b1b;border-radius:10px;padding:10px;font-size:12.5px;margin-top:8px">⚠️ <b>' + k.map(function (c) { return twEsc(c) + ' (' + (tl[c] / 1048576).toFixed(0) + ' MB)'; }).join(', ') + '</b> is too large to save because pictures or PDFs are stored inside it. TugWatch moves those files to Storage automatically when a Master/Admin is signed in — or press <b>📦 Move files to Storage</b> below.</div>');
+  };
+})();

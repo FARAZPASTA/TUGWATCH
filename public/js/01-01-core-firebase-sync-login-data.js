@@ -1245,7 +1245,7 @@ var TWSync = (function () {
   var tombs = {};             // col -> { encKey: ts }
   var queuedIncoming = {};    // incoming values that arrived before shadow loaded
   var running = false, pending = false, timer = null, retryTimer = null;
-  var stuck = {}, okRuns = {}, failStreak = 0, failingSince = 0; // v9.9.2: loop breaker + calm retry
+  var stuck = {}, okRuns = {}, failStreak = 0, failingSince = 0, tooLarge = {}, tooLargeSig = {}; // v9.9.2: loop breaker + calm retry
   var connected = false;
   var massDeleteAllowedUntil = 0;
   var forceCols = {};
@@ -1552,6 +1552,9 @@ var TWSync = (function () {
     var shSize = sh.t === 'v' ? 1 : Object.keys(sh.h).length;
     if (d.del.length > 10 && d.del.length > shSize * 0.5 && Date.now() > massDeleteAllowedUntil) { blockMassDelete(col, d); return Promise.resolve('blocked'); }
     var ref = FB_DB.ref(ROOT + '/' + col);
+    /* v9.14.3: a list that has grown huge (pictures / PDFs stored inside it) can't be sent in one go —
+       retrying it again and again only froze the app. Hold it back, say why, and let the file mover shrink it. */
+    try { var sz = JSON.stringify(DB[col] || '').length; if (sz > 9 * 1048576) { tooLarge[col] = sz; tooLargeSig[col] = hashOf(DB[col]); console.warn('TWSync: "' + col + '" is too large to save (' + (sz / 1048576).toFixed(1) + ' MB) — move its files to Storage'); return Promise.resolve('toolarge'); } else delete tooLarge[col]; } catch (e) {}
     if (sh.t === 'a') {
       var upC = {}; Object.keys(d.up).forEach(function (k) { upC[k] = clean(d.up[k]); });
       var dc = { up: upC, del: d.del, n: d.n, front: d.front };
@@ -1596,6 +1599,7 @@ var TWSync = (function () {
       if (!shadow[c]) return DB[c] !== undefined && DB[c] !== null;
       if (localDiff(c).n === 0) { delete stuck[c]; return false; }
       if (stuck[c] && stuck[c] === hashOf(DB[c])) return false; // saved already; the cloud just stores it differently
+      if (tooLargeSig[c] && tooLargeSig[c] === hashOf(DB[c])) return false; // too large — waiting for its files to be moved
       return true;
     });
     if (!work.length) { running = false; forceCols = {}; setIndicator('ok'); return Promise.resolve(true); }
@@ -1636,7 +1640,7 @@ var TWSync = (function () {
       if (!failed) { forceCols = {}; lastSyncAt = Date.now(); lastError = null; failStreak = 0; failingSince = 0; }
       else { failStreak++; if (!failingSince) failingSince = Date.now(); }
       /* only call it a problem when saving has failed for over 2 minutes; until then the change is safe on this device */
-      setIndicator(failed ? (Date.now() - failingSince > 120000 ? 'error' : 'local') : 'ok');
+      setIndicator(failed ? (Date.now() - failingSince > 120000 ? 'error' : 'local') : (Object.keys(tooLarge).length ? 'local' : 'ok'));
       /* v9.9.2: our own save finishing is not new data — do not redraw the page / ticker for it
          (other people's changes still arrive through the live listeners and redraw as before) */
       if (needAnother) afterIncomingRender();
@@ -1712,6 +1716,7 @@ var TWSync = (function () {
     hashOf: hashOf,
     clean: clean,
     afterIncomingRender: afterIncomingRender,
+    tooLarge: function () { return tooLarge; },
     _shadow: function () { return shadow; }
   };
 })();
