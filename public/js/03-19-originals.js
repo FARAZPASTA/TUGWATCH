@@ -1,5 +1,5 @@
 /* ═══════════════════════════════════════════════════════════════════════
-   TugWatch v9.16.0 — files are kept exactly as uploaded (no compression), bigger uploads allowed
+   TugWatch v9.19.0 — files are kept exactly as uploaded (no compression), bigger uploads allowed
    • Photos and PDFs are stored as the original files, byte for byte (digital signatures stay valid)
    • Large files go to cloud Storage with progress; if the cloud can't be reached, a large file is NOT
      squeezed into the database — you are told to try again when online
