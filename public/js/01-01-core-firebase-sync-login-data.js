@@ -2182,13 +2182,15 @@ function loadFromFirebase(callback) {
         if (typeof renderUnifiedAccountsTable === 'function') renderUnifiedAccountsTable();
         if (typeof renderUsers === 'function') renderUsers();
         if (typeof renderDashboard === 'function') renderDashboard();
-  // Ensure default page is dashboard
+  // Ensure default page is dashboard — only on first load; never yank the user off the page they are on
+  if (!document.querySelector('.page.on')) {
   document.querySelectorAll('.nav-item').forEach(function(n){ n.classList.remove('on'); });
   document.querySelectorAll('.page').forEach(function(p){ p.classList.remove('on'); });
   var dashNav = document.querySelector('.nav-item[data-page="dashboard"]');
   if (dashNav) dashNav.classList.add('on');
   var dashPage = document.getElementById('p-dashboard');
   if (dashPage) dashPage.classList.add('on');
+  }
         console.log('TugWatch: Loaded & Merged from Firebase ✓', Object.keys(data).length, 'collections');
       }
       if (callback) callback(true);

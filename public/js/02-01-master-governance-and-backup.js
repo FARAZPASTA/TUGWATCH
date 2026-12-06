@@ -54,8 +54,12 @@ window.addEventListener('popstate', function(e) {
   var touchEndY = 0;
   var refreshBanner = null;
 
+  var twAtTop = function (el) { /* the app scrolls inside its own panels, not the window */
+    for (; el && el !== document.body; el = el.parentElement) { if (el.scrollTop > 0) return false; }
+    return (window.scrollY || document.documentElement.scrollTop || 0) === 0;
+  };
   document.addEventListener('touchstart', function(e) {
-    if (window.scrollY === 0 || document.documentElement.scrollTop === 0) {
+    if (!document.querySelector('.overlay.on, #tw-chat-panel.on, #tw-up') && twAtTop(e.target)) {
       touchStartY = e.touches[0].clientY;
     } else {
       touchStartY = 0;
@@ -67,7 +71,7 @@ window.addEventListener('popstate', function(e) {
     touchEndY = e.touches[0].clientY;
     var pullDistance = touchEndY - touchStartY;
 
-    if (pullDistance > 60 && (window.scrollY === 0 || document.documentElement.scrollTop === 0)) {
+    if (pullDistance > 140 && twAtTop(e.target)) {
       if (!refreshBanner) {
         refreshBanner = document.createElement('div');
         refreshBanner.id = 'android-pull-refresh';
@@ -819,7 +823,7 @@ window.openManualJSONInputModal = openManualJSONInputModal;
    Web: tells PCs left open for days that a new version is live (reload).
    Android/iOS app: tells the phone a newer app build is available.
 ══════════════════════════════════════════════════════════════ */
-var TW_APP_VERSION = '9.14.8';
+var TW_APP_VERSION = '9.15.0';
 window.TW_APP_VERSION = TW_APP_VERSION;
 function twIsNativeApp() { try { return !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()); } catch(e) { return false; } }
 function twVerNum(v) { return String(v || '0').split('.').map(function(x){ return parseInt(x, 10) || 0; }).reduce(function(a, n){ return a * 1000 + n; }, 0); }
