@@ -9,7 +9,7 @@
    printing and PDF making draw them directly.
    ═══════════════════════════════════════════════════════════════════════ */
 
-/* v9.15.0: up to 4 uploads at the same time */
+/* v9.16.0: up to 4 uploads at the same time */
 var TW_UP_PARALLEL = 4;
 (function () {
   var active = 0, queue = [];
