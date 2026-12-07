@@ -1,5 +1,5 @@
 /* ═══════════════════════════════════════════════════════════════════════
-   TugWatch v9.21.0 — proper phone layout, steady uploads panel, faster document viewing
+   TugWatch v9.22.0 — proper phone layout, steady uploads panel, faster document viewing
    • Phone: slim top bar (logo, page name, search, sync, profile); the rest moves into Menu.
      Bottom bar: Home · Vessels · Vault · Certs · Menu, highlighting the page you are on.
      Buttons in page headers scroll sideways instead of stacking; pop-ups open as sheets;

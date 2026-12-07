@@ -1,5 +1,5 @@
 /* ═══════════════════════════════════════════════════════════════════════
-   TugWatch v9.21.0 — company logos: find them again, and never lose them again
+   TugWatch v9.22.0 — company logos: find them again, and never lose them again
    What went wrong: when this browser's quick storage was full, TugWatch saved a "light"
    copy with logos blanked out. Later that copy could be loaded, and the blank logos were
    saved to the cloud — so the logos vanished on every device. (Fixed in 01-02: no light copy.)

@@ -823,7 +823,7 @@ window.openManualJSONInputModal = openManualJSONInputModal;
    Web: tells PCs left open for days that a new version is live (reload).
    Android/iOS app: tells the phone a newer app build is available.
 ══════════════════════════════════════════════════════════════ */
-var TW_APP_VERSION = '9.21.0';
+var TW_APP_VERSION = '9.22.0';
 window.TW_APP_VERSION = TW_APP_VERSION;
 function twIsNativeApp() { try { return !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()); } catch(e) { return false; } }
 function twVerNum(v) { return String(v || '0').split('.').map(function(x){ return parseInt(x, 10) || 0; }).reduce(function(a, n){ return a * 1000 + n; }, 0); }
@@ -837,6 +837,7 @@ function twCheckForUpdate() {
     bar.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:84px;z-index:100000;background:#0B2545;color:#fff;padding:10px 14px;border-radius:12px;font-size:12.5px;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.3);display:flex;gap:10px;align-items:center;max-width:92vw';
     var native = twIsNativeApp();
     var forced = v.minVersion && twVerNum(TW_APP_VERSION) < twVerNum(v.minVersion);
+    if (forced) window.__twOutdated = true;   /* v9.22: an outdated copy stops writing to the cloud until reloaded */
     bar.innerHTML = '<span>' + (forced ? '⚠️ Important update required' : '🚀 New TugWatch version ' + esc(v.version) + ' available') + '</span>'
       + (native
         ? '<a href="' + esc(v.apk || 'https://tugwatch.saarvin.in/downloads/') + '" target="_blank" rel="noopener" style="background:#38bdf8;color:#0B2545;padding:5px 10px;border-radius:8px;text-decoration:none;font-weight:800">Download</a>'
@@ -845,6 +846,7 @@ function twCheckForUpdate() {
     document.body.appendChild(bar);
   }).catch(function(){});
 }
+document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') { try { twCheckForUpdate(); } catch (e) {} } });
 function twReloadWhenSaved() {
   var go = function(){ location.reload(); };
   if (typeof TWSync !== 'undefined' && TWSync.pendingCount() > 0 && TWSync.isConnected()) { toast('Saving your changes first…', 'var(--accent)'); TWSync.syncNow().then(go); }

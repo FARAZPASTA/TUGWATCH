@@ -1,5 +1,5 @@
 /* ═══════════════════════════════════════════════════════════════════════
-   TugWatch v9.21.0 — choose what the Certificates page shows
+   TugWatch v9.22.0 — choose what the Certificates page shows
    • "⚙ Choose what to show": tick the folders (Registry, Survey, P&I, critical licences,
      your own folders such as Manufacturer…) whose certificates belong on this page.
    • 🙈 on any row hides just that certificate (it stays in the Vault, nothing is deleted).

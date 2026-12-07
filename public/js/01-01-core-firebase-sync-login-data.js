@@ -1491,6 +1491,7 @@ var TWSync = (function () {
 
   /* ── cloud writes ───────────────────────────────────────── */
   function ready() {
+    if (window.__twOutdated) return false;   /* v9.22: an outdated copy of the app never writes to the cloud */
     return typeof FB_READY !== 'undefined' && FB_READY && typeof FB_DB !== 'undefined' && FB_DB &&
       shadowLoaded && connected && window.__twLocalReady !== false && (typeof _cloudHydrated === 'undefined' || _cloudHydrated);
   }
@@ -1551,6 +1552,15 @@ var TWSync = (function () {
     if (!d.n) return Promise.resolve(null);
     var shSize = sh.t === 'v' ? 1 : Object.keys(sh.h).length;
     if (d.del.length > 10 && d.del.length > shSize * 0.5 && Date.now() > massDeleteAllowedUntil) { blockMassDelete(col, d); return Promise.resolve('blocked'); }
+    /* v9.22: a deletion is only sent when someone actually used this device in the last 5 minutes.
+       A tab left open for days (or an old copy waking up) must never delete records in the cloud —
+       that is how companies and certificates disappeared on 6 Dec. Held deletions are undone locally. */
+    if (d.del.length && !/^(log|activityLog|notifications|changeLog|recentDeletions)$/.test(col) && Date.now() - (window.__twLastHuman || 0) > 300000 && Date.now() > massDeleteAllowedUntil) {
+      console.warn('TWSync: held ' + d.del.length + ' deletion(s) in "' + col + '" — nobody has used this device recently');
+      blockMassDelete(col, { del: d.del.slice() });
+      d = localDiff(col);
+      if (!d.n) { FB_DB.ref(ROOT + '/' + col).once('value').then(function (s) { applyIncoming(col, s.val()); afterIncomingRender(); }); return Promise.resolve('held'); }
+    }
     var ref = FB_DB.ref(ROOT + '/' + col);
     /* v9.14.3: a list that has grown huge (pictures / PDFs stored inside it) can't be sent in one go —
        retrying it again and again only froze the app. Hold it back, say why, and let the file mover shrink it. */
@@ -1721,6 +1731,7 @@ var TWSync = (function () {
   };
 })();
 window.TWSync = TWSync;
+['pointerdown', 'keydown', 'touchstart'].forEach(function (ev) { document.addEventListener(ev, function (e) { if (e.isTrusted) window.__twLastHuman = Date.now(); }, true); });
 
 
 function initFirebase() {
