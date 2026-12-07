@@ -3975,7 +3975,7 @@ function generateVesselReport(vesselId) {
   var particulars = [
     prow('Vessel Type', v.type), prow('Flag', v.flag), prow('IMO Number', v.imo),
     prow('Port of Registry', v.portreg), prow('GRT', v.grt?v.grt+' T':''), prow('DWT', v.dwt?v.dwt+' T':''),
-    prow('LOA', v.len?v.len+' m':''), prow('Beam', v.bre?v.bre+' m':''), prow('Engine HP', v.hp?v.hp+' HP':''),
+    prow('LOA', v.len?v.len+' MTR':''), prow('Beam', v.bre?v.bre+' MTR':''), prow('Engine HP', v.hp?v.hp+' HP':''),
     prow('Bollard Pull', v.bp?v.bp+' T':''), prow('Year Built', v.built), prow('Status', v.status)
   ].join('');
 

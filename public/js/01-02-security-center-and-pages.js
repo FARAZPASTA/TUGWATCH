@@ -2113,7 +2113,7 @@ function renderVessels() {
         <div class="tab-panel ${tab==='specs'?'on':''}" id="vt-specs-${v.id}">
           <div class="spec-grid">
             <div style="font-size:9px;color:var(--accent);font-weight:600;text-transform:uppercase;letter-spacing:.7px;margin-bottom:6px;grid-column:1/-1">Dimensions</div>
-            ${specCards([['Length OA',v.len,'m'],['Breadth',v.bre,'m'],['Depth',v.hgt,'m'],['Draft',v.dra,'m']])}
+            ${specCards([['Length OA',v.len,'MTR'],['Breadth',v.bre,'MTR'],['Depth',v.hgt,'MTR'],['Draft',v.dra,'MTR']])}
             <div style="font-size:9px;color:var(--accent);font-weight:600;text-transform:uppercase;letter-spacing:.7px;margin:8px 0 6px;grid-column:1/-1">Tonnage</div>
             ${specCards([['GRT',v.grt,'T'],['NRT',v.nrt,'T'],['DWT',v.dwt||0,'T']])}
             <div style="font-size:9px;color:var(--accent);font-weight:600;text-transform:uppercase;letter-spacing:.7px;margin:8px 0 6px;grid-column:1/-1">Machinery</div>
