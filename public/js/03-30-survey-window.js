@@ -1,5 +1,5 @@
 /* ═══════════════════════════════════════════════════════════════════════
-   TugWatch v9.26.0 — survey window before expiry, grace period after expiry,
+   TugWatch v9.27.0 — survey window before expiry, grace period after expiry,
    and annual endorsement windows, set per certificate
    ═══════════════════════════════════════════════════════════════════════ */
 var TW_WIN_PRESETS = {
@@ -160,7 +160,7 @@ Object.assign(window, { twWinPick: twWinPick, twWinRead: twWinRead, twWinFieldsH
   };
 })();
 
-/* v9.26.0: certificates that never had a window chosen get a sensible one automatically
+/* v9.27.0: certificates that never had a window chosen get a sensible one automatically
    (Survey / Class / Safety / Load Line / IOPP / Compliance → 3 months either side + annual endorsement;
    insurance → renew 30 days before, no grace; everything else → no window). Change any of them in Edit. */
 function twWinAutoFill() {
