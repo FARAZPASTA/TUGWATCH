@@ -55,7 +55,7 @@ window.twLockReadiness = twLockReadiness;
       box.innerHTML = '<div class="data-card" style="padding:14px;margin-bottom:12px"><div style="font-weight:800;font-size:14px;margin-bottom:8px">🛡️ Lock-down</div>' + head
         + s.checks.map(function (c) { return '<div style="display:flex;gap:8px;align-items:flex-start;font-size:12.5px;padding:4px 0"><span>' + (c.ok ? '✅' : '⏳') + '</span><div><b>' + esc(c.t) + '</b>' + (c.ok ? '' : '<div style="color:var(--t3);font-size:11.5px">' + esc(c.fix) + '</div>') + '</div></div>'; }).join('')
         + (s.open === 'locked' ? '' : s.ready
-          ? '<div style="margin-top:10px;padding:10px 12px;border-radius:10px;background:#eff6ff;border:1px solid #bfdbfe;font-size:12.5px"><b>All green — ready to lock.</b> On your Mac run:<br><code style="user-select:all">bash ~/Downloads/TugWatch_update_9.20.0/LOCK_SECURITY.command</code><br><span style="color:var(--t3)">If anything goes wrong afterwards, <code>UNLOCK_SECURITY.command</code> in the same folder puts the old rules back.</span></div>'
+          ? '<div style="margin-top:10px;padding:10px 12px;border-radius:10px;background:#eff6ff;border:1px solid #bfdbfe;font-size:12.5px"><b>All green — ready to lock.</b> On your Mac run:<br><code style="user-select:all">bash ~/Downloads/TugWatch_update_9.21.0/LOCK_SECURITY.command</code><br><span style="color:var(--t3)">If anything goes wrong afterwards, <code>UNLOCK_SECURITY.command</code> in the same folder puts the old rules back.</span></div>'
           : '<div style="margin-top:10px;font-size:12px;color:var(--t3)">Do not lock yet — people who are not ready would be shut out.</div>')
         + '</div>';
     });

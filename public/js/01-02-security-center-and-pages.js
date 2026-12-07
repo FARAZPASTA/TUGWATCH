@@ -309,6 +309,9 @@ var DB = {
    LOCAL STORAGE — saves all data permanently on this device
 ══════════════════════════════════════════════════════════ */
 var LS_KEY = 'tugwatch_db_v1';
+/* v9.21: an older "light" quick copy (logos blanked) may still sit in this browser — drop it once,
+   so it can never be loaded and push blank logos to the cloud again. The full copy is in IndexedDB. */
+try { if (!localStorage.getItem('tw_light_purged_v921')) { localStorage.removeItem(LS_KEY); localStorage.setItem('tw_ls_at', '0'); localStorage.setItem('tw_light_purged_v921', '1'); } } catch (e) {}
 var _quotaWarned = false;
 function saveLocalSnapshot() {
   try {
@@ -431,26 +434,10 @@ function saveDB() {
     _quotaWarned = false;
   } catch(e) {
     console.warn('TugWatch: LocalStorage quota exceeded (IndexedDB + Cloud active):', e);
-    try {
-      var lightDB = {};
-      Object.keys(DB).forEach(function(k){
-        if (k === 'companies' && Array.isArray(DB.companies)) {
-          lightDB.companies = DB.companies.map(function(c){
-            var cCopy = Object.assign({}, c);
-            if (cCopy.letterheadImage && cCopy.letterheadImage.length > 5000) cCopy.letterheadImage = '';
-            if (cCopy.logo && cCopy.logo.length > 5000) cCopy.logo = '';
-            return cCopy;
-          });
-        } else {
-          lightDB[k] = DB[k];
-        }
-      });
-      localStorage.setItem(LS_KEY, JSON.stringify(lightDB));
-      try { localStorage.setItem('tw_ls_at', String(window.__twSaveAt)); } catch (e0) {}
-    } catch(e2){
-      /* v9.8: the quick copy could not be written — remove it so an old copy is never loaded later */
-      try { localStorage.removeItem(LS_KEY); localStorage.setItem('tw_ls_at', '0'); } catch (e3) {}
-    }
+    /* v9.21: no more "light" quick copy. It blanked company logos (and big letterheads) to fit, and when
+       that copy was loaded later the blank logos were saved to the cloud — so logos vanished everywhere.
+       The full copy lives in IndexedDB and the cloud; the quick copy is simply removed. */
+    try { localStorage.removeItem(LS_KEY); localStorage.setItem('tw_ls_at', '0'); } catch (e3) {}
   }
   // Also save to Firebase if connected
   if (FB_READY && FB_DB) {
