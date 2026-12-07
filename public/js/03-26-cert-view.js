@@ -25,7 +25,7 @@ function twCvVesselDocs() {
   (DB.vessels || []).forEach(function (v) {
     var md = (v && v.mandatoryDocs) || {};
     ['registry', 'survey', 'fire', 'insurance', 'pi'].forEach(function (k) {
-      var d = md[k]; if (!d || d.bypassed || !(d.data || d.url)) return;
+      var d = md[k]; if (!d || d.bypassed || d.converted || !(d.data || d.url)) return;
       out.push({ id: 'md_' + v.id + '_' + k, v: v, k: k, d: d });
     });
   });
