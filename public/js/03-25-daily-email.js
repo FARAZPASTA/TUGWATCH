@@ -1,5 +1,5 @@
 /* ═══════════════════════════════════════════════════════════════════════
-   TugWatch v9.23.0 — daily expiry email (settings card in Master Control)
+   TugWatch v9.23.1 — daily expiry email (settings card in Master Control)
    The email itself is sent by the cloud every morning at 08:00 India time, even if
    nobody opens TugWatch. This card chooses who gets it and sends a test.
    ═══════════════════════════════════════════════════════════════════════ */
