@@ -63,7 +63,7 @@ function twVFAddMoveButtons(root) {
   document.addEventListener('contextmenu', function () { setTimeout(function () { twVFAddMoveButtons(document.body); }, 0); });
 })();
 
-/* v9.25.0: a folder's number counts everything inside it, sub-folders included
+/* v9.26.0: a folder's number counts everything inside it, sub-folders included
    (MANUFACTURER CERTIFICATES showed 0 although its sub-folders hold files) */
 function twVFCountDeep(vid, id) {
   var n = 0;

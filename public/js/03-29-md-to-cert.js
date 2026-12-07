@@ -1,5 +1,5 @@
 /* ═══════════════════════════════════════════════════════════════════════
-   TugWatch v9.25.0 — documents uploaded inside the vessel form become normal certificates
+   TugWatch v9.26.0 — documents uploaded inside the vessel form become normal certificates
    Registry / Survey / Fire / H&M / P&I files that were uploaded in Add/Edit Vessel used to be
    stored on the vessel record, so they had fewer buttons (no edit, renew, extra files, delete).
    Each one is turned into a normal certificate in the same Vault folder, with the same file,

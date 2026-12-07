@@ -1344,7 +1344,7 @@ var TWSync = (function () {
     if (probe !== null && typeof probe === 'object') return 'o';
     return 'v';
   }
-  function emptyDiff() { return { up: {}, del: [], n: 0, front: {} }; }
+  function emptyDiff() { return { up: {}, del: [], n: 0, front: {}, edit: {} }; }
 
   /* ── local changes since last cloud sync ─────────────────── */
   function localDiff(col) {
@@ -1357,6 +1357,7 @@ var TWSync = (function () {
       idx.keys.forEach(function (k) {
         if (sh.h[k] !== idx.h[k]) {
           d.up[k] = idx.map[k]; d.n++;
+          if (sh.h[k]) d.edit[k] = 1;   /* the record was already in the cloud before: this is a change, not a new record */
           if (!sh.h[k] && idx.pos[k] < half && idx.keys.length > 1) d.front[k] = idx.pos[k];
         }
       });
@@ -1387,7 +1388,14 @@ var TWSync = (function () {
       if (k in d.up) { if (!used[k]) { out.push(d.up[k]); used[k] = 1; } }
       else out.push(cIdx.map[k]);
     });
-    Object.keys(d.up).forEach(function (k) { if (!used[k]) { out.push(d.up[k]); used[k] = 1; } });
+    /* v9.26: a change to a record that someone else has meanwhile DELETED does not bring it back —
+       the deletion wins. (This is why deleted folders kept reappearing: another device had only
+       touched them, and its small change re-created the whole record in the cloud.) New records still go up. */
+    Object.keys(d.up).forEach(function (k) {
+      if (used[k]) return;
+      if (d.edit && d.edit[k]) { console.warn('TWSync: not re-creating "' + k + '" — it was deleted on another device'); return; }
+      out.push(d.up[k]); used[k] = 1;
+    });
     return out;
   }
   function tsOf(x) { var t = x && (x._ts || x.updatedAt || x._updated); var n = t ? new Date(t).getTime() : 0; return isFinite(n) ? n : 0; }
@@ -1567,7 +1575,7 @@ var TWSync = (function () {
     try { var sz = JSON.stringify(DB[col] || '').length; if (sz > 9 * 1048576) { tooLarge[col] = sz; tooLargeSig[col] = hashOf(DB[col]); console.warn('TWSync: "' + col + '" is too large to save (' + (sz / 1048576).toFixed(1) + ' MB) — move its files to Storage'); return Promise.resolve('toolarge'); } else delete tooLarge[col]; } catch (e) {}
     if (sh.t === 'a') {
       var upC = {}; Object.keys(d.up).forEach(function (k) { upC[k] = clean(d.up[k]); });
-      var dc = { up: upC, del: d.del, n: d.n, front: d.front };
+      var dc = { up: upC, del: d.del, n: d.n, front: d.front, edit: d.edit };
       return withTimeout(new Promise(function (resolve, reject) {
         ref.transaction(function (current) {
           var merged = mergeArr(toArr(current), dc);

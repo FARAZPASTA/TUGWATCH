@@ -1,5 +1,5 @@
 /* ═══════════════════════════════════════════════════════════════════════
-   TugWatch v9.25.0 — critical licences, Drawings folder, chat minimise
+   TugWatch v9.16.0 — critical licences, Drawings folder, chat minimise
    • Critical licences: Harbour Craft Licence, Cargo Boat Licence, GTL, CSR, Call Sign,
      ITC and Mobile Station Licence get their own folders (with icons and the ! sign when
      missing), for every vessel. Each can have an expiry or none. A folder can be marked
@@ -195,7 +195,7 @@ window.__twCritSig = JSON.stringify(twCritList());
 
 /* ───────── Drawings folder for every vessel ───────── */
 function twEnsureDrawings() {
-  if (!window.CU || typeof twVFChild !== 'function') return;
+  if (!window.CU || !/master|admin/.test(CU.role) || typeof twVFChild !== 'function') return;   /* one kind of user only, so two devices never both make one */
   var changed = false;
   (DB.vessels || []).forEach(function (v) {
     if (!v || !v.id || v._dwg) return; /* only once per vessel, so a deleted folder stays deleted */

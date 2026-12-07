@@ -1,5 +1,5 @@
 /* ═══════════════════════════════════════════════════════════════════════
-   TugWatch v9.25.0 — survey window before expiry, grace period after expiry,
+   TugWatch v9.26.0 — survey window before expiry, grace period after expiry,
    and annual endorsement windows, set per certificate
    ═══════════════════════════════════════════════════════════════════════ */
 var TW_WIN_PRESETS = {
@@ -137,7 +137,7 @@ Object.assign(window, { twWinPick: twWinPick, twWinRead: twWinRead, twWinFieldsH
         var cb = tr.querySelector('.tw-chk-row[data-col="certs"]'); if (!cb) return;
         var c = byId[cb.getAttribute('data-id')]; if (!c || !(c.winBefore || c.winAfter || c.annual)) return;
         var w = twCertWindow(c), cells = tr.children; if (!w || cells.length < 7) return;
-        cells[6].innerHTML = twWinChip(w);
+        cells[6].innerHTML = twWinChip(w) + (w.endorse && !(w.endorse.open || w.endorse.days < 0) ? '<div style="font-size:10px;color:var(--t3);margin-top:3px">📝 next endorsement ' + fmtDate(w.endorse.date) + '</div>' : '');
         if (cells[4] && c.expiry && (c.winBefore || c.winAfter)) cells[4].innerHTML = fmtDate(c.expiry) + '<div style="font-size:10px;color:var(--t3)">window ' + fmtDate(twAddDays(c.expiry, -(+c.winBefore || 0))) + (c.winAfter ? ' – ' + fmtDate(twAddDays(c.expiry, +c.winAfter)) : '') + '</div>';
       });
     } catch (e) { console.warn(e); }
@@ -158,4 +158,29 @@ Object.assign(window, { twWinPick: twWinPick, twWinRead: twWinRead, twWinFieldsH
     } catch (e) {}
     return s;
   };
+})();
+
+/* v9.26.0: certificates that never had a window chosen get a sensible one automatically
+   (Survey / Class / Safety / Load Line / IOPP / Compliance → 3 months either side + annual endorsement;
+   insurance → renew 30 days before, no grace; everything else → no window). Change any of them in Edit. */
+function twWinAutoFill() {
+  var n = 0;
+  (DB.certs || []).forEach(function (c) {
+    if (!c || !c.expiry || c.winBefore != null) return;
+    var k = twWinGuess(c.name, c.folder), P = TW_WIN_PRESETS[k];
+    c.winBefore = P.b; c.winAfter = P.a; c.annual = P.annual; c.winAuto = true; n++;
+  });
+  if (n) { saveDB(); try { if (document.querySelector('#p-certificates.on')) renderCerts(); } catch (e) {} }
+  return n;
+}
+window.twWinAutoFill = twWinAutoFill;
+twWinGuess = window.twWinGuess = function (name, folder) {
+  var n = String(name || '').toUpperCase();
+  if (folder === 'insurance' || folder === 'pi' || /INSURANCE|P&I|POLICY|COVER\b/.test(n)) return 'ins';
+  if (/SURVEY|SERVEY|LOAD\s*LINE|IOPP|CLASS|SAFETY|COMPLIANCE|ISPP|SEWAGE/.test(n)) return 'annual';
+  return 'none';
+};
+(function () {
+  var run = function () { if (window.CU && /master|admin/.test(CU.role) && !document.querySelector('.overlay.on')) twWinAutoFill(); };
+  setTimeout(run, 9000); setInterval(run, 60000);
 })();
