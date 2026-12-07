@@ -1,5 +1,5 @@
 /* ═══════════════════════════════════════════════════════════════════════
-   TugWatch v9.20.0 — choose what the Certificates page shows
+   TugWatch v9.22.0 — choose what the Certificates page shows
    • "⚙ Choose what to show": tick the folders (Registry, Survey, P&I, critical licences,
      your own folders such as Manufacturer…) whose certificates belong on this page.
    • 🙈 on any row hides just that certificate (it stays in the Vault, nothing is deleted).
@@ -9,8 +9,7 @@
    The choice is the company's: everyone sees the same focused list.
    ═══════════════════════════════════════════════════════════════════════ */
 function twCvCfg() { DB.masterConfig = DB.masterConfig || {}; var c = DB.masterConfig.certView = DB.masterConfig.certView || {}; c.hideCats = c.hideCats || {}; c.hideIds = c.hideIds || {}; return c; }
-var __twCv = { chip: 'all', showHidden: false, vessel: '' };
-try { __twCv.vessel = localStorage.getItem('tw-cv-vessel') || ''; } catch (e) {}
+var __twCv = { chip: 'all', showHidden: false };
 function twCvCatOf(c) { try { return twCertFolderOf(c.name, c) || 'certs'; } catch (e) { return 'certs'; } }
 function twCvCatName(cat) {
   if (String(cat).indexOf('custom-') === 0) { try { return '📁 ' + twVFPath(cat.slice(7)).map(function (f) { return f.name; }).join(' › '); } catch (e) { return '📁 Folder'; } }
@@ -54,18 +53,16 @@ function twCvApply() {
   twCvVesselDocs().forEach(function (x) {
     var e = x.d.expiry, chip = e ? (typeof chipExpiry === 'function' ? chipExpiry(e) : fmtDate(e)) : '<span class="chip chip-muted">No Expiry</span>';
     var a = "'" + x.v.id + "','" + x.k + "'", idx = (typeof twVaultSources === 'function' ? twVaultSources(x.v.id, x.k) : []).map(function (s) { return s.kind; }).indexOf('md');
-    tb.insertAdjacentHTML('beforeend', '<tr class="tw-cv-md" data-cv-id="' + x.id + '" data-cv-cat="' + x.k + '" data-cv-v="' + esc(x.v.id) + '"><td></td><td><strong>' + esc(String(x.d.name || twCvCatName(x.k).replace(/^\S+\s/, '')).replace(/\.\w{2,5}$/, '').toUpperCase()) + '</strong><div class="tw-cv-src">🚢 Uploaded with the vessel</div></td><td>' + esc(x.v.name) + '</td><td>' + fmtDate(x.d.issue) + '</td><td>' + fmtDate(e) + '</td><td>' + esc(x.d.auth || '') + '</td><td>' + chip + '</td><td></td>'
+    tb.insertAdjacentHTML('beforeend', '<tr class="tw-cv-md" data-cv-id="' + x.id + '" data-cv-cat="' + x.k + '"><td></td><td><strong>' + esc(String(x.d.name || twCvCatName(x.k).replace(/^\S+\s/, '')).replace(/\.\w{2,5}$/, '').toUpperCase()) + '</strong><div class="tw-cv-src">🚢 Uploaded with the vessel</div></td><td>' + esc(x.v.name) + '</td><td>' + fmtDate(x.d.issue) + '</td><td>' + fmtDate(e) + '</td><td>' + esc(x.d.auth || '') + '</td><td>' + chip + '</td><td></td>'
       + '<td style="display:flex;gap:4px"><button class="btn btn-primary btn-sm" onclick="twCvView(\'' + x.id + '\')">👁 View</button>'
       + (idx >= 0 ? '<button class="btn btn-ghost btn-sm" title="Issue / expiry dates" onclick="twCertDatesDlg(' + a + ',' + idx + ')">📅</button>' : '') + '</td></tr>');
   });
   /* hide what was chosen, add the 🙈 button, apply the chip filter */
-  if (__twCv.vessel && !(DB.vessels || []).some(function (v) { return v && v.id === __twCv.vessel; })) __twCv.vessel = '';
   var counts = { all: 0, stat: 0, crit: 0, other: 0 }, hiddenN = 0;
   [].forEach.call(tb.querySelectorAll('tr'), function (tr) {
-    var id, cat, vv;
-    if (tr.classList.contains('tw-cv-md')) { id = tr.getAttribute('data-cv-id'); cat = tr.getAttribute('data-cv-cat'); vv = tr.getAttribute('data-cv-v'); }
-    else { var cb = tr.querySelector('.tw-chk-row[data-col="certs"]'); if (!cb) return; id = cb.getAttribute('data-id'); var c = byId[id]; if (!c) return; cat = twCvCatOf(c); vv = c.vessel; tr.setAttribute('data-cv-id', id); tr.setAttribute('data-cv-cat', cat); }
-    if (__twCv.vessel && vv !== __twCv.vessel) { tr.style.display = 'none'; return; }   /* vessel filter */
+    var id, cat;
+    if (tr.classList.contains('tw-cv-md')) { id = tr.getAttribute('data-cv-id'); cat = tr.getAttribute('data-cv-cat'); }
+    else { var cb = tr.querySelector('.tw-chk-row[data-col="certs"]'); if (!cb) return; id = cb.getAttribute('data-id'); var c = byId[id]; if (!c) return; cat = twCvCatOf(c); tr.setAttribute('data-cv-id', id); tr.setAttribute('data-cv-cat', cat); }
     [].forEach.call(tr.children, function (td) { if (td.textContent === 'undefined' || td.textContent === 'null') td.textContent = ''; });
     var hid = !!(cfg.hideIds[id] || cfg.hideCats[cat]), grp = twCvGroup(cat);
     if (hid) hiddenN++; else { counts.all++; counts[grp]++; }
@@ -80,9 +77,7 @@ function twCvApply() {
   var bar = document.getElementById('tw-cv-bar');
   if (!bar) { bar = document.createElement('div'); bar.id = 'tw-cv-bar'; card.parentNode.insertBefore(bar, card); }
   var ch = function (k, t) { return '<button class="ch' + (__twCv.chip === k ? ' on' : '') + '" onclick="__twCv.chip=\'' + k + '\';renderCerts()">' + t + ' (' + counts[k] + ')</button>'; };
-  var vsel = '<select class="fi" style="width:auto;min-width:150px;height:32px;padding:2px 8px;font-size:12.5px;font-weight:700" title="Show one vessel" onchange="__twCv.vessel=this.value;try{localStorage.setItem(\'tw-cv-vessel\',this.value)}catch(e){};renderCerts()"><option value="">🚢 All vessels</option>'
-    + (DB.vessels || []).filter(Boolean).map(function (v) { return '<option value="' + esc(v.id) + '"' + (__twCv.vessel === v.id ? ' selected' : '') + '>' + esc((typeof twVPre === 'function' ? twVPre(v) : '') + v.name) + '</option>'; }).join('') + '</select>';
-  bar.innerHTML = vsel + ch('all', 'All') + ch('stat', '📋 Statutory') + ch('crit', '⭐ Critical licences') + ch('other', '📁 Other')
+  bar.innerHTML = ch('all', 'All') + ch('stat', '📋 Statutory') + ch('crit', '⭐ Critical licences') + ch('other', '📁 Other')
     + '<span class="sp"></span>' + (hiddenN ? '<button class="lnk" onclick="__twCv.showHidden=!__twCv.showHidden;renderCerts()">' + (__twCv.showHidden ? 'Hide the ' + hiddenN + ' hidden again' : 'Show ' + hiddenN + ' hidden') + '</button>' : '')
     + '<button class="btn btn-outline btn-sm admin-only" onclick="twCvChoose()">⚙ Choose what to show</button>';
 }
