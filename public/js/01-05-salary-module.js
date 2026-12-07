@@ -6125,12 +6125,12 @@ function renderLiveTickerBar() {
       if (!c || !c.expiry) return null;
       var exp = new Date(c.expiry); if (isNaN(exp)) return null;
       return { c: c, days: Math.round((exp - today0) / 86400000) };
-    }).filter(function (x) { return x && x.days <= 30 && x.days >= -90; })
+    }).filter(function (x) { return x && x.days <= Math.max(30, +x.c.winBefore || 0) && x.days >= -Math.max(90, +x.c.winAfter || 0); })
       .sort(function (a, b) { return a.days - b.days; })
       .forEach(function (x) {
         var exp = x.days < 0;
         var rn = x.c.renewal && x.c.renewal.status, rnTxt = rn === 'applied' ? '· RENEWAL APPLIED ' + (x.c.renewal.appliedOn ? fmtDate(x.c.renewal.appliedOn) : '') : rn === 'issued' ? '· NEW ISSUED — UPLOAD DOCUMENT' : '· ACTION: APPLY FOR RENEWAL';
-        var it = block('certificates', [[sYellow, '[CERT / ' + vname(x.c.vessel) + ']'], [sWhite, x.c.name || 'Certificate'], [exp || x.days <= 7 ? sRed : sYellow, exp ? '▼ EXPIRED ' + Math.abs(x.days) + 'd AGO' : (x.days === 0 ? '▼ EXPIRES TODAY' : '▲ DUE IN ' + x.days + 'd')], [rn ? sCyan : sMagenta, rnTxt]]);
+        var it = block('certificates', [[sYellow, '[CERT / ' + vname(x.c.vessel) + ']'], [sWhite, x.c.name || 'Certificate'], [exp || x.days <= 7 ? sRed : sYellow, (exp && +x.c.winAfter && -x.days <= +x.c.winAfter) ? '▼ EXPIRED — IN GRACE, ' + (+x.c.winAfter + x.days) + 'd LEFT' : exp ? '▼ EXPIRED ' + Math.abs(x.days) + 'd AGO' : (x.days === 0 ? '▼ EXPIRES TODAY' : (x.days > 30 ? '◆ SURVEY WINDOW OPEN · DUE IN ' : '▲ DUE IN ') + x.days + 'd')], [rn ? sCyan : sMagenta, rnTxt]]);
         (exp || x.days <= 7 ? priority : items).push(it);
       });
   }

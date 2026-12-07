@@ -1,5 +1,5 @@
 /* ═══════════════════════════════════════════════════════════════════════
-   TugWatch v9.24.0 — move a folder (with everything inside it) into another folder,
+   TugWatch v9.23.0 — move a folder (with everything inside it) into another folder,
    to the top level, or to another vessel
    ═══════════════════════════════════════════════════════════════════════ */
 function twVFMoveDlg(id) {
@@ -61,4 +61,29 @@ function twVFAddMoveButtons(root) {
   var o = tvxRender;
   tvxRender = window.tvxRender = function () { var r = o.apply(this, arguments); try { twVFAddMoveButtons(document.getElementById('vault-content')); } catch (e) {} return r; };
   document.addEventListener('contextmenu', function () { setTimeout(function () { twVFAddMoveButtons(document.body); }, 0); });
+})();
+
+/* v9.25.0: a folder's number counts everything inside it, sub-folders included
+   (MANUFACTURER CERTIFICATES showed 0 although its sub-folders hold files) */
+function twVFCountDeep(vid, id) {
+  var n = 0;
+  [id].concat(twVFDesc(id).map(function (d) { return d.id; })).forEach(function (fid) { try { n += tvxItems(vid, 'custom-' + fid).filter(function (it) { return !it.extra; }).length; } catch (e) {} });
+  return n;
+}
+(function () {
+  var o = tvxRender;
+  tvxRender = window.tvxRender = function () {
+    var r = o.apply(this, arguments);
+    try {
+      var vid = window.__tvx && window.__tvx.v; if (!vid) return r;
+      document.querySelectorAll('#vault-content .tvx-f[data-cat^="custom-"]').forEach(function (el) {
+        var id = el.getAttribute('data-cat').slice(7), ct = el.querySelector('.ct'); if (!ct) return;
+        var own = 0; try { own = tvxItems(vid, 'custom-' + id).filter(function (it) { return !it.extra; }).length; } catch (e) {}
+        var all = twVFCountDeep(vid, id);
+        ct.textContent = all; ct.className = 'ct' + (all ? ' ok' : '');
+        ct.title = all ? (all + ' file(s)' + (all > own ? ' — ' + own + ' here, ' + (all - own) + ' in sub-folders' : '')) : 'Empty';
+      });
+    } catch (e) {}
+    return r;
+  };
 })();
