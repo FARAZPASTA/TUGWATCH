@@ -225,7 +225,7 @@ function twAlertItems() {
   });
   /* maintenance due */
   (DB.maint || []).forEach(function (m) {
-    if (!m || !m.next || /complet|done|cancel/i.test(m.status || '') && !m.next) return;
+    if (!m || !m.next || /cancel/i.test(m.status || '')) return;
     var n = twAlDays(m.next); if (n == null || n > cfg.ahead) return;
     push({ kind: 'Maintenance', what: (m.type || 'Maintenance') + (m.desc ? ' — ' + String(m.desc).slice(0, 60) : '') + ' due', who: vname(m.vessel), date: m.next, page: 'maintenance' });
   });
