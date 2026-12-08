@@ -1,0 +1,112 @@
+/* TugWatch cloud jobs
+   dailyDigest  — every morning at 08:00 India time, emails the expiry summary
+   digestNow    — "Send a test email now" button in Master Control (Master / Admin only)
+   Nothing here changes your data; it only reads it and writes a small "last sent" note. */
+const { onSchedule } = require('firebase-functions/v2/scheduler');
+const { onCall, HttpsError } = require('firebase-functions/v2/https');
+const { defineSecret } = require('firebase-functions/params');
+const admin = require('firebase-admin');
+const nodemailer = require('nodemailer');
+admin.initializeApp();
+const GMAIL_PASS = defineSecret('DIGEST_GMAIL_PASS');
+const OPTS = { region: 'asia-south1', secrets: [GMAIL_PASS], timeoutSeconds: 120, memory: '512MiB' };
+
+const arr = (v) => (Array.isArray(v) ? v : v && typeof v === 'object' ? Object.values(v) : []).filter(Boolean);
+const STATUTORY = [['registry', 'Registry Certificate'], ['survey', 'Survey Certificate'], ['fire', 'Fire Extinguisher'], ['insurance', 'H&M Insurance'], ['pi', 'P&I Insurance']];
+const CRIT_DEFAULT = [['crit-hcl', 'Harbour Craft Licence'], ['crit-cbl', 'Cargo Boat Licence'], ['crit-gtl', 'GTL'], ['crit-csr', 'CSR (Continuous Synopsis Record)'], ['crit-callsign', 'Call Sign'], ['crit-itc', 'ITC'], ['crit-msl', 'Mobile Station Licence']];
+const CRIT_MATCH = { 'crit-hcl': /HARBOU?R\s*CRAFT/, 'crit-cbl': /CARGO\s*BOAT/, 'crit-gtl': /\bGTL\b/, 'crit-csr': /\bCSR\b|CONTINUOUS\s*SYNOPSIS/, 'crit-callsign': /CALL\s*SIGN/, 'crit-itc': /\bITC\b|TONNAGE\s*CERT/, 'crit-msl': /MOBILE\s*STATION|SHIP\s*STATION|RADIO\s*(STATION\s*)?LICEN/ };
+function folderOf(c, critKeys) {
+  if (c.folder && c.folder !== 'auto') return c.folder;
+  const n = String(c.name || '').toUpperCase();
+  for (const k of critKeys) if (CRIT_MATCH[k] && CRIT_MATCH[k].test(n)) return k;
+  if (/REGIST(RY|RATION)/.test(n)) return 'registry';
+  if (/P\s*&\s*I|P AND I|PROTECTION.*INDEMNITY/.test(n)) return 'pi';
+  if (/H\s*&\s*M|HULL/.test(n)) return 'insurance';
+  if (/FIRE|EXTINGUISH|FFA\b/.test(n)) return 'fire';
+  if (/SURVEY|LOAD\s*LINE|SAFETY CONSTRUCTION|SEAWORTH/.test(n)) return 'survey';
+  return 'certs';
+}
+function todayIST() { return new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10); }
+function daysTo(d) { const t = new Date(todayIST() + 'T00:00:00Z'), x = new Date(String(d).slice(0, 10) + 'T00:00:00Z'); return isNaN(x) ? null : Math.round((x - t) / 864e5); }
+function fmt(d) { const x = new Date(String(d).slice(0, 10) + 'T00:00:00Z'); return isNaN(x) ? String(d) : x.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' }); }
+const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+
+async function load() {
+  const db = admin.database(), keys = ['vessels', 'certs', 'crew', 'vehicles', 'masterConfig', 'masterName', 'ndcRecords', 'portClearances', 'voyagePermissions', 'surveyApplications'];
+  const snaps = await Promise.all(keys.map((k) => db.ref('tugwatch/' + k).once('value')));
+  const D = {}; keys.forEach((k, i) => (D[k] = snaps[i].val())); return D;
+}
+function build(D, ahead) {
+  const vessels = arr(D.vessels), certs = arr(D.certs), cfg = D.masterConfig || {};
+  const crit = Array.isArray(cfg.critCats) && cfg.critCats.length ? cfg.critCats.filter((c) => c && c.key).map((c) => [c.key, c.name]) : CRIT_DEFAULT;
+  const critKeys = crit.map((c) => c[0]), vname = (id) => (vessels.find((v) => v.id === id) || {}).name || '—';
+  const items = [], missing = [];
+  const add = (date, what, who, kind) => { if (!date) return; const n = daysTo(date); if (n === null || n > ahead) return; items.push({ date, n, what, who, kind }); };
+  certs.forEach((c) => {
+    if (c.expiry) {
+      const n = daysTo(c.expiry), A = +c.winAfter || 0, B = +c.winBefore || 0;
+      if (n !== null && n < 0 && A && -n <= A) items.push({ date: c.expiry, n: Math.max(0, A + n), what: c.name, who: vname(c.vessel), kind: 'Certificate', note: 'expired, in grace until ' + fmt(new Date(Date.parse(c.expiry) + A * 864e5).toISOString()) });
+      else if (n !== null && n > ahead && B && n <= B) items.push({ date: c.expiry, n, what: c.name, who: vname(c.vessel), kind: 'Certificate', note: 'survey window open' });
+      else add(c.expiry, c.name, vname(c.vessel), 'Certificate');
+    } if (c.renewal && c.renewal.status === 'applied') items.forEach((i) => { if (i.what === c.name && i.who === vname(c.vessel)) i.note = 'renewal applied'; }); });
+  vessels.forEach((v) => {
+    const md = v.mandatoryDocs || {};
+    STATUTORY.forEach(([k, label]) => { if (md[k] && md[k].expiry && !md[k].bypassed) add(md[k].expiry, label, v.name, 'Certificate'); });
+    add(v.hmTo || v.insexp, 'H&M insurance cover', v.name, 'Insurance'); add(v.piExpiry, 'P&I cover', v.name, 'Insurance');
+    STATUTORY.concat(crit).forEach(([k, label]) => {
+      if (v.critNA && v.critNA[k]) return;
+      const hasMd = md[k] && !md[k].bypassed && (md[k].data || md[k].url);
+      const hasCert = certs.some((c) => c.vessel === v.id && (c.fileData || c.file) && folderOf(c, critKeys) === k);
+      if (!hasMd && !hasCert) missing.push({ who: v.name, what: label });
+    });
+  });
+  arr(D.crew).forEach((m) => [['cexp', 'COC'], ['mexp', 'Medical'], ['pexp', 'Passport']].forEach(([k, l]) => add(m[k], l + ' — ' + (m.name || ''), m.vessel ? vname(m.vessel) : 'Crew', 'Crew')));
+  arr(D.vehicles).forEach((v) => { const who = v.regNo || v.model || 'Vehicle'; [['rcExpiry', 'RC'], ['insExpiry', 'Insurance'], ['insuranceExpiry', 'Insurance'], ['pucExpiry', 'PUC'], ['fitExpiry', 'Fitness'], ['fitnessExpiry', 'Fitness']].forEach(([k, l]) => add(v[k], l, who, 'Vehicle')); });
+  /* applications waiting (NDC / port clearance / voyage permission / survey) and validity of received ones */
+  const apps = [];
+  [['ndcRecords', 'NDC', 'sailDate'], ['portClearances', 'Port clearance', 'sailDate'], ['voyagePermissions', 'Voyage permission', 'voyageDate'], ['surveyApplications', 'Survey', 'surveyDate']].forEach(([col, label, sk]) => arr(D[col]).forEach((r) => {
+    const st = String(r.status || '').toUpperCase(), route = r.fromPort || r.toPort ? ' ' + (r.fromPort || '?') + ' → ' + (r.toPort || '?') : (r.surveyType ? ' ' + r.surveyType : '');
+    if (st === 'APPLIED') { const w = r.appliedDate ? -daysTo(r.appliedDate) : null, s = r[sk] ? daysTo(r[sk]) : null; apps.push({ what: label + route + (r.appliedTo ? ' · ' + r.appliedTo : ''), who: vname(r.vessel), since: r.appliedDate || '', w, sail: label === 'Survey' ? null : s }); }
+    else if (st === 'RECEIVED' && r.validTill) add(r.validTill, label + ' validity' + route, vname(r.vessel), label);
+  }));
+  /* the same item can come from two places (vessel record and certificate): keep one */
+  const seen = {}, uniq = items.filter((i) => { const key = i.who + '|' + i.what.toUpperCase() + '|' + i.date; if (seen[key]) return false; seen[key] = 1; return true; }).sort((a, b) => a.n - b.n);
+  return { expired: uniq.filter((i) => i.n < 0), soon: uniq.filter((i) => i.n >= 0), missing, apps };
+}
+function html(r, ahead, company) {
+  const row = (i, bad) => `<tr><td style="padding:6px 8px;border-bottom:1px solid #eee"><b>${esc(i.what)}</b>${i.note ? ' <span style="color:#2563eb">(' + esc(i.note) + ')</span>' : ''}</td><td style="padding:6px 8px;border-bottom:1px solid #eee">${esc(i.who)}</td><td style="padding:6px 8px;border-bottom:1px solid #eee;white-space:nowrap">${fmt(i.date)}</td><td style="padding:6px 8px;border-bottom:1px solid #eee;white-space:nowrap;color:${bad ? '#b91c1c' : i.n <= 7 ? '#c2410c' : '#334155'};font-weight:700">${bad ? 'Expired ' + -i.n + ' d ago' : i.n === 0 ? 'Today' : i.n + ' days'}</td></tr>`;
+  const table = (title, list, bad, color) => list.length ? `<h3 style="margin:18px 0 6px;color:${color}">${title} (${list.length})</h3><table style="border-collapse:collapse;width:100%;font-size:13px"><tr style="text-align:left;color:#64748b;font-size:11px"><th style="padding:4px 8px">Item</th><th style="padding:4px 8px">Vessel / who</th><th style="padding:4px 8px">Date</th><th style="padding:4px 8px"></th></tr>${list.map((i) => row(i, bad)).join('')}</table>` : '';
+  const byV = {}; r.missing.forEach((m) => (byV[m.who] = byV[m.who] || []).push(m.what));
+  const miss = r.missing.length ? `<h3 style="margin:18px 0 6px;color:#be123c">Missing certificates / licences (${r.missing.length})</h3><table style="border-collapse:collapse;width:100%;font-size:13px">${Object.keys(byV).map((v) => `<tr><td style="padding:6px 8px;border-bottom:1px solid #eee;font-weight:700;white-space:nowrap;vertical-align:top">${esc(v)}</td><td style="padding:6px 8px;border-bottom:1px solid #eee">${byV[v].map(esc).join(' · ')}</td></tr>`).join('')}</table><div style="font-size:11px;color:#64748b;margin-top:4px">If a vessel does not need one, open that folder in TugWatch and click “Not applicable”.</div>` : '';
+  const apps = (r.apps || []).length ? `<h3 style="margin:18px 0 6px;color:#7c3aed">Applications waiting (${r.apps.length})</h3><table style="border-collapse:collapse;width:100%;font-size:13px">${r.apps.map((a) => `<tr><td style="padding:6px 8px;border-bottom:1px solid #eee"><b>${esc(a.what)}</b></td><td style="padding:6px 8px;border-bottom:1px solid #eee">${esc(a.who)}</td><td style="padding:6px 8px;border-bottom:1px solid #eee;white-space:nowrap">applied ${a.since ? fmt(a.since) : '—'}${a.w != null ? ' · ' + a.w + ' d waiting' : ''}</td><td style="padding:6px 8px;border-bottom:1px solid #eee;white-space:nowrap;font-weight:700;color:${a.sail != null && a.sail <= 2 ? '#b91c1c' : '#334155'}">${a.sail != null ? (a.sail < 0 ? 'sailed ' + -a.sail + ' d ago' : a.sail === 0 ? 'sailing TODAY' : 'sailing in ' + a.sail + ' d') : ''}</td></tr>`).join('')}</table>` : '';
+  const none = !r.expired.length && !r.soon.length && !r.missing.length && !(r.apps || []).length ? `<p style="font-size:14px">✅ Nothing expired, nothing due in the next ${ahead} days, nothing missing.</p>` : '';
+  return `<div style="font-family:system-ui,Segoe UI,Arial,sans-serif;max-width:720px;color:#0f172a"><div style="background:#0B2545;color:#fff;padding:14px 18px;border-radius:10px 10px 0 0"><b style="font-size:16px">TugWatch — daily expiry summary</b><div style="font-size:12px;opacity:.8">${esc(company || '')} · ${fmt(todayIST())}</div></div><div style="border:1px solid #e2e8f0;border-top:none;padding:6px 18px 18px;border-radius:0 0 10px 10px">${none}${table('Expired', r.expired, true, '#b91c1c')}${apps}${table('Due in the next ' + ahead + ' days', r.soon, false, '#c2410c')}${miss}<p style="margin-top:18px"><a href="https://tugwatch.saarvin.in" style="background:#1877f2;color:#fff;padding:9px 14px;border-radius:8px;text-decoration:none;font-weight:700">Open TugWatch</a></p><div style="font-size:11px;color:#94a3b8">Sent automatically every morning. Change who receives it in Master Control › Daily expiry email.</div></div></div>`;
+}
+async function send(force, onlyTo) {
+  const D = await load(), cfg = (D.masterConfig && D.masterConfig.digest) || {};
+  const meta = admin.database().ref('tugwatch_meta/digest');
+  if (!force && cfg.on === false) { await meta.update({ skipped: Date.now(), why: 'turned off' }); return { sent: false, why: 'turned off' }; }
+  const from = String(cfg.from || '').trim(), to = onlyTo ? [onlyTo] : arr(cfg.emails).map((e) => String(e).trim()).filter((e) => /@/.test(e));
+  if (!from || !to.length) { await meta.update({ error: 'Sender or recipients not set', at: Date.now() }); throw new Error('Set the sender email and at least one recipient in Master Control › Daily expiry email.'); }
+  const ahead = Math.min(120, Math.max(1, +cfg.days || 30)), r = build(D, ahead);
+  if (!force && cfg.onlyWhenNeeded && !r.expired.length && !r.soon.filter((i) => i.n <= 7 || i.n === 15 || i.n === 30).length && !r.missing.length && !(r.apps || []).length) { await meta.update({ skipped: Date.now(), why: 'nothing urgent' }); return { sent: false, why: 'nothing urgent' }; }
+  const subj = `TugWatch: ${r.expired.length ? r.expired.length + ' expired, ' : ''}${r.soon.length} due in ${ahead} days${r.apps.length ? ', ' + r.apps.length + ' applications waiting' : ''}${r.missing.length ? ', ' + r.missing.length + ' missing' : ''}`;
+  /* Gmail (app password) or any mailbox by its outgoing server — Titan, GoDaddy, Zoho, Outlook… */
+  const pw = String(GMAIL_PASS.value() || '').trim(), host = String(cfg.smtpHost || '').trim(), port = +cfg.smtpPort || 465;
+  const tx = host
+    ? nodemailer.createTransport({ host, port, secure: port === 465, requireTLS: port !== 465, auth: { user: from, pass: pw } })
+    : nodemailer.createTransport({ service: 'gmail', auth: { user: from, pass: pw.replace(/\s+/g, '') } });
+  await tx.sendMail({ from: `TugWatch <${from}>`, to: to.join(', '), subject: subj, html: html(r, ahead, D.masterName) });
+  await meta.set({ at: Date.now(), ok: true, to: to.length, expired: r.expired.length, soon: r.soon.length, missing: r.missing.length, test: !!force });
+  return { sent: true, to: to.length, expired: r.expired.length, soon: r.soon.length, missing: r.missing.length };
+}
+exports.dailyDigest = onSchedule({ ...OPTS, schedule: '0 8 * * *', timeZone: 'Asia/Kolkata' }, async () => {
+  try { await send(false); } catch (e) { await admin.database().ref('tugwatch_meta/digest').update({ error: String(e.message || e), at: Date.now(), ok: false }); throw e; }
+});
+exports.digestNow = onCall(OPTS, async (req) => {
+  if (!req.auth) throw new HttpsError('unauthenticated', 'Please sign in again.');
+  const r = (await admin.database().ref('tugwatch_roles/' + req.auth.uid).once('value')).val();
+  if (!r || (r.role !== 'master' && r.role !== 'admin')) throw new HttpsError('permission-denied', 'Only Master / Admin can send the test email.');
+  try { return await send(true, req.data && req.data.to); } catch (e) { throw new HttpsError('failed-precondition', String(e.message || e)); }
+});
+exports._build = build; exports._html = html; /* used by the local test only */
