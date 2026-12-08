@@ -32,7 +32,7 @@ function fmt(d) { const x = new Date(String(d).slice(0, 10) + 'T00:00:00Z'); ret
 const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
 
 async function load() {
-  const db = admin.database(), keys = ['vessels', 'certs', 'crew', 'vehicles', 'masterConfig', 'masterName', 'ndcRecords', 'portClearances', 'voyagePermissions', 'surveyApplications'];
+  const db = admin.database(), keys = ['vessels', 'certs', 'crew', 'vehicles', 'masterConfig', 'masterName', 'ndcRecords', 'portClearances', 'voyagePermissions', 'surveyApplications', 'defs', 'maint', 'certCatalog', 'alertAcks'];
   const snaps = await Promise.all(keys.map((k) => db.ref('tugwatch/' + k).once('value')));
   const D = {}; keys.forEach((k, i) => (D[k] = snaps[i].val())); return D;
 }
@@ -69,9 +69,33 @@ function build(D, ahead) {
     if (st === 'APPLIED') { const w = r.appliedDate ? -daysTo(r.appliedDate) : null, s = r[sk] ? daysTo(r[sk]) : null; apps.push({ what: label + route + (r.appliedTo ? ' · ' + r.appliedTo : ''), who: vname(r.vessel), since: r.appliedDate || '', w, sail: label === 'Survey' ? null : s }); }
     else if (st === 'RECEIVED' && r.validTill) add(r.validTill, label + ' validity' + route, vname(r.vessel), label);
   }));
+  /* annual endorsements (survey-type certificates) — same rule as the app */
+  const cat = arr(D.certCatalog);
+  const rule = (name) => { const n = String(name || '').toUpperCase().trim(); const hit = cat.find((x) => x.name && String(x.name).toUpperCase().trim() === n); if (hit) return hit; if (/\bSURVEY\b/.test(n) && /CERTIFICATE|CERT\b/.test(n)) return { years: 5, annual: true }; return {}; };
+  const cutoff = new Date(Date.now() - 90 * 864e5).toISOString().slice(0, 10);
+  certs.forEach((c) => {
+    const r = rule(c.name); if (!r.annual || !c.issue) return;
+    const done = arr(c.endorsements); let last = 0; const sch = [];
+    for (let y = 1; y < (r.years || 5); y++) { const a = new Date(c.issue + 'T00:00:00Z'); a.setUTCFullYear(a.getUTCFullYear() + y); const e = done.find((x) => +x.year === y); if (e) last = Math.max(last, y); sch.push({ y, due: a.toISOString().slice(0, 10), done: !!e }); }
+    const nx = sch.find((x) => !x.done && x.y > last && (last || x.due >= cutoff)); if (nx) add(nx.due, c.name + ' — annual endorsement ' + nx.y, vname(c.vessel), 'Endorsement');
+  });
+  /* maintenance due */
+  arr(D.maint).forEach((m) => { if (m.next && !/complet|done|cancel/i.test(m.status || '')) add(m.next, (m.type || 'Maintenance') + (m.desc ? ' — ' + String(m.desc).slice(0, 60) : ''), vname(m.vessel), 'Maintenance'); });
+  /* open deficiencies: critical ones, or open longer than the set days */
+  const defDays = +((cfg.alertCfg || {}).defDays) || 14, defs = [];
+  arr(D.defs).forEach((d) => { if (/clos|done|rectif|complete/i.test(d.status || '')) return; const age = d.date ? -daysTo(d.date) : 0, crit = /crit|high/i.test(d.sev || ''); if (crit || age >= defDays) defs.push({ what: String(d.desc || 'Deficiency').slice(0, 100), who: vname(d.vessel), age, crit }); });
+  /* received in the last day (good news) */
+  const got = [];
+  [['ndcRecords', 'NDC', 'ndcNo'], ['portClearances', 'Port clearance', 'pcNo'], ['voyagePermissions', 'Voyage permission', 'permNo'], ['surveyApplications', 'Survey', '']].forEach(([col, label, no]) => arr(D[col]).forEach((r) => {
+    if (/RECEIVED|COMPLETED|APPROVED/i.test(r.status || '') && r._ts && Date.now() - Date.parse(r._ts) < 26 * 3600e3) got.push({ what: label + ' ' + String(r.status).toLowerCase() + (r.fromPort || r.toPort ? ' ' + (r.fromPort || '?') + ' → ' + (r.toPort || '?') : '') + (no && r[no] ? ' · No. ' + r[no] : ''), who: vname(r.vessel) });
+  }));
   /* the same item can come from two places (vessel record and certificate): keep one */
   const seen = {}, uniq = items.filter((i) => { const key = i.who + '|' + i.what.toUpperCase() + '|' + i.date; if (seen[key]) return false; seen[key] = 1; return true; }).sort((a, b) => a.n - b.n);
-  return { expired: uniq.filter((i) => i.n < 0), soon: uniq.filter((i) => i.n >= 0), missing, apps };
+  /* snoozed / marked handled on the Alerts page: same vessel + same date + same name */
+  const today = todayIST(), acks = arr(D.alertAcks).filter((a) => a.until === 'done' || String(a.until || '') >= today);
+  const snoozed = (i) => acks.some((a) => a.who === i.who && a.what && (String(a.what).toUpperCase().indexOf(String(i.what).toUpperCase()) >= 0 || String(i.what).toUpperCase().indexOf(String(a.what).toUpperCase().replace(/ (EXPIRES|EXPIRED|DUE).*$/, '')) >= 0));
+  const live = uniq.filter((i) => !snoozed(i));
+  return { expired: live.filter((i) => i.n < 0), soon: live.filter((i) => i.n >= 0), missing, apps, defs, got, snoozedCount: uniq.length - live.length };
 }
 function html(r, ahead, company) {
   const row = (i, bad) => `<tr><td style="padding:6px 8px;border-bottom:1px solid #eee"><b>${esc(i.what)}</b>${i.note ? ' <span style="color:#2563eb">(' + esc(i.note) + ')</span>' : ''}</td><td style="padding:6px 8px;border-bottom:1px solid #eee">${esc(i.who)}</td><td style="padding:6px 8px;border-bottom:1px solid #eee;white-space:nowrap">${fmt(i.date)}</td><td style="padding:6px 8px;border-bottom:1px solid #eee;white-space:nowrap;color:${bad ? '#b91c1c' : i.n <= 7 ? '#c2410c' : '#334155'};font-weight:700">${bad ? 'Expired ' + -i.n + ' d ago' : i.n === 0 ? 'Today' : i.n + ' days'}</td></tr>`;
@@ -79,8 +103,12 @@ function html(r, ahead, company) {
   const byV = {}; r.missing.forEach((m) => (byV[m.who] = byV[m.who] || []).push(m.what));
   const miss = r.missing.length ? `<h3 style="margin:18px 0 6px;color:#be123c">Missing certificates / licences (${r.missing.length})</h3><table style="border-collapse:collapse;width:100%;font-size:13px">${Object.keys(byV).map((v) => `<tr><td style="padding:6px 8px;border-bottom:1px solid #eee;font-weight:700;white-space:nowrap;vertical-align:top">${esc(v)}</td><td style="padding:6px 8px;border-bottom:1px solid #eee">${byV[v].map(esc).join(' · ')}</td></tr>`).join('')}</table><div style="font-size:11px;color:#64748b;margin-top:4px">If a vessel does not need one, open that folder in TugWatch and click “Not applicable”.</div>` : '';
   const apps = (r.apps || []).length ? `<h3 style="margin:18px 0 6px;color:#7c3aed">Applications waiting (${r.apps.length})</h3><table style="border-collapse:collapse;width:100%;font-size:13px">${r.apps.map((a) => `<tr><td style="padding:6px 8px;border-bottom:1px solid #eee"><b>${esc(a.what)}</b></td><td style="padding:6px 8px;border-bottom:1px solid #eee">${esc(a.who)}</td><td style="padding:6px 8px;border-bottom:1px solid #eee;white-space:nowrap">applied ${a.since ? fmt(a.since) : '—'}${a.w != null ? ' · ' + a.w + ' d waiting' : ''}</td><td style="padding:6px 8px;border-bottom:1px solid #eee;white-space:nowrap;font-weight:700;color:${a.sail != null && a.sail <= 2 ? '#b91c1c' : '#334155'}">${a.sail != null ? (a.sail < 0 ? 'sailed ' + -a.sail + ' d ago' : a.sail === 0 ? 'sailing TODAY' : 'sailing in ' + a.sail + ' d') : ''}</td></tr>`).join('')}</table>` : '';
-  const none = !r.expired.length && !r.soon.length && !r.missing.length && !(r.apps || []).length ? `<p style="font-size:14px">✅ Nothing expired, nothing due in the next ${ahead} days, nothing missing.</p>` : '';
-  return `<div style="font-family:system-ui,Segoe UI,Arial,sans-serif;max-width:720px;color:#0f172a"><div style="background:#0B2545;color:#fff;padding:14px 18px;border-radius:10px 10px 0 0"><b style="font-size:16px">TugWatch — daily expiry summary</b><div style="font-size:12px;opacity:.8">${esc(company || '')} · ${fmt(todayIST())}</div></div><div style="border:1px solid #e2e8f0;border-top:none;padding:6px 18px 18px;border-radius:0 0 10px 10px">${none}${table('Expired', r.expired, true, '#b91c1c')}${apps}${table('Due in the next ' + ahead + ' days', r.soon, false, '#c2410c')}${miss}<p style="margin-top:18px"><a href="https://tugwatch.saarvin.in" style="background:#1877f2;color:#fff;padding:9px 14px;border-radius:8px;text-decoration:none;font-weight:700">Open TugWatch</a></p><div style="font-size:11px;color:#94a3b8">Sent automatically every morning. Change who receives it in Master Control › Daily expiry email.</div></div></div>`;
+  const td = 'padding:6px 8px;border-bottom:1px solid #eee';
+  const defsH = (r.defs || []).length ? `<h3 style="margin:18px 0 6px;color:#b45309">Open deficiencies (${r.defs.length})</h3><table style="border-collapse:collapse;width:100%;font-size:13px">${r.defs.map((d) => `<tr><td style="${td}"><b>${d.crit ? '⚠ ' : ''}${esc(d.what)}</b></td><td style="${td}">${esc(d.who)}</td><td style="${td};white-space:nowrap">open ${d.age} d</td></tr>`).join('')}</table>` : '';
+  const gotH = (r.got || []).length ? `<h3 style="margin:18px 0 6px;color:#15803d">Received since yesterday (${r.got.length})</h3><table style="border-collapse:collapse;width:100%;font-size:13px">${r.got.map((g) => `<tr><td style="${td}"><b>✅ ${esc(g.what)}</b></td><td style="${td}">${esc(g.who)}</td></tr>`).join('')}</table>` : '';
+  const snz = r.snoozedCount ? `<p style="font-size:12px;color:#64748b">${r.snoozedCount} item(s) snoozed or marked handled in TugWatch are not listed.</p>` : '';
+  const none = !r.expired.length && !r.soon.length && !r.missing.length && !(r.apps || []).length && !(r.defs || []).length ? `<p style="font-size:14px">✅ Nothing expired, nothing due in the next ${ahead} days, nothing missing.</p>` : '';
+  return `<div style="font-family:system-ui,Segoe UI,Arial,sans-serif;max-width:720px;color:#0f172a"><div style="background:#0B2545;color:#fff;padding:14px 18px;border-radius:10px 10px 0 0"><b style="font-size:16px">TugWatch — daily alerts</b><div style="font-size:12px;opacity:.8">${esc(company || '')} · ${fmt(todayIST())}</div></div><div style="border:1px solid #e2e8f0;border-top:none;padding:6px 18px 18px;border-radius:0 0 10px 10px">${none}${table('Expired', r.expired, true, '#b91c1c')}${apps}${gotH}${table('Due in the next ' + ahead + ' days', r.soon, false, '#c2410c')}${miss}${defsH}${snz}<p style="margin-top:18px"><a href="https://tugwatch.saarvin.in" style="background:#1877f2;color:#fff;padding:9px 14px;border-radius:8px;text-decoration:none;font-weight:700">Open TugWatch</a></p><div style="font-size:11px;color:#94a3b8">Sent automatically every morning. Change who receives it in Master Control › Daily expiry email.</div></div></div>`;
 }
 async function send(force, onlyTo) {
   const D = await load(), cfg = (D.masterConfig && D.masterConfig.digest) || {};
@@ -89,7 +117,7 @@ async function send(force, onlyTo) {
   const from = String(cfg.from || '').trim(), to = onlyTo ? [onlyTo] : arr(cfg.emails).map((e) => String(e).trim()).filter((e) => /@/.test(e));
   if (!from || !to.length) { await meta.update({ error: 'Sender or recipients not set', at: Date.now() }); throw new Error('Set the sender email and at least one recipient in Master Control › Daily expiry email.'); }
   const ahead = Math.min(120, Math.max(1, +cfg.days || 30)), r = build(D, ahead);
-  if (!force && cfg.onlyWhenNeeded && !r.expired.length && !r.soon.filter((i) => i.n <= 7 || i.n === 15 || i.n === 30).length && !r.missing.length && !(r.apps || []).length) { await meta.update({ skipped: Date.now(), why: 'nothing urgent' }); return { sent: false, why: 'nothing urgent' }; }
+  if (!force && cfg.onlyWhenNeeded && !r.expired.length && !r.soon.filter((i) => i.n <= 7 || i.n === 15 || i.n === 30).length && !r.missing.length && !(r.apps || []).length && !(r.defs || []).filter((d) => d.crit).length && !(r.got || []).length) { await meta.update({ skipped: Date.now(), why: 'nothing urgent' }); return { sent: false, why: 'nothing urgent' }; }
   const subj = `TugWatch: ${r.expired.length ? r.expired.length + ' expired, ' : ''}${r.soon.length} due in ${ahead} days${r.apps.length ? ', ' + r.apps.length + ' applications waiting' : ''}${r.missing.length ? ', ' + r.missing.length + ' missing' : ''}`;
   /* Gmail (app password) or any mailbox by its outgoing server — Titan, GoDaddy, Zoho, Outlook… */
   const pw = String(GMAIL_PASS.value() || '').trim(), host = String(cfg.smtpHost || '').trim(), port = +cfg.smtpPort || 465;
