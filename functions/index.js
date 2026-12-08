@@ -1,12 +1,16 @@
 /* TugWatch cloud jobs
    dailyDigest  — every morning at 08:00 India time, emails the expiry summary
-   digestNow    — "Send a test email now" button in Master Control (Master / Admin only)
+   monthlyReport — 1st of every month at 08:30: last month's fleet report, Excel attached
+   weeklySummary — every Monday at 08:15: last week + the next 2 weeks
+   digestNow    — "Send … now" buttons in Master Control (Master / Admin only)
    Nothing here changes your data; it only reads it and writes a small "last sent" note. */
 const { onSchedule } = require('firebase-functions/v2/scheduler');
 const { onCall, HttpsError } = require('firebase-functions/v2/https');
 const { defineSecret } = require('firebase-functions/params');
 const admin = require('firebase-admin');
 const nodemailer = require('nodemailer');
+const XLSX = require('xlsx');
+const TWPack = require('./pack-core');
 admin.initializeApp();
 const GMAIL_PASS = defineSecret('DIGEST_GMAIL_PASS');
 const OPTS = { region: 'asia-south1', secrets: [GMAIL_PASS], timeoutSeconds: 120, memory: '512MiB' };
@@ -32,7 +36,7 @@ function fmt(d) { const x = new Date(String(d).slice(0, 10) + 'T00:00:00Z'); ret
 const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
 
 async function load() {
-  const db = admin.database(), keys = ['vessels', 'certs', 'crew', 'vehicles', 'masterConfig', 'masterName', 'ndcRecords', 'portClearances', 'voyagePermissions', 'surveyApplications', 'defs', 'maint', 'certCatalog', 'alertAcks'];
+  const db = admin.database(), keys = ['vessels', 'certs', 'crew', 'vehicles', 'masterConfig', 'masterName', 'ndcRecords', 'portClearances', 'voyagePermissions', 'surveyApplications', 'defs', 'maint', 'certCatalog', 'alertAcks', 'voyages', 'hsd', 'bunkerReceipts', 'rhManualEntries', 'crewMovements', 'expenses', 'invoices', 'salaries', 'drydocks', 'companies'];
   const snaps = await Promise.all(keys.map((k) => db.ref('tugwatch/' + k).once('value')));
   const D = {}; keys.forEach((k, i) => (D[k] = snaps[i].val())); return D;
 }
@@ -80,7 +84,7 @@ function build(D, ahead) {
     const nx = sch.find((x) => !x.done && x.y > last && (last || x.due >= cutoff)); if (nx) add(nx.due, c.name + ' — annual endorsement ' + nx.y, vname(c.vessel), 'Endorsement');
   });
   /* maintenance due */
-  arr(D.maint).forEach((m) => { if (m.next && !/complet|done|cancel/i.test(m.status || '')) add(m.next, (m.type || 'Maintenance') + (m.desc ? ' — ' + String(m.desc).slice(0, 60) : ''), vname(m.vessel), 'Maintenance'); });
+  arr(D.maint).forEach((m) => { if (m.next && !/cancel/i.test(m.status || '')) add(m.next, (m.type || 'Maintenance') + (m.desc ? ' — ' + String(m.desc).slice(0, 60) : ''), vname(m.vessel), 'Maintenance'); });
   /* open deficiencies: critical ones, or open longer than the set days */
   const defDays = +((cfg.alertCfg || {}).defDays) || 14, defs = [];
   arr(D.defs).forEach((d) => { if (/clos|done|rectif|complete/i.test(d.status || '')) return; const age = d.date ? -daysTo(d.date) : 0, crit = /crit|high/i.test(d.sev || ''); if (crit || age >= defDays) defs.push({ what: String(d.desc || 'Deficiency').slice(0, 100), who: vname(d.vessel), age, crit }); });
@@ -128,13 +132,58 @@ async function send(force, onlyTo) {
   await meta.set({ at: Date.now(), ok: true, to: to.length, expired: r.expired.length, soon: r.soon.length, missing: r.missing.length, test: !!force });
   return { sent: true, to: to.length, expired: r.expired.length, soon: r.soon.length, missing: r.missing.length };
 }
+function mailer(cfg) {
+  const from = String(cfg.from || '').trim(), pw = String(GMAIL_PASS.value() || '').trim(), host = String(cfg.smtpHost || '').trim(), port = +cfg.smtpPort || 465;
+  return host ? nodemailer.createTransport({ host, port, secure: port === 465, requireTLS: port !== 465, auth: { user: from, pass: pw } })
+    : nodemailer.createTransport({ service: 'gmail', auth: { user: from, pass: pw.replace(/\s+/g, '') } });
+}
+function recipients(cfg, onlyTo) {
+  const from = String(cfg.from || '').trim(), to = onlyTo ? [onlyTo] : arr(cfg.emails).map((e) => String(e).trim()).filter((e) => /@/.test(e));
+  if (!from || !to.length) throw new Error('Set the sender email and at least one recipient in Master Control › Daily alerts email.');
+  return { from, to };
+}
+async function sendMonthly(force, onlyTo, month) {
+  const D = await load(), cfg = (D.masterConfig && D.masterConfig.digest) || {}, meta = admin.database().ref('tugwatch_meta/monthly');
+  if (!force && (cfg.on === false || cfg.monthly === false)) { await meta.update({ skipped: Date.now(), why: 'turned off' }); return { sent: false, why: 'turned off' }; }
+  const { from, to } = recipients(cfg, onlyTo);
+  const t = new Date(Date.now() + 5.5 * 3600e3); t.setUTCDate(1); t.setUTCMonth(t.getUTCMonth() - 1);
+  const m = month || t.toISOString().slice(0, 7), co = (arr(D.companies)[0] || {}).name || D.masterName || '';
+  const P = TWPack.monthly(D, m, { today: todayIST(), company: co });
+  const wb = XLSX.utils.book_new(), used = {};
+  P.sheets.forEach((sh) => { let n = String(sh.name).replace(/[\\/?*[\]:]/g, ' ').slice(0, 28), k = 2; const base = n; while (used[n.toLowerCase()]) n = base.slice(0, 25) + ' ' + k++; used[n.toLowerCase()] = 1; const ws = XLSX.utils.aoa_to_sheet(sh.rows); ws['!cols'] = (sh.rows[3] || sh.rows[0] || []).map(() => ({ wch: 18 })); XLSX.utils.book_append_sheet(wb, ws, n); });
+  const buf = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
+  await mailer(cfg).sendMail({ from: `TugWatch <${from}>`, to: to.join(', '), subject: `TugWatch monthly report — ${P.range.label}`, html: TWPack.monthlyHtml(P, co), attachments: [{ filename: `TugWatch_Monthly_${m}.xlsx`, content: buf }] });
+  await meta.set({ at: Date.now(), ok: true, to: to.length, month: m, test: !!force });
+  return { sent: true, to: to.length, month: m };
+}
+async function sendWeekly(force, onlyTo) {
+  const D = await load(), cfg = (D.masterConfig && D.masterConfig.digest) || {}, meta = admin.database().ref('tugwatch_meta/weekly');
+  if (!force && (cfg.on === false || cfg.weekly === false)) { await meta.update({ skipped: Date.now(), why: 'turned off' }); return { sent: false, why: 'turned off' }; }
+  const { from, to } = recipients(cfg, onlyTo), co = (arr(D.companies)[0] || {}).name || D.masterName || '';
+  const W = TWPack.weekly(D, todayIST(), {});
+  await mailer(cfg).sendMail({ from: `TugWatch <${from}>`, to: to.join(', '), subject: `TugWatch weekly summary — ${TWPack.fmt(W.from)} to ${TWPack.fmt(W.to)}`, html: TWPack.weeklyHtml(W, co) });
+  await meta.set({ at: Date.now(), ok: true, to: to.length, test: !!force });
+  return { sent: true, to: to.length };
+}
+const BIG = { ...OPTS, timeoutSeconds: 300, memory: '1GiB' };
+exports.monthlyReport = onSchedule({ ...BIG, schedule: '30 8 1 * *', timeZone: 'Asia/Kolkata' }, async () => {
+  try { await sendMonthly(false); } catch (e) { await admin.database().ref('tugwatch_meta/monthly').update({ error: String(e.message || e), at: Date.now(), ok: false }); throw e; }
+});
+exports.weeklySummary = onSchedule({ ...OPTS, schedule: '15 8 * * 1', timeZone: 'Asia/Kolkata' }, async () => {
+  try { await sendWeekly(false); } catch (e) { await admin.database().ref('tugwatch_meta/weekly').update({ error: String(e.message || e), at: Date.now(), ok: false }); throw e; }
+});
 exports.dailyDigest = onSchedule({ ...OPTS, schedule: '0 8 * * *', timeZone: 'Asia/Kolkata' }, async () => {
   try { await send(false); } catch (e) { await admin.database().ref('tugwatch_meta/digest').update({ error: String(e.message || e), at: Date.now(), ok: false }); throw e; }
 });
-exports.digestNow = onCall(OPTS, async (req) => {
+exports.digestNow = onCall(BIG, async (req) => {
   if (!req.auth) throw new HttpsError('unauthenticated', 'Please sign in again.');
   const r = (await admin.database().ref('tugwatch_roles/' + req.auth.uid).once('value')).val();
   if (!r || (r.role !== 'master' && r.role !== 'admin')) throw new HttpsError('permission-denied', 'Only Master / Admin can send the test email.');
-  try { return await send(true, req.data && req.data.to); } catch (e) { throw new HttpsError('failed-precondition', String(e.message || e)); }
+  const kind = req.data && req.data.kind;
+  try {
+    if (kind === 'monthly') return await sendMonthly(true, req.data.to, req.data.month);
+    if (kind === 'weekly') return await sendWeekly(true, req.data.to);
+    return await send(true, req.data && req.data.to);
+  } catch (e) { throw new HttpsError('failed-precondition', String(e.message || e)); }
 });
-exports._build = build; exports._html = html; /* used by the local test only */
+exports._build = build; exports._html = html; exports._pack = TWPack; /* used by the local test only */
