@@ -332,7 +332,7 @@ function twExtraSearch(q) {
 })();
 
 /* ───────────── 9. Text spilling out of cards (compliance pages and others) ───────────── */
-(function () { var st = document.createElement('style'); st.textContent = '#compliance-content .data-card{padding:14px 18px!important;overflow:hidden}#compliance-content .data-card *{max-width:100%;overflow-wrap:anywhere}.data-card td,.data-card th{overflow-wrap:anywhere}'; document.head.appendChild(st); })();
+(function () { var st = document.createElement('style'); st.textContent = '#compliance-content .data-card{padding:14px 18px!important;overflow:hidden}#compliance-content .data-card *{max-width:100%;overflow-wrap:anywhere}.data-card td,.data-card th{overflow-wrap:break-word;word-break:normal;hyphens:none}'; document.head.appendChild(st); })();
 
 /* ───────────── 10. Crew contract: edit before printing, any letterhead ───────────── */
 function twContractEdit(id, companyId, htmlOverride) {

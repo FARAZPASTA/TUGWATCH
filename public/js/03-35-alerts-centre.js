@@ -453,3 +453,85 @@ window.twAlStepRun = twAlStepRun;
   };
   setTimeout(tick, 8000); setInterval(tick, 10 * 60 * 1000);
 })();
+
+/* ───────────── 6. Tables: vessel names and dates stay on one line ───────────── */
+(function () {
+  var st = document.createElement('style'); st.textContent = 'td.tw-nw,th.tw-nw{white-space:nowrap!important}'; document.head.appendChild(st);
+  var RX = /^(VESSEL|VESSELS|ISSUED|ISSUE DATE|EXPIRES|EXPIRY|EXPIRY DATE|DATE|DUE|DUE DATE|VALID TILL|APPLIED ON|SAILING|NEXT DUE)$/i;
+  var busy = false;
+  var mark = function () {
+    busy = false;
+    var page = document.querySelector('.page.on'); if (!page) return;
+    page.querySelectorAll('table').forEach(function (t) {
+      var hr = t.tHead && t.tHead.rows[0]; if (!hr) return;
+      var cols = []; [].forEach.call(hr.cells, function (c, i) { if (RX.test(c.textContent.replace(/[▲▼↑↓⇅]/g, '').trim())) { cols.push(i); c.classList.add('tw-nw'); } });
+      if (!cols.length) return;
+      [].forEach.call(t.tBodies, function (b) { [].forEach.call(b.rows, function (r) { if (r.cells.length !== hr.cells.length) return; cols.forEach(function (i) { var c = r.cells[i]; if (c && !c.classList.contains('tw-nw') && c.textContent.trim().length <= 28) c.classList.add('tw-nw'); }); }); });
+    });
+  };
+  var start = function () {
+    var root = document.getElementById('content') || document.querySelector('.main') || document.body;
+    new MutationObserver(function () { if (!busy) { busy = true; setTimeout(mark, 120); } }).observe(root, { childList: true, subtree: true });
+    mark();
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();
+
+/* ───────────── 7. “Not applicable” for any required document (inland vessels etc.) ───────────── */
+(function () {
+  if (typeof twFolderStatus === 'function') {
+    var ofs = twFolderStatus;
+    twFolderStatus = window.twFolderStatus = function (v, cat) { if (v && v.critNA && v.critNA[cat]) return { s: 'na' }; return ofs.apply(this, arguments); };
+  }
+  if (typeof tvxRender !== 'function') return;
+  var o = tvxRender;
+  tvxRender = window.tvxRender = function () {
+    var r = o.apply(this, arguments);
+    try {
+      var host = document.getElementById('vault-content'), X = window.__tvx; if (!host || !X || !X.v) return r;
+      var v = (DB.vessels || []).filter(function (x) { return x && x.id === X.v; })[0]; if (!v) return r;
+      var req = {}; TVX_FOLDERS.forEach(function (f) { if (f[3] && !twIsCrit(f[0])) req[f[0]] = f[2]; });
+      host.querySelectorAll('.tvx-f[data-cat]').forEach(function (el) {
+        var c = el.getAttribute('data-cat'); if (!req[c] || !(v.critNA && v.critNA[c])) return;
+        el.classList.add('tvx-na'); var ct = el.querySelector('.ct'); if (ct) { ct.className = 'ct na'; ct.textContent = 'N/A'; ct.title = 'Not applicable to this vessel'; }
+      });
+      var cat = X.f && X.f[X.v], hd = host.querySelector('#tvx-main .tvx-hd');
+      if (!X.q && req[cat] && hd && !hd.querySelector('.tvx-na-btn')) {
+        var na = !!(v.critNA && v.critNA[cat]);
+        hd.insertAdjacentHTML('beforeend', '<button class="tvx-btn tvx-na-btn" onclick="twCritToggleNA(\'' + v.id + '\',\'' + cat + '\')" title="' + (na ? 'Ask for this document again' : 'This vessel does not need this document') + '">' + (na ? '↩ Needed again' : '🚫 Not applicable') + '</button>');
+        if (na) { var m = host.querySelector('#tvx-main .tvx-empty b'); if (m) m.textContent = 'Marked not applicable for ' + v.name; }
+      }
+    } catch (e) {}
+    return r;
+  };
+})();
+function twAlNA(vid) {
+  var v = (DB.vessels || []).filter(function (x) { return x && x.id === vid; })[0]; if (!v) return;
+  var old = document.getElementById('tw-al-na'); if (old) old.remove();
+  var rows = TVX_FOLDERS.filter(function (f) { return f[3]; }).map(function (f) {
+    var s = (v.critNA && v.critNA[f[0]]) ? 'na' : twFolderStatus(v, f[0]).s;
+    if (s !== 'miss' && s !== 'na') return '';
+    return '<label style="display:flex;gap:10px;align-items:center;padding:8px 10px;border:1px solid var(--b1);border-radius:10px;margin-bottom:6px;cursor:pointer"><input type="checkbox" data-k="' + f[0] + '"' + (s === 'na' ? ' checked' : '') + ' style="width:18px;height:18px;accent-color:#dc2626"><span style="font-size:16px">' + f[1] + '</span><b style="font-size:13px;flex:1">' + twEsc(f[2]) + '</b><small style="color:var(--t3)">' + (s === 'na' ? 'not applicable' : 'missing') + '</small></label>';
+  }).join('');
+  var m = document.createElement('div'); m.id = 'tw-al-na'; m.className = 'overlay on'; m.style.zIndex = 10075;
+  m.innerHTML = '<div class="modal" style="max-width:460px"><div class="modal-title">🚫 Not applicable — ' + twEsc(v.name) + '</div><div class="modal-sub">Tick the documents this vessel does not need (e.g. inland vessel). They stop showing as missing — in Alerts, the Vault, the Critical list and the daily email. Untick to ask for them again.</div>'
+    + (rows || '<div class="empty">Nothing missing ✓</div>')
+    + '<div class="modal-footer"><button class="btn btn-ghost" onclick="document.getElementById(\'tw-al-na\').remove()">Cancel</button><button class="btn btn-primary" id="tw-al-na-ok">Save</button></div></div>';
+  document.body.appendChild(m);
+  document.getElementById('tw-al-na-ok').onclick = function () {
+    v.critNA = v.critNA || {}; var ch = [];
+    m.querySelectorAll('input[data-k]').forEach(function (cb) { var k = cb.getAttribute('data-k'), was = !!v.critNA[k]; if (cb.checked) v.critNA[k] = true; else delete v.critNA[k]; if (was !== cb.checked) ch.push((cb.checked ? 'N/A: ' : 'needed again: ') + (TVX_FOLDERS.filter(function (f) { return f[0] === k; })[0] || [0, 0, k])[2]); });
+    saveDB(); try { TWSync.syncNow(['vessels']); } catch (e) {}
+    if (ch.length) audit('Documents for ' + v.name + ' — ' + ch.join(', '), 'var(--t3)');
+    m.remove(); renderAlertsCentre(); toast('Saved ✓', 'var(--ok)');
+  };
+}
+window.twAlNA = twAlNA;
+(function () {
+  var orow = twAlRow;
+  twAlRow = function (it) {
+    var h = orow(it);
+    if (it.kind === 'Missing document' && it.vid) h = h.replace('<div class="tal-act">', '<div class="tal-act"><button class="btn btn-outline btn-sm" onclick="twAlNA(\'' + it.vid + '\')" title="This vessel does not need some of these">🚫 Not applicable…</button>');
+    return h;
+  };
+})();
