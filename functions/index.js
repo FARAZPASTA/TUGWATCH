@@ -2,6 +2,7 @@
    dailyDigest  — every morning at 08:00 India time, emails the expiry summary
    monthlyReport — 1st of every month at 08:30: last month's fleet report, Excel attached
    weeklySummary — every Monday at 08:15: last week + the next 2 weeks
+   mailCompose  — "✉️ Prepare email" in the app: sends a message with attachments to registered addresses only
    digestNow    — "Send … now" buttons in Master Control (Master / Admin only)
    Nothing here changes your data; it only reads it and writes a small "last sent" note. */
 const { onSchedule } = require('firebase-functions/v2/scheduler');
@@ -171,6 +172,48 @@ exports.monthlyReport = onSchedule({ ...BIG, schedule: '30 8 1 * *', timeZone: '
 });
 exports.weeklySummary = onSchedule({ ...OPTS, schedule: '15 8 * * 1', timeZone: 'Asia/Kolkata' }, async () => {
   try { await sendWeekly(false); } catch (e) { await admin.database().ref('tugwatch_meta/weekly').update({ error: String(e.message || e), at: Date.now(), ok: false }); throw e; }
+});
+/* ✉️ Prepare email: only to addresses registered in TugWatch (team members, the master, daily-email list) */
+async function registeredEmails() {
+  const db = admin.database(), keys = ['masterEmail', 'users', 'dynamicAdmins', 'officeStaff', 'masterConfig'];
+  const v = await Promise.all(keys.map((k) => db.ref('tugwatch/' + k).once('value').then((x) => x.val())));
+  const out = new Set(), addE = (e) => { e = String(e || '').trim().toLowerCase(); if (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) out.add(e); };
+  addE(v[0]); [v[1], v[2], v[3]].forEach((l) => arr(l).forEach((u) => addE(u.email)));
+  const dg = (v[4] && v[4].digest) || {}; arr(dg.emails).forEach(addE); addE(dg.from);
+  return { list: out, cfg: dg };
+}
+const MAX_ATTACH = 22 * 1024 * 1024;
+exports.mailCompose = onCall({ ...BIG, timeoutSeconds: 300 }, async (req) => {
+  if (!req.auth) throw new HttpsError('unauthenticated', 'Please sign in again.');
+  const role = (await admin.database().ref('tugwatch_roles/' + req.auth.uid).once('value')).val();
+  if (!role) throw new HttpsError('permission-denied', 'Your account is not allowed to send email from TugWatch.');
+  const d = req.data || {}, R = await registeredEmails();
+  const to = arr(d.to).map((e) => String(e).trim().toLowerCase()).filter(Boolean);
+  if (!to.length) throw new HttpsError('invalid-argument', 'Choose at least one address.');
+  const bad = to.filter((e) => !R.list.has(e));
+  if (bad.length) throw new HttpsError('permission-denied', 'Only registered TugWatch addresses can receive this. Not registered: ' + bad.join(', '));
+  if (!R.cfg.from) throw new HttpsError('failed-precondition', 'Set up the sending mailbox first (Master Governance › Security › Daily alerts email).');
+  const files = arr(d.files).slice(0, 60), attachments = [], links = [];
+  let total = 0;
+  for (const f of files) {
+    const name = String(f.name || 'file').replace(/[\\/:*?"<>|]/g, '-').slice(0, 120);
+    try {
+      let buf;
+      if (/^data:/.test(f.data || '')) buf = Buffer.from(String(f.data).split(',')[1] || '', 'base64');
+      else if (/^https:\/\/(firebasestorage\.googleapis\.com|storage\.googleapis\.com)\/.*tugwatch/.test(f.url || '')) { const r = await fetch(String(f.url).split('#')[0]); if (!r.ok) throw new Error('HTTP ' + r.status); buf = Buffer.from(await r.arrayBuffer()); }
+      else { links.push({ name, url: '', why: 'not a TugWatch file' }); continue; }
+      if (total + buf.length > MAX_ATTACH) { links.push({ name, url: f.url || '', why: 'too large to attach' }); continue; }
+      total += buf.length; attachments.push({ filename: name, content: buf });
+    } catch (e) { links.push({ name, url: f.url || '', why: 'could not be read' }); }
+  }
+  const esc2 = (x) => String(x == null ? '' : x).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  const who = String(d.byName || role.name || role.username || 'TugWatch user');
+  const body = '<div style="font-family:system-ui,Segoe UI,Arial,sans-serif;font-size:14px;color:#0f172a;white-space:pre-wrap">' + esc2(d.body || '') + '</div>'
+    + (links.length ? '<p style="font-size:13px;margin-top:16px"><b>Not attached (open the link):</b><br>' + links.map((l) => esc2(l.name) + ' — ' + esc2(l.why) + (l.url ? ' — <a href="' + esc2(l.url) + '">open</a>' : '')).join('<br>') + '</p>' : '')
+    + '<p style="font-size:11px;color:#94a3b8;margin-top:18px">Prepared in TugWatch by ' + esc2(who) + '</p>';
+  await mailer(R.cfg).sendMail({ from: `TugWatch <${R.cfg.from}>`, to: to.join(', '), replyTo: d.replyTo && R.list.has(String(d.replyTo).toLowerCase()) ? d.replyTo : undefined, subject: String(d.subject || 'From TugWatch').slice(0, 200), html: body, attachments });
+  await admin.database().ref('tugwatch_meta/mails').push({ at: Date.now(), by: who, to: to.join(', '), subject: String(d.subject || '').slice(0, 200), files: attachments.length, links: links.length, bytes: total });
+  return { sent: true, to: to.length, attached: attachments.length, linked: links.length, bytes: total };
 });
 exports.dailyDigest = onSchedule({ ...OPTS, schedule: '0 8 * * *', timeZone: 'Asia/Kolkata' }, async () => {
   try { await send(false); } catch (e) { await admin.database().ref('tugwatch_meta/digest').update({ error: String(e.message || e), at: Date.now(), ok: false }); throw e; }
