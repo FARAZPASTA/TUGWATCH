@@ -64,7 +64,9 @@ function twDigestTest() {
     if (x.j && x.j.result && x.j.result.sent) { toast('Test email sent to ' + x.j.result.to + ' address(es) ✓', 'var(--ok)'); twDigestCard(); return; }
     var msg = (x.j && x.j.error && x.j.error.message) || ('HTTP ' + x.r.status);
     if (x.r.status === 404) msg = 'The cloud part is not set up yet. Run SETUP_DAILY_EMAIL.command once on your Mac.';
+    var raw = msg;
     if (/Invalid login|535|Username and Password|authentication/i.test(msg)) msg = (c.smtpHost ? 'The mail server refused the password for ' + c.from + '. Check the mailbox password (for Titan: also turn on “third-party apps” in Titan webmail › Settings) and run SETUP_DAILY_EMAIL.command again to enter it.' : 'Gmail refused the app password. Create a new App Password for ' + c.from + ' and run SETUP_DAILY_EMAIL.command again.');
+    if (raw !== msg) msg += '\n\nRun SETUP_DAILY_EMAIL.command from the newest update folder — it now checks the password with Gmail before saving it.\n\n(Server said: ' + String(raw).slice(0, 200) + ')';
     uiAlert('Test email not sent:\n\n' + msg);
   }).catch(function (e) { done(); uiAlert('Test email not sent:\n\n' + (e && e.message || e) + '\n\nIf the cloud part is not set up yet, run SETUP_DAILY_EMAIL.command once.'); });
 }
