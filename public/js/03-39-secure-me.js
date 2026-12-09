@@ -70,3 +70,34 @@ window.twSecureMe = twSecureMe;
     return r;
   };
 })();
+
+/* Sign-in: wait for the cloud connection before checking the password (pressing Sign In right after
+   the page opened skipped the secure check and said "Invalid user ID or password" for a new password),
+   and ignore a second press while the first is still running. */
+(function () {
+  if (typeof doLogin !== 'function') return;
+  var o = doLogin, busy = false;
+  doLogin = window.doLogin = async function () {
+    if (busy) return; busy = true;
+    try {
+      if (navigator.onLine !== false && !(window.TWAuth && TWAuth.ready())) {
+        var btn = document.getElementById('login-btn'); if (btn) { btn.textContent = 'Connecting…'; btn.disabled = true; }
+        var t0 = Date.now();
+        while (!(window.TWAuth && TWAuth.ready()) && Date.now() - t0 < 12000) await new Promise(function (r) { setTimeout(r, 200); });
+        if (btn) { btn.textContent = 'Sign In'; btn.disabled = false; }
+      }
+      return await o.apply(this, arguments);
+    } finally { busy = false; }
+  };
+})();
+/* one secure-login creation at a time per person (several at once made duplicate logins) */
+(function () {
+  if (!window.TWAuth || !TWAuth.provision) return;
+  var op = TWAuth.provision, running = {};
+  TWAuth.provision = function (u, p, role, opts) {
+    var k = TWAuth.norm(u) + (opts && opts.self ? ':self' : '');
+    if (running[k]) return running[k];
+    running[k] = op.apply(this, arguments).then(function (r) { delete running[k]; return r; }, function (e) { delete running[k]; throw e; });
+    return running[k];
+  };
+})();

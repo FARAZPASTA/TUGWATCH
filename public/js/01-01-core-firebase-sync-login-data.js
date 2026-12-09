@@ -2408,12 +2408,16 @@ var TWAuth = (function () {
     uniqueAccounts().forEach(function (a) {
       if (!isPlain(a.password)) return;
       chain = chain.then(function () {
-        return provision(a.username, a.password, a.role === 'admin' ? 'admin' : 'staff').then(function () {
+        /* signed in themselves already (no reset by an admin since): only drop the old stored password — never replace their login */
+        return lookup(a.username).catch(function () { return null; }).then(function (l) {
+          if (l && l.uid && !a.secureLogin) { stripStoredPassword(a.username); changed = true; return; }
+          return provision(a.username, a.password, a.role === 'admin' ? 'admin' : 'staff').then(function () {
           stripStoredPassword(a.username); changed = true;
           try { audit('🔐 Secure login created for @' + norm(a.username), 'var(--ok)'); } catch (e) {}
         }).catch(function (e) {
           if (e && e.code === 'auth/weak-password') { a.securityNote = 'Password too short — set a new one (min 6 characters)'; changed = true; }
           else console.warn('Secure login for ' + a.username + ' failed:', e && (e.code || e.message));
+        });
         });
       });
     });
