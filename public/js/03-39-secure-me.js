@@ -101,3 +101,64 @@ window.twSecureMe = twSecureMe;
     return running[k];
   };
 })();
+
+/* After adding a person (or setting a new password) in Team Directory: a countdown until their
+   secure login is ready, so you know exactly when they can sign in. */
+function twLoginCountdown(username, pw) {
+  var u = TWAuth.norm(username), key = TWAuth.keyOf(username), start = Date.now(), LIMIT = 45;
+  var old = document.getElementById('tw-lcd'); if (old) old.remove();
+  var m = document.createElement('div'); m.id = 'tw-lcd'; m.className = 'overlay on'; m.style.zIndex = 10096;
+  m.innerHTML = '<div class="modal" style="max-width:420px;text-align:center"><div class="modal-title">🔐 Creating the secure login for @' + twEsc(u) + '</div>'
+    + '<div style="position:relative;width:120px;height:120px;margin:16px auto"><svg width="120" height="120" style="transform:rotate(-90deg)"><circle cx="60" cy="60" r="52" fill="none" stroke="var(--b2)" stroke-width="10"/><circle id="tw-lcd-arc" cx="60" cy="60" r="52" fill="none" stroke="#1877f2" stroke-width="10" stroke-linecap="round" stroke-dasharray="326.7" stroke-dashoffset="0" style="transition:stroke-dashoffset 1s linear"/></svg>'
+    + '<div id="tw-lcd-n" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:800">' + LIMIT + '</div></div>'
+    + '<div id="tw-lcd-msg" style="font-size:13px;color:var(--t2);min-height:40px">Please keep this page open — they can sign in when this turns green.</div>'
+    + '<div class="modal-footer" style="justify-content:center"><button class="btn btn-ghost" id="tw-lcd-x">Close</button></div></div>';
+  document.body.appendChild(m);
+  var done = false, iv, close = function () { clearInterval(iv); m.remove(); };
+  document.getElementById('tw-lcd-x').onclick = close;
+  var msg = function (h, c) { var e = document.getElementById('tw-lcd-msg'); if (e) { e.innerHTML = h; e.style.color = c || 'var(--t2)'; } };
+  var finish = function (ok, h) {
+    done = true; clearInterval(iv);
+    var arc = document.getElementById('tw-lcd-arc'), n = document.getElementById('tw-lcd-n');
+    if (arc) { arc.style.stroke = ok ? '#16a34a' : '#dc2626'; arc.style.strokeDashoffset = '0'; }
+    if (n) n.textContent = ok ? '✓' : '!';
+    msg(h, ok ? 'var(--ok)' : 'var(--err)');
+    var x = document.getElementById('tw-lcd-x'); if (x) x.textContent = ok ? 'Done' : 'Close';
+    try { renderSecurityCenter(); } catch (e) {} try { renderUnifiedAccountsTable(); } catch (e) {}
+  };
+  /* problems we can see straight away */
+  if (String(pw || '').length < 6) return finish(false, 'The password is shorter than 6 characters — secure sign-in refuses it. Edit @' + twEsc(u) + ' and set a longer one.');
+  if (!(FB_AUTH && FB_AUTH.currentUser)) return finish(false, 'This computer is not using secure sign-in, so it cannot create logins for others. Use <b>🔐 Secure my login now</b> (Master Governance › Security) first, then save @' + twEsc(u) + ' again.');
+  try { TWAuth.scheduleReconcile(0); } catch (e) {}
+  var tick = 0;
+  iv = setInterval(function () {
+    if (done) return;
+    tick++;
+    var left = Math.max(0, LIMIT - tick), arc = document.getElementById('tw-lcd-arc'), n = document.getElementById('tw-lcd-n');
+    if (n) n.textContent = left; if (arc) arc.style.strokeDashoffset = String(326.7 * (1 - left / LIMIT));
+    if (tick % 8 === 0) { try { TWAuth.scheduleReconcile(0); } catch (e) {} }
+    FB_DB.ref('tugwatch_logins/' + key).once('value').then(function (s) {
+      var l = s.val(); if (done) return;
+      if (l && l.uid && (+l.updatedAt || 0) >= start - 3000) finish(true, '✅ Ready. <b>@' + twEsc(u) + '</b> can sign in now with the password you set. At the first sign-in they will be asked to choose their own.');
+    }).catch(function () {});
+    if (!left && !done) {
+      var acc = [].concat(DB.accounts || [], DB.dynamicAdmins || [], DB.users || []).filter(function (a) { return a && TWAuth.norm(a.username) === u; })[0];
+      finish(false, acc && acc.securityNote ? twEsc(acc.securityNote) : 'Not ready yet. Check the internet, keep TugWatch open on this computer for a minute and look at the Team Directory — or save @' + twEsc(u) + ' again. (Before Stage 2 they can still sign in now with this password.)');
+    }
+  }, 1000);
+}
+window.twLoginCountdown = twLoginCountdown;
+(function () {
+  if (typeof saveUnifiedAccountModal !== 'function') return;
+  var o = saveUnifiedAccountModal;
+  saveUnifiedAccountModal = window.saveUnifiedAccountModal = async function () {
+    var un = String((document.getElementById('acc-user') || {}).value || '').trim(), pw = String((document.getElementById('acc-pass') || {}).value || '').trim();
+    var res = await o.apply(this, arguments);
+    try {
+      var saved = un && [].concat(DB.accounts || []).some(function (a) { return a && TWAuth.norm(a.username) === TWAuth.norm(un); });
+      var closed = !(document.getElementById('m-unified-account-modal') || { classList: { contains: function () { return false; } } }).classList.contains('on');
+      if (saved && closed && pw && TWAuth.isPlain(pw)) twLoginCountdown(un, pw);
+    } catch (e) { console.warn('login countdown', e); }
+    return res;
+  };
+})();
