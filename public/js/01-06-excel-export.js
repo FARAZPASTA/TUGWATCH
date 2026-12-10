@@ -315,11 +315,18 @@ const FI_CONFIG = {
 };
 
 function parseMins(timeStr) {
-  // "09:10" → 9.167 hours
-  if (!timeStr || !timeStr.includes(':')) return 0;
-  const [h, m] = timeStr.split(':').map(Number);
-  return h + m / 60;
+  // "09:10" → 9.167 hours; "7.5" → 7.5
+  return twHrs(timeStr);
 }
+/* running hours as written: "7:40" (h:mm) or 7.67 (decimal) → decimal hours */
+function twHrs(x) {
+  if (x == null || x === '') return 0;
+  if (typeof x === 'number') return isFinite(x) ? x : 0;
+  var s = String(x).trim(), m = s.match(/^(\d+)\s*:\s*(\d{1,2})$/);
+  if (m) return +m[1] + (+m[2]) / 60;
+  var n = parseFloat(s); return isNaN(n) ? 0 : n;
+}
+window.twHrs = twHrs;
 
 function getPrevDate(dateStr) {
   const d = new Date(dateStr + 'T00:00:00');
@@ -1730,7 +1737,7 @@ function checkRunningHoursAlerts() {
         (DB.hsd[key].trips||[]).forEach(function(t) {
           var ph = parseFloat(t.me && t.me.port_hrs) || 0;
           var sh = parseFloat(t.me && t.me.stbd_hrs) || 0;
-          var mh = parseFloat(t.me && t.me.hrs) || 0;
+          var mh = twHrs(t.me && t.me.hrs) || 0;
           totalHours += Math.max(ph+sh, mh);
         });
       }
@@ -1823,7 +1830,7 @@ function renderHSDCompare() {
     var totalDG = entry.trips.reduce(function(a,t){ return a+(t.dg?t.dg.cons:0); }, 0);
     var portME  = entry.trips.reduce(function(a,t){ return a+(t.me&&t.me.port_hrs?parseFloat(t.me.port_hrs)||0:0); }, 0);
     var stbdME  = entry.trips.reduce(function(a,t){ return a+(t.me&&t.me.stbd_hrs?parseFloat(t.me.stbd_hrs)||0:0); }, 0);
-    var totalHrs = portME + stbdME || entry.trips.reduce(function(a,t){ return a+(parseFloat(t.me&&t.me.hrs)||0); },0);
+    var totalHrs = portME + stbdME || entry.trips.reduce(function(a,t){ return a+(twHrs(t.me&&t.me.hrs)||0); },0);
     var lph = totalHrs > 0 ? (totalME/totalHrs).toFixed(1) : '—';
     var hp = v.hp || '—';
     var closing = entry.trips.length ? entry.trips[entry.trips.length-1].hsd.close : 0;

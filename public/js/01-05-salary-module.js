@@ -2585,7 +2585,7 @@ function vesselDailyRunHours(vid) {
     e.trips.forEach(function(t){
       var ph=(t.me&&t.me.port_hrs)?parseFloat(t.me.port_hrs)||0:0;
       var sh=(t.me&&t.me.stbd_hrs)?parseFloat(t.me.stbd_hrs)||0:0;
-      var mh=(t.me&&t.me.hrs)?parseFloat(t.me.hrs)||0:0;
+      var mh=(t.me&&t.me.hrs)?twHrs(t.me.hrs)||0:0;
       hrs += Math.max(ph+sh, mh);
     });
     days[d] = (days[d]||0) + hrs;
@@ -6611,7 +6611,7 @@ function computeVesselFuelStats(vid) {
       me  += (t.hsd && t.hsd.cons) ? Number(t.hsd.cons)||0 : 0;
       var ph = (t.me && t.me.port_hrs) ? parseFloat(t.me.port_hrs)||0 : 0;
       var sh = (t.me && t.me.stbd_hrs) ? parseFloat(t.me.stbd_hrs)||0 : 0;
-      var mh = (t.me && t.me.hrs) ? parseFloat(t.me.hrs)||0 : 0;
+      var mh = (t.me && t.me.hrs) ? twHrs(t.me.hrs)||0 : 0;
       hrs += Math.max(ph+sh, mh);
     });
     if (hrs > 0 && me > 0) samples.push({ date:date, lph: me/hrs });

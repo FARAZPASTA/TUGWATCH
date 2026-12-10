@@ -823,7 +823,7 @@ window.openManualJSONInputModal = openManualJSONInputModal;
    Web: tells PCs left open for days that a new version is live (reload).
    Android/iOS app: tells the phone a newer app build is available.
 ══════════════════════════════════════════════════════════════ */
-var TW_APP_VERSION = '9.32.4';
+var TW_APP_VERSION = '9.33.0';
 window.TW_APP_VERSION = TW_APP_VERSION;
 function twIsNativeApp() { try { return !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()); } catch(e) { return false; } }
 function twVerNum(v) { return String(v || '0').split('.').map(function(x){ return parseInt(x, 10) || 0; }).reduce(function(a, n){ return a * 1000 + n; }, 0); }
@@ -1461,8 +1461,8 @@ function generateDailyWhatsAppText() {
   entry.trips.forEach(function(t, idx) {
     var meCons = (t.me && parseFloat(t.me.cons)) || 0;
     var dgCons = (t.dg && parseFloat(t.dg.cons)) || 0;
-    var meHrs = (t.me && parseFloat(t.me.hrs)) || 0;
-    var dgHrs = (t.dg && parseFloat(t.dg.hrs)) || 0;
+    var meHrs = (t.me && twHrs(t.me.hrs)) || 0;
+    var dgHrs = (t.dg && twHrs(t.dg.hrs)) || 0;
 
     totMeCons += meCons;
     totDgCons += dgCons;
@@ -1622,8 +1622,8 @@ function runPeriodAggregation() {
             totTrips++;
             totMe += (t.me && parseFloat(t.me.cons)) || 0;
             totDg += (t.dg && parseFloat(t.dg.cons)) || 0;
-            totMeHrs += (t.me && parseFloat(t.me.hrs)) || 0;
-            totDgHrs += (t.dg && parseFloat(t.dg.hrs)) || 0;
+            totMeHrs += (t.me && twHrs(t.me.hrs)) || 0;
+            totDgHrs += (t.dg && twHrs(t.dg.hrs)) || 0;
             if (t.hsd) totRecv += (parseFloat(t.hsd.recv) || 0);
           });
           daySet[d] = true;
