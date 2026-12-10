@@ -89,6 +89,12 @@ function build(D, ahead) {
   /* open deficiencies: critical ones, or open longer than the set days */
   const defDays = +((cfg.alertCfg || {}).defDays) || 14, defs = [];
   arr(D.defs).forEach((d) => { if (/clos|done|rectif|complete/i.test(d.status || '')) return; const age = d.date ? -daysTo(d.date) : 0, crit = /crit|high/i.test(d.sev || ''); if (crit || age >= defDays) defs.push({ what: String(d.desc || 'Deficiency').slice(0, 100), who: vname(d.vessel), age, crit }); });
+  /* HSD daily log missing for yesterday (vessels that use the log) */
+  const hsdMiss = [];
+  { const y = new Date(Date.now() + 5.5 * 3600e3 - 864e5).toISOString().slice(0, 10), cut30 = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10), H = D.hsd || {};
+    const has = {}, used = {};
+    Object.keys(H).forEach((k) => { const e = H[k] || {}, n = Array.isArray(e.trips) ? e.trips.filter(Boolean).length : 0; if (!e.vessel || !n) return; if (e.date >= cut30) used[e.vessel] = 1; if (e.date === y) has[e.vessel] = 1; });
+    Object.keys(used).forEach((vid) => { if (!has[vid]) hsdMiss.push({ who: vname(vid), date: y }); }); }
   /* received in the last day (good news) */
   const got = [];
   [['ndcRecords', 'NDC', 'ndcNo'], ['portClearances', 'Port clearance', 'pcNo'], ['voyagePermissions', 'Voyage permission', 'permNo'], ['surveyApplications', 'Survey', '']].forEach(([col, label, no]) => arr(D[col]).forEach((r) => {
@@ -100,7 +106,7 @@ function build(D, ahead) {
   const today = todayIST(), acks = arr(D.alertAcks).filter((a) => a.until === 'done' || String(a.until || '') >= today);
   const snoozed = (i) => acks.some((a) => a.who === i.who && a.what && (String(a.what).toUpperCase().indexOf(String(i.what).toUpperCase()) >= 0 || String(i.what).toUpperCase().indexOf(String(a.what).toUpperCase().replace(/ (EXPIRES|EXPIRED|DUE).*$/, '')) >= 0));
   const live = uniq.filter((i) => !snoozed(i));
-  return { expired: live.filter((i) => i.n < 0), soon: live.filter((i) => i.n >= 0), missing, apps, defs, got, snoozedCount: uniq.length - live.length };
+  return { expired: live.filter((i) => i.n < 0), soon: live.filter((i) => i.n >= 0), missing, apps, defs, got, hsdMiss, snoozedCount: uniq.length - live.length };
 }
 function html(r, ahead, company) {
   const row = (i, bad) => `<tr><td style="padding:6px 8px;border-bottom:1px solid #eee"><b>${esc(i.what)}</b>${i.note ? ' <span style="color:#2563eb">(' + esc(i.note) + ')</span>' : ''}</td><td style="padding:6px 8px;border-bottom:1px solid #eee">${esc(i.who)}</td><td style="padding:6px 8px;border-bottom:1px solid #eee;white-space:nowrap">${fmt(i.date)}</td><td style="padding:6px 8px;border-bottom:1px solid #eee;white-space:nowrap;color:${bad ? '#b91c1c' : i.n <= 7 ? '#c2410c' : '#334155'};font-weight:700">${bad ? 'Expired ' + -i.n + ' d ago' : i.n === 0 ? 'Today' : i.n + ' days'}</td></tr>`;
@@ -111,9 +117,10 @@ function html(r, ahead, company) {
   const td = 'padding:6px 8px;border-bottom:1px solid #eee';
   const defsH = (r.defs || []).length ? `<h3 style="margin:18px 0 6px;color:#b45309">Open deficiencies (${r.defs.length})</h3><table style="border-collapse:collapse;width:100%;font-size:13px">${r.defs.map((d) => `<tr><td style="${td}"><b>${d.crit ? '⚠ ' : ''}${esc(d.what)}</b></td><td style="${td}">${esc(d.who)}</td><td style="${td};white-space:nowrap">open ${d.age} d</td></tr>`).join('')}</table>` : '';
   const gotH = (r.got || []).length ? `<h3 style="margin:18px 0 6px;color:#15803d">Received since yesterday (${r.got.length})</h3><table style="border-collapse:collapse;width:100%;font-size:13px">${r.got.map((g) => `<tr><td style="${td}"><b>✅ ${esc(g.what)}</b></td><td style="${td}">${esc(g.who)}</td></tr>`).join('')}</table>` : '';
+  const hsdH = (r.hsdMiss || []).length ? `<h3 style="margin:18px 0 6px;color:#b45309">HSD daily log missing (${r.hsdMiss.length})</h3><p style="font-size:13px;margin:4px 0">${r.hsdMiss.map((m) => esc(m.who) + ' — ' + fmt(m.date)).join('<br>')}</p>` : '';
   const snz = r.snoozedCount ? `<p style="font-size:12px;color:#64748b">${r.snoozedCount} item(s) snoozed or marked handled in TugWatch are not listed.</p>` : '';
   const none = !r.expired.length && !r.soon.length && !r.missing.length && !(r.apps || []).length && !(r.defs || []).length ? `<p style="font-size:14px">✅ Nothing expired, nothing due in the next ${ahead} days, nothing missing.</p>` : '';
-  return `<div style="font-family:system-ui,Segoe UI,Arial,sans-serif;max-width:720px;color:#0f172a"><div style="background:#0B2545;color:#fff;padding:14px 18px;border-radius:10px 10px 0 0"><b style="font-size:16px">TugWatch — daily alerts</b><div style="font-size:12px;opacity:.8">${esc(company || '')} · ${fmt(todayIST())}</div></div><div style="border:1px solid #e2e8f0;border-top:none;padding:6px 18px 18px;border-radius:0 0 10px 10px">${none}${table('Expired', r.expired, true, '#b91c1c')}${apps}${gotH}${table('Due in the next ' + ahead + ' days', r.soon, false, '#c2410c')}${miss}${defsH}${snz}<p style="margin-top:18px"><a href="https://tugwatch.saarvin.in" style="background:#1877f2;color:#fff;padding:9px 14px;border-radius:8px;text-decoration:none;font-weight:700">Open TugWatch</a></p><div style="font-size:11px;color:#94a3b8">Sent automatically every morning. Change who receives it in Master Control › Daily expiry email.</div></div></div>`;
+  return `<div style="font-family:system-ui,Segoe UI,Arial,sans-serif;max-width:720px;color:#0f172a"><div style="background:#0B2545;color:#fff;padding:14px 18px;border-radius:10px 10px 0 0"><b style="font-size:16px">TugWatch — daily alerts</b><div style="font-size:12px;opacity:.8">${esc(company || '')} · ${fmt(todayIST())}</div></div><div style="border:1px solid #e2e8f0;border-top:none;padding:6px 18px 18px;border-radius:0 0 10px 10px">${none}${table('Expired', r.expired, true, '#b91c1c')}${apps}${gotH}${table('Due in the next ' + ahead + ' days', r.soon, false, '#c2410c')}${miss}${hsdH}${defsH}${snz}<p style="margin-top:18px"><a href="https://tugwatch.saarvin.in" style="background:#1877f2;color:#fff;padding:9px 14px;border-radius:8px;text-decoration:none;font-weight:700">Open TugWatch</a></p><div style="font-size:11px;color:#94a3b8">Sent automatically every morning. Change who receives it in Master Control › Daily expiry email.</div></div></div>`;
 }
 async function send(force, onlyTo) {
   const D = await load(), cfg = (D.masterConfig && D.masterConfig.digest) || {};
