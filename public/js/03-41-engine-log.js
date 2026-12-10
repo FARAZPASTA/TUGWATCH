@@ -433,3 +433,28 @@ function twEngCopyTrip(date, vid, tid) {
   (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(function () { toast('Copied — paste it in WhatsApp', 'var(--ok)'); }, function () { uiAlert(txt); });
 }
 window.twEngCopyTrip = twEngCopyTrip;
+
+/* the old “Add Trip” form: show the date it will be saved under, and let it be changed (back-dated trips) */
+(function () {
+  if (typeof openHSDModal !== 'function') return;
+  var o = openHSDModal;
+  openHSDModal = window.openHSDModal = function () {
+    var r = o.apply(this, arguments);
+    try {
+      var m = document.getElementById('m-hsd'), page = document.getElementById('hsd-date');
+      if (m && page) {
+        if (!page.value) page.value = today();
+        var box = m.querySelector('#h-date-box');
+        if (!box) {
+          var v = m.querySelector('#h-vessel'), fg = v && (v.closest('.fr3') || v.closest('.fr2') || v.closest('.fg'));
+          var html = '<div id="h-date-box" class="fg" style="background:#eef5ff;border:1px solid #bfdbfe;border-radius:10px;padding:8px 10px;margin-bottom:10px"><label class="fl">📅 Date of this trip (change it for a back-dated entry)</label><input type="date" class="fi" id="h-date-pick" style="max-width:200px;font-weight:700"></div>';
+          if (fg) fg.insertAdjacentHTML('beforebegin', html); else (m.querySelector('.modal') || m).insertAdjacentHTML('afterbegin', html);
+          m.querySelector('#h-date-pick').addEventListener('change', function () { page.value = this.value || today(); try { renderHSD(); } catch (e) {} });
+        }
+        m.querySelector('#h-date-pick').value = page.value;
+        m.querySelector('#h-date-pick').max = today();
+      }
+    } catch (e) { console.warn(e); }
+    return r;
+  };
+})();
