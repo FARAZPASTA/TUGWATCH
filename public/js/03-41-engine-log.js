@@ -16,16 +16,16 @@
   var num = function (x) { var n = parseFloat(String(x == null ? '' : x).replace(/,/g, '').replace(/[^0-9.\-]/g, '')); return isNaN(n) ? 0 : n; };
   /* "05:10" "5.10" "0510" "5:10" → minutes since midnight */
   function tmin(s) {
-    s = String(s || '').trim(); var m = s.match(/^(\d{1,2})\s*[:.]\s*(\d{2})$/) || s.match(/^(\d{2})(\d{2})$/);
+    s = String(s || '').trim(); var m = s.match(/^(\d{1,3})\s*[:.;\/]\s*(\d{2})$/) || s.match(/^(\d{2})(\d{2})$/);
     if (!m) return null; var h = +m[1], mi = +m[2]; if (h > 24 || mi > 59) return null; return (h % 24) * 60 + mi;
   }
   function tstr(m) { return m == null ? '' : pad(Math.floor(m / 60) % 24) + ':' + pad(m % 60); }
-  function span(p) { var a = tmin(p[0]), b = tmin(p[1]); if (a == null || b == null) return 0; var d = b - a; if (d <= 0) d += 1440; return d; }
+  function span(p) { var a = tmin(p[0]), b = tmin(p[1]); if (a == null || b == null || a === b) return 0; var d = b - a; if (d <= 0) d += 1440; return d; }
   function hm(mins) { mins = Math.round(mins || 0); return Math.floor(mins / 60) + ':' + pad(mins % 60); }
   /* their way of writing hours: "7.40" = 7 h 40 min; "8.2" = 8 h 20 min; "7:40" too */
   function hoursTyped(s) {
     s = String(s == null ? '' : s).trim(); if (!s) return null;
-    var m = s.match(/^(\d+)\s*[.:]\s*(\d{1,2})$/); if (m) { var mi = m[2].length === 1 ? +m[2] * 10 : +m[2]; return mi < 60 ? +m[1] * 60 + mi : Math.round(parseFloat(s) * 60); }
+    var m = s.match(/^(\d+)\s*[.:,;]\s*(\d{1,2})$/); if (m) { var mi = m[2].length === 1 ? +m[2] * 10 : +m[2]; return mi < 60 ? +m[1] * 60 + mi : Math.round(parseFloat(s) * 60); }
     var n = parseFloat(s); return isNaN(n) ? null : Math.round(n * 60);
   }
   var norm = function (s) { return String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); };
@@ -41,6 +41,20 @@
     return y + '-' + pad(mo) + '-' + pad(d);
   }
 
+  /* every time in a line: 14:30  14.30  10;12  16:00/16:24  15/33  0015  016:22 */
+  var TIME_RE = /(?:^|[^\d.])(\d{1,3}\s*[:.;\/]\s*\d{2})(?![\d])|(?:^|[^\d.:])(\d{4})(?![\d.:])/g;
+  function timesIn(l) {
+    var out = [], m; TIME_RE.lastIndex = 0;
+    while ((m = TIME_RE.exec(l))) { var t = (m[1] || m[2]).replace(/\s+/g, ''); if (tmin(t) != null) out.push(t); }
+    return out;
+  }
+  /* a written total: "10.15 Minutes" = 10 h 15; "00 :18 Minutes"; "25 Minutes" = 25 min; "13.40 HOURSE"; "06 hours" */
+  function totalIn(str) {
+    var m = String(str || '').match(/(\d+\s*[.:,;]\s*\d{1,2}|\d+)\s*(MIN\w*|HOU?RS?E?|HRS?)?/i); if (!m) return null;
+    var v = m[1].replace(/\s+/g, '');
+    if (/^\d+$/.test(v) && m[2] && /^MIN/i.test(m[2]) && +v > 0 && +v < 60) return '0:' + pad(+v);
+    return v;
+  }
   /* ───────────── parse one WhatsApp report ───────────── */
   function parseOne(text) {
     var lines = String(text || '').replace(/\r/g, '').split('\n').map(function (l) { return l.replace(/ /g, ' ').trim(); });
@@ -50,27 +64,45 @@
     lines.forEach(function (l, i) {
       if (!l || /^[-_=*]{4,}$/.test(l)) return;
       var U = l.toUpperCase();
-      if (!E.date) { var d = isoDate(l); if (d) { E.date = d; var rest = l.replace(/^\D*\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4}\.?\s*/, '').trim(); if (rest) E.status = rest.replace(/\s*,\s*/g, ', '); return; } }
-      var times = l.match(/\b\d{1,2}[:.]\d{2}\b/g) || [];
+      if (!E.date) { var d = isoDate(l); if (d) { E.date = d; var rest = l.replace(/^\D*\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4}\.?\s*/, '').trim(); rest = rest.replace(/^[\s,.\-–]+|[\s,.\-–]+$/g, ''); if (rest) E.status = rest.replace(/\s*,\s*/g, ', '); return; } }
+      var times = timesIn(l);
+      var lead = /^[\[(]?\s*\d/.test(l);
       /* section headers */
-      if (/^M\s*\/?\s*E\b/.test(U) && /START/.test(U)) { section = 'me'; if (times.length >= 2) E.mePeriods.push([times[0], times[1]]); return; }
-      if (/^D\s*\.?\s*G\b/.test(U) && !/READ|REDING|RDG|CONSUM|HOUR/.test(U)) { section = 'dg'; if (times.length >= 2) E.dgPeriods.push([times[0], times[1]]); return; }
-      if (/LIGHTING/.test(U)) { section = 'dg'; return; }
+      if (section !== 'cons' && /^M\s*\/?\s*E\b/.test(U) && !/READ|REDING|RDG|CONSUM|TOTAL|SIDE/.test(U) && (/START/.test(U) || /^M\s*\/?\s*E\W*(RUNNING)?\W*$/.test(U))) { section = 'me'; if (times.length >= 2) E.mePeriods.push([times[0], times[1]]); return; }
+      if (section !== 'cons' && /^D\s*\.?\s*G\b/.test(U) && !/READ|REDING|RDG|CONSUM|HOUR|TOTAL|SIDE/.test(U)) { section = 'dg'; if (times.length >= 2) E.dgPeriods.push([times[0], times[1]]); if (!E.vesselName && /FOR\s/.test(U)) E.status = (E.status ? E.status + ', ' : '') + l.replace(/^D\s*\.?\s*G\W*/i, ''); return; }
+      if (/LIGHTING/.test(U)) { section = 'dg'; if (times.length >= 2) E.dgPeriods.push([times[0], times[1]]); return; }
+      if (/^DIESEL\s*CONSUM/.test(U)) { section = 'cons'; return; }
       if (/^START\b/.test(U)) return;
       /* time pairs inside a section */
-      if (times.length >= 2 && /^[\d\s:.]+$/.test(l) && section) { (section === 'me' ? E.mePeriods : E.dgPeriods).push([times[0], times[1]]); return; }
-      if (times.length >= 2 && /^[\d\s:.\-–to]+$/i.test(l) && section) { (section === 'me' ? E.mePeriods : E.dgPeriods).push([times[0], times[1]]); return; }
+      if (times.length >= 2 && lead && (section === 'me' || section === 'dg')) { (section === 'me' ? E.mePeriods : E.dgPeriods).push([times[0], times[1]]); if (/[A-Z]{3}/.test(U)) E.remarks = (E.remarks ? E.remarks + '; ' : '') + l.replace(/[\[\]]/g, '').trim(); return; }
+      if (lead && times.length === 1 && /^\s*\d{1,3}\s*[:.;\/]\s*\d{2}\W*$/.test(l) && (section === 'me' || section === 'dg')) return;
       /* key lines */
       if (/PURPOSE/.test(U)) { E.purpose = val(l); section = ''; return; }
       if (/LOCATION/.test(U)) { E.location = val(l); section = ''; return; }
-      if (/^VESSEL\b/.test(U)) { var vn = val(l); if (fleetMatch(vn)) E.vesselName = vn; else E.assisted = vn; section = ''; return; }
-      if (/TOTAL\s*RUNNING/.test(U) && /M\s*\/?\s*E/.test(U)) { E.meTotalTyped = (l.match(/(\d+[.:]\d+|\d+)\s*(HOURS?|HRS?)?\s*$/i) || [])[1]; section = ''; return; }
-      if (/^P\s*\.?\s*D\s*\.?\s*G/.test(U)) { var mp = l.match(/(\d+[.:]?\d*)/); E.pdgTyped = mp ? mp[1] : ''; var mt = l.match(/TOTAL\s*RUNNING\D*(\d+[.:]?\d*)/i); if (mt) E.dgTotalTyped = mt[1]; section = ''; return; }
-      if (/^S\s*\.?\s*D\s*\.?\s*G/.test(U)) { var ms = l.match(/D\s*\.?\s*G\W*(\d+[.:]?\d*)/i); E.sdgTyped = ms ? ms[1] : ''; var mt2 = l.match(/TOTAL\s*RUNNING\D*(\d+[.:]?\d*)/i); if (mt2) E.dgTotalTyped = mt2[1]; section = ''; return; }
-      var lastNum = function () { var m = l.match(/(\d[\d,]*\.?\d*)\s*(L|LTRS?|LITRES?|LITERS?|LITER|HRS?|HOURS?)?\.?\s*$/i); return m ? num(m[1]) : null; };
+      if (/^VESSEL\b/.test(U)) {
+        var vn = val(l).replace(/[,\s]+$/, ''), parts = vn.split(/\bVESSEL\b/i);
+        if (parts.length > 1) { E.vesselName = parts[0].trim(); var as = parts.slice(1).join(' ').replace(/^[\sNn]{0,3}[-–—:]*\s*/, '').replace(/^N\b\W*/i, '').replace(/[,\s\-]+$/, '').trim(); if (as) E.assisted = as; }
+        else if (fleetMatch(vn)) E.vesselName = vn; else if (vn) E.assisted = (E.assisted ? E.assisted + ', ' : '') + vn;
+        section = ''; return;
+      }
+      if (!E.vesselName && l.length < 20 && fleetMatch(l) && !times.length) { E.vesselName = l; section = ''; return; }
+      if (/TOTAL\s*RUNNING/.test(U) && !/^[PS]\s*\.?\s*D\s*\.?\s*G/.test(U)) {
+        var after = l.replace(/^.*?RUNNING(\s*HOU?RS?E?)?/i, '');
+        if (/^M\s*\/?\s*E/.test(U) || (section === 'me' && !/D\s*\.?\s*G/.test(U))) E.meTotalTyped = totalIn(after);
+        else if (/D\s*\.?\s*G/.test(U) || section === 'dg') E.dgTotalTyped = totalIn(after);
+        section = ''; return;
+      }
+      if (/^P\s*\.?\s*D\s*\.?\s*G\s*\+\s*S/.test(U)) { var mb = l.match(/RUNNING(\s*HOU?RS?E?)?(.*)$/i); E.dgTotalTyped = totalIn(mb ? mb[2] : l.replace(/^[^\d]*/, '')); section = ''; return; }
+      if (/^P\s*\.?\s*D\s*\.?\s*G/.test(U)) { var pa = l.replace(/^P\s*\.?\s*D\s*\.?\s*G\W*/i, ''), pt = pa.split(/TOTAL/i); E.pdgTyped = /RUNNING/i.test(pt[0]) ? totalIn(pt[0].replace(/^.*?RUNNING(\s*HOU?RS?E?)?/i, '')) : totalIn(pt[0]); if (pt[1]) { E.dgTotalTyped = totalIn(pt[1].replace(/^.*?RUNNING(\s*HOU?RS?E?)?/i, '')); if (E.pdgTyped == null) E.pdgTyped = E.dgTotalTyped; } section = ''; return; }
+      if (/^S\s*\.?\s*D\s*\.?\s*G/.test(U)) { var sa = l.replace(/^S\s*\.?\s*D\s*\.?\s*G\W*/i, ''), st = sa.split(/TOTAL/i); E.sdgTyped = /RUNNING/i.test(st[0]) ? totalIn(st[0].replace(/^.*?RUNNING(\s*HOU?RS?E?)?/i, '')) : totalIn(st[0]); if (st[1]) { E.dgTotalTyped = totalIn(st[1].replace(/^.*?RUNNING(\s*HOU?RS?E?)?/i, '')); if (E.sdgTyped == null) E.sdgTyped = hm(Math.max(0, (hoursTyped(E.dgTotalTyped) || 0) - (hoursTyped(E.pdgTyped) || 0))); } section = ''; return; }
+      if (/^TOTAL\s*RUNNING/.test(U.replace(/^\W+/, ''))) { E.dgTotalTyped = totalIn(l.replace(/^.*?RUNNING(\s*HOU?RS?E?)?/i, '')); section = ''; return; }
+      var lastNum = function () { var t = l.replace(/[^0-9]*$/, ''), m = t.match(/(\d[\d,]*\.?\d*)$/); return m ? num(m[1]) : null; };
       if (/READ|REDING|RDG/.test(U)) {
-        var isME = /^M\s*\/?\s*E/.test(U), isDG = /^D\s*\.?\s*G/.test(U), side = /\bP\b|\bP-|PORT|P\s*-\s*SA?IDE|-\s*P\s*-/.test(U.replace(/^M\s*\/?\s*E|^D\s*\.?\s*G/, '')) ? 'P' : /\bS\b|STB|STAR|S\s*-\s*SA?IDE|-\s*S\s*-/.test(U.replace(/^M\s*\/?\s*E|^D\s*\.?\s*G/, '')) ? 'S' : '';
-        var v = lastNum(); if (v == null) return;
+        var isME = /^M\s*\/?\s*E/.test(U), isDG = /^D\s*\.?\s*G/.test(U);
+        if (isME) E._rd = 'me'; else if (isDG) E._rd = 'dg'; else if (E._rd === 'me') isME = true; else if (E._rd === 'dg') isDG = true;
+        var side0 = U.replace(/^M\s*\/?\s*E\W*|^D\s*\.?\s*G\W*/, ''), sideP = /^P\b|^P\W|PORT/.test(side0), sideS = /^S\b|^S\W|STB|STAR/.test(side0), side = sideP ? 'P' : sideS ? 'S' : /\bP\b|\bP-|PORT|P\s*-\s*SA?IDE|-\s*P\s*-/.test(side0) ? 'P' : /\bS\b|STB|STAR|S\s*-\s*SA?IDE|-\s*S\s*-/.test(side0) ? 'S' : '';
+        var rm = l.match(/R\w*D\w*NG\W*(\d[\d,]*(?:\.\d+)?)/i), v = rm ? num(rm[1]) : lastNum(); if (v == null) return;
+        if (/PROBLEM|FAULT|DEFECT/i.test(U)) E.remarks = (E.remarks ? E.remarks + '; ' : '') + (isME ? 'M/E ' : 'D.G ') + side + ' meter: ' + (l.match(/\(([^)]*)\)/) || [, 'problem'])[1];
         if (isME && side === 'P') E.mePr = v; else if (isME && side === 'S') E.meSr = v; else if (isDG && side === 'P') E.dgPr = v; else if (isDG && side === 'S') E.dgSr = v;
         section = ''; return;
       }
@@ -78,48 +110,82 @@
         var c = lastNum(); if (c == null) return;
         if (/TOTAL/.test(U)) E.totalTyped = c; else if (/^M\s*\/?\s*E/.test(U)) E.meCons = c; else if (/^D\s*\.?\s*G/.test(U)) E.dgCons = c; section = ''; return;
       }
-      if (/OPENING/.test(U)) { E.open = lastNum(); section = ''; return; }
+      if (section === 'cons') {
+        if (/^M\s*\/?\s*E/.test(U)) { E.meCons = lastNum(); return; }
+        if (/^D\s*\.?\s*G/.test(U)) { E.dgCons = lastNum(); return; }
+        if (/^TOTAL/.test(U)) { E.totalTyped = lastNum(); section = ''; return; }
+      }
+      if (/OPE?NING/.test(U)) { E.open = lastNum(); section = ''; return; }
       if (/R[EI]+C[EI]+V|RECV|RECEIV|RCVD/.test(U)) { E.recv = lastNum() || 0; section = ''; return; }
       if (/CLOSING/.test(U)) { E.close = lastNum(); section = ''; return; }
       if (/^[A-Z ]{1,10}=\s*[\d.]+/.test(U)) { E.extra = (E.extra ? E.extra + ' ' : '') + l; return; }
+      if (/^\[?\s*HM\s*[-=]/.test(U)) { var hmv = U.match(/HM\s*[-=]\s*([\d.]+)/), hma = U.match(/HMA\s*[-=]\s*([\d.]+)/); E.extra = (E.extra ? E.extra + ' ' : '') + (hmv ? 'HM=' + hmv[1].replace(/\.$/, '') : '') + (hma ? ' HMA=' + hma[1].replace(/\.$/, '') : ''); return; }
       /* the route line: several “TO” */
-      if (!E.route && (U.match(/\bTO\b/g) || []).length >= 1 && !/:/.test(l) && i < 6) { E.route = l.replace(/\s+/g, ' '); return; }
+      if (!E.route && (U.match(/\bTO\b/g) || []).length >= 1 && !/:/.test(l) && i < 6) { E.route = l.replace(/\s+/g, ' ').replace(/[,\s]+$/, ''); return; }
+      if (E.date && !E.vesselName && !times.length && /[A-Z]{3}/.test(U) && !/DIESEL\s*REQ/.test(U)) { var tx = l.replace(/[,\s]+$/, ''); if (E.route) E.route += ' ' + tx; else E.status = (E.status ? E.status + ', ' : '') + tx; return; }
+      if (/DIESEL\s*REQ/.test(U)) { E.remarks = (E.remarks ? E.remarks + '; ' : '') + 'Diesel requirement raised'; return; }
     });
     return finish(E);
   }
   /* totals + checks */
   function finish(E) {
     var v = fleetMatch(E.vesselName); E.vid = v ? v.id : (E.vid || '');
+    var uniq = function (arr) { var seen = {}; return arr.filter(function (p) { var k = tmin(p[0]) + '-' + tmin(p[1]); if (seen[k]) return false; seen[k] = 1; return true; }); };
+    E.mePeriods = uniq(E.mePeriods); E.dgPeriods = uniq(E.dgPeriods);
     E.meMin = E.mePeriods.reduce(function (a, p) { return a + span(p); }, 0);
     E.dgMin = E.dgPeriods.reduce(function (a, p) { return a + span(p); }, 0);
-    var tME = hoursTyped(E.meTotalTyped), tP = hoursTyped(E.pdgTyped), tS = hoursTyped(E.sdgTyped);
+    var tME = hoursTyped(E.meTotalTyped), tP = hoursTyped(E.pdgTyped), tS = hoursTyped(E.sdgTyped), tT = hoursTyped(E.dgTotalTyped);
+    E.dgSplit = tP != null || tS != null;
+    if (tP == null && tS == null && tT != null) tP = tT;
+    delete E._rd;
     if (!E.mePeriods.length && tME != null) E.meMin = tME;
     if (!E.dgPeriods.length && (tP != null || tS != null)) E.dgMin = (tP || 0) + (tS || 0);
-    E.pdgMin = tP != null ? tP : E.dgMin; E.sdgMin = tS || 0;
+    E.pdgMin = tP != null ? tP : Math.max(0, E.dgMin - (tS || 0)); E.sdgMin = tS || 0;
     var W = E.warnings = [];
+    var pv = E.vid && E.date ? sameDayPrev(E) || prevDay(E.vid, E.date) : null, nearPv = pv && (pv.date === E.date || pv.date === dayBefore(E.date));
+    if (nearPv && tME != null && E.mePeriods.length && Math.abs(tME - E.meMin) > 2) {
+      var ds = [['mePr'], ['meSr']].map(function (k) { return E[k] != null && pv[k] != null ? (E[k] - pv[k]) * 60 : null; }).filter(function (x) { return x != null && x >= 0; });
+      if (ds.length) { var mm = Math.max.apply(null, ds); if (Math.abs(mm - tME) + 15 < Math.abs(mm - E.meMin)) { E.fixes = (E.fixes || []).concat('M/E hours taken as the written ' + hm(tME) + ' (the start/stop times add up to ' + hm(E.meMin) + ', the hour meters agree with ' + hm(tME) + ')'); E.meTimes = E.meMin; E.meMin = tME; } }
+    }
     if (!E.date) W.push('no date');
     if (!E.vid) W.push('vessel not recognised' + (E.vesselName ? ' (' + E.vesselName + ')' : ''));
-    if (tME != null && E.mePeriods.length && Math.abs(tME - E.meMin) > 2) W.push('M/E total written ' + hm(tME) + ' but the times add up to ' + hm(E.meMin));
+    if (tME != null && E.mePeriods.length && E.meTimes == null && Math.abs(tME - E.meMin) > 2) W.push('M/E total written ' + hm(tME) + ' but the times add up to ' + hm(E.meMin));
     var tDG = (tP || 0) + (tS || 0);
     if ((tP != null || tS != null) && E.dgPeriods.length && Math.abs(tDG - E.dgMin) > 2) W.push('D.G total written ' + hm(tDG) + ' but the times add up to ' + hm(E.dgMin));
     E.meCons = num(E.meCons); E.dgCons = num(E.dgCons); E.total = E.meCons + E.dgCons;
     if (E.totalTyped != null && Math.abs(E.totalTyped - E.total) > 0.5) W.push('total consumption written ' + E.totalTyped + ' L but M/E + D.G = ' + E.total + ' L');
     E.recv = num(E.recv);
+    /* many reports write the opening AFTER the fuel came in: opening − consumption = closing */
+    if (E.recv > 0 && E.open != null && E.close != null && Math.abs(E.open + E.recv - E.total - E.close) > 0.5 && Math.abs(E.open - E.total - E.close) <= 0.5) {
+      E.openWritten = E.open; E.open = E.open - E.recv; E.fixes = (E.fixes || []).concat('opening ' + E.openWritten + ' L already included the ' + E.recv + ' L received; opening taken as ' + E.open + ' L');
+    }
     if (E.open != null && E.close != null) { var exp = E.open + E.recv - E.total; if (Math.abs(exp - E.close) > 0.5) W.push('closing written ' + E.close + ' L but opening + received − consumption = ' + exp + ' L'); }
     else if (E.open != null && E.close == null) E.close = E.open + E.recv - E.total;
     /* against the previous saved day */
-    var prev = E.vid && E.date ? prevDay(E.vid, E.date) : null;
+    var prev = E.vid && E.date ? sameDayPrev(E) || prevDay(E.vid, E.date) : null;
     if (prev) {
       if (E.open != null && prev.close != null && Math.abs(prev.close - E.open) > 0.5) W.push('opening ' + E.open + ' L ≠ closing of ' + fmtDate(prev.date) + ' (' + prev.close + ' L)');
+      var near = prev.date === E.date || prev.date === dayBefore(E.date);
       [['mePr', 'M/E P', E.meMin], ['meSr', 'M/E S', E.meMin], ['dgPr', 'D.G P', E.pdgMin], ['dgSr', 'D.G S', E.sdgMin]].forEach(function (k) {
         if (E[k[0]] == null || prev[k[0]] == null) return;
         var d = E[k[0]] - prev[k[0]];
         if (d < -0.05) W.push(k[1] + ' hour meter went DOWN (' + prev[k[0]] + ' → ' + E[k[0]] + ')');
-        else if (prev.date === dayBefore(E.date) && Math.abs(d * 60 - k[2]) > 45) W.push(k[1] + ' hour meter moved ' + (Math.round(d * 10) / 10) + ' h but the times say ' + hm(k[2]));
+        else if (near && (k[0].indexOf('dg') !== 0 || E.dgSplit) && Math.abs(d * 60 - k[2]) > 45) W.push(k[1] + ' hour meter moved ' + (Math.round(d * 10) / 10) + ' h but the times say ' + hm(k[2]));
       });
+      /* no P/S split written for the generators: compare both meters together */
+      if (near && !E.dgSplit && E.dgPr != null && E.dgSr != null && prev.dgPr != null && prev.dgSr != null) {
+        var dd = (E.dgPr - prev.dgPr) + (E.dgSr - prev.dgSr);
+        if (dd >= -0.05 && Math.abs(dd * 60 - E.dgMin) > 45) W.push('D.G hour meters moved ' + (Math.round(dd * 10) / 10) + ' h but the times say ' + hm(E.dgMin));
+      }
     }
     E.dup = E.vid && E.date ? isDup(E) : false;
     return E;
+  }
+  /* a second report for the same day follows on from the first one */
+  function sameDayPrev(E) {
+    var e = DB.hsd && DB.hsd[E.date + '_' + E.vid], t = e && (e.trips || []).filter(Boolean); if (!t || !t.length || isDup(E)) return null;
+    var last = t[t.length - 1], me = last.me || {}, dg = last.dg || {}, h = last.hsd || {}, n = function (x) { return x == null || x === '' || isNaN(x) || +x <= 0 ? null : +x; };
+    return { date: E.date, close: h.close != null && h.close !== '' ? +h.close : null, mePr: n(me.pr), meSr: n(me.sr), dgPr: n(dg.pr), dgSr: n(dg.sr) };
   }
   function dayBefore(d) { return new Date(Date.parse(d + 'T00:00:00Z') - 864e5).toISOString().slice(0, 10); }
   function prevDay(vid, date) {
@@ -156,10 +222,11 @@
   }
   /* ───────────── save as an HSD trip ───────────── */
   function toTrip(E) {
+    E.mePeriods = (E.mePeriods || []).filter(function (p) { return span(p) > 0; }); E.dgPeriods = (E.dgPeriods || []).filter(function (p) { return span(p) > 0; });
     var legs = String(E.route || '').split(/\s+TO\s+/i).map(function (s) { return s.trim(); }).filter(Boolean);
     return meta({
       id: uid(), src: 'daily-log', loc: E.location || '', spt: legs[0] || '', ept: legs[legs.length - 1] || '', job: E.purpose || '',
-      route: E.route || '', status: E.status || '', assisted: E.assisted || '', extra: E.extra || '', remarks: E.remarks || '',
+      route: E.route || '', status: E.status || '', assisted: E.assisted || '', extra: E.extra || '', remarks: [E.remarks].concat(E.fixes || []).filter(Boolean).join('; '),
       me: { st: E.mePeriods[0] ? tstr(tmin(E.mePeriods[0][0])) : '', sp: E.mePeriods.length ? tstr(tmin(E.mePeriods[E.mePeriods.length - 1][1])) : '', hrs: hm(E.meMin), cons: E.meCons || 0, pr: E.mePr || 0, sr: E.meSr || 0, prpm: 0, srpm: 0,
         periods: E.mePeriods.map(function (p) { return { s: tstr(tmin(p[0])), e: tstr(tmin(p[1])) }; }) },
       dg: { periods: E.dgPeriods.map(function (p) { return { s: tstr(tmin(p[0])), e: tstr(tmin(p[1])) }; }), hrs: hm(E.dgMin), phrs: hm(E.pdgMin), shrs: hm(E.sdgMin), cons: E.dgCons || 0, pr: E.dgPr || 0, sr: E.dgSr || 0 },
