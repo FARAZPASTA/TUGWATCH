@@ -37,7 +37,7 @@ function fmt(d) { const x = new Date(String(d).slice(0, 10) + 'T00:00:00Z'); ret
 const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
 
 async function load() {
-  const db = admin.database(), keys = ['vessels', 'certs', 'crew', 'vehicles', 'masterConfig', 'masterName', 'ndcRecords', 'portClearances', 'voyagePermissions', 'surveyApplications', 'defs', 'maint', 'certCatalog', 'alertAcks', 'voyages', 'hsd', 'bunkerReceipts', 'rhManualEntries', 'crewMovements', 'expenses', 'invoices', 'salaries', 'drydocks', 'companies'];
+  const db = admin.database(), keys = ['vessels', 'certs', 'crew', 'vehicles', 'masterConfig', 'masterName', 'ndcRecords', 'portClearances', 'voyagePermissions', 'surveyApplications', 'defs', 'maint', 'certCatalog', 'alertAcks', 'voyages', 'hsd', 'bunkerReceipts', 'rhManualEntries', 'crewMovements', 'expenses', 'invoices', 'salaries', 'drydocks', 'companies', 'swachhSagar'];
   const snaps = await Promise.all(keys.map((k) => db.ref('tugwatch/' + k).once('value')));
   const D = {}; keys.forEach((k, i) => (D[k] = snaps[i].val())); return D;
 }
@@ -86,6 +86,16 @@ function build(D, ahead) {
   });
   /* maintenance due */
   arr(D.maint).forEach((m) => { if (m.next && !/cancel/i.test(m.status || '')) add(m.next, (m.type || 'Maintenance') + (m.desc ? ' — ' + String(m.desc).slice(0, 60) : ''), vname(m.vessel), 'Maintenance'); });
+  /* Swachh Sagar monthly uploads (fuel consumption, single-use plastic) — same rule as the Alerts page */
+  { const sc = cfg.swachh || {}; if (sc.on !== false) {
+    const dueDay = Math.min(28, +sc.dueDay || 10), skip = sc.skip || {}, done = D.swachhSagar || {}, t0 = todayIST();
+    const pad = (n) => String(n).padStart(2, '0'), prev = (ym) => { let y = +ym.slice(0, 4), m = +ym.slice(5, 7) - 1; if (m < 1) { m = 12; y--; } return y + '-' + pad(m); };
+    const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const months = [prev(t0.slice(0, 7))]; const p2 = prev(months[0]); if (sc.since && p2 >= sc.since) months.unshift(p2);
+    months.forEach((ym) => { const nm = +ym.slice(5) === 12 ? (+ym.slice(0, 4) + 1) + '-01' : ym.slice(0, 4) + '-' + pad(+ym.slice(5) + 1), due = nm + '-' + pad(dueDay);
+      vessels.forEach((v) => { if (!v || !v.id || skip[v.id]) return; [['fuel', 'fuel consumption data'], ['sup', 'single-use plastic data']].forEach(([ty, label]) => {
+        if (!done[v.id + '_' + ym + '_' + ty]) add(due, 'Swachh Sagar — upload ' + label + ' for ' + MON[+ym.slice(5) - 1] + ' ' + ym.slice(0, 4), v.name, 'Swachh Sagar'); }); }); });
+  } }
   /* open deficiencies: critical ones, or open longer than the set days */
   const defDays = +((cfg.alertCfg || {}).defDays) || 14, defs = [];
   arr(D.defs).forEach((d) => { if (/clos|done|rectif|complete/i.test(d.status || '')) return; const age = d.date ? -daysTo(d.date) : 0, crit = /crit|high/i.test(d.sev || ''); if (crit || age >= defDays) defs.push({ what: String(d.desc || 'Deficiency').slice(0, 100), who: vname(d.vessel), age, crit }); });
