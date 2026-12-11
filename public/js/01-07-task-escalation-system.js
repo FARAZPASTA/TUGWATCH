@@ -1668,9 +1668,10 @@ function renderRunningHours() {
     var cfg=DB.runningHoursConfig[v.id]||{};
     var interval=parseFloat(cfg.serviceInterval)||250;
     var lastHrs=parseFloat(cfg.lastServiceHrs)||0;
-    var keys=Object.keys(DB.hsd||{}).filter(function(k){return k.startsWith(v.id+'_');});
+    /* v9.37: fuel logs are stored as "date_vessel" and hours sit in trip.me.hrs ("7:40") — the old lookup found nothing */
+    var keys=Object.keys(DB.hsd||{}).filter(function(k){var e=DB.hsd[k];return e&&e.vessel===v.id;});
     var totalHrs=0;
-    keys.forEach(function(k){(DB.hsd[k].trips||[]).forEach(function(t){totalHrs+=(parseFloat(t.hrs)||0);});});
+    keys.forEach(function(k){(DB.hsd[k].trips||[]).forEach(function(t){if(!t)return;var h=t.me&&t.me.hrs!=null?t.me.hrs:t.hrs;totalHrs+=(typeof twHrs==='function'?twHrs(h):(parseFloat(h)||0));});});
     (DB.rhManualEntries||[]).filter(function(e){return e.vessel===v.id;}).forEach(function(e){totalHrs+=(parseFloat(e.hrs)||0);});
     var since=Math.max(0,totalHrs-lastHrs);
     var left=Math.max(0,interval-since);

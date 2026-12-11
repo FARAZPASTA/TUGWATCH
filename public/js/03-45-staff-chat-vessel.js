@@ -38,8 +38,8 @@
   st.textContent = '.tw-os-card{border:1px solid var(--b2);border-radius:14px;padding:14px;background:var(--bg1,#fff);display:flex;flex-direction:column;gap:10px}'
     + '.tw-os-top{display:flex;gap:12px;align-items:flex-start}.tw-os-name{font-size:14.5px;font-weight:800;color:var(--t1);line-height:1.25;word-break:normal;overflow-wrap:break-word}'
     + '.tw-os-role{font-size:12px;color:var(--accent);margin-top:2px}.tw-os-det{font-size:12px;color:var(--t2);line-height:1.7}.tw-os-det span{color:var(--t3)}'
-    + '.tw-os-act{display:flex;gap:6px;flex-wrap:wrap;border-top:1px solid var(--b1);padding-top:10px}.tw-os-act .btn{font-size:12px!important;padding:5px 10px!important}'
-    + '#office-staff-grid{grid-template-columns:repeat(auto-fill,minmax(300px,1fr))!important;gap:14px!important}';
+    + '.tw-os-act{display:flex;gap:5px;flex-wrap:nowrap;align-items:center;border-top:1px solid var(--b1);padding-top:10px}.tw-os-act .btn{font-size:12px!important;padding:5px 9px!important;white-space:nowrap;flex:0 0 auto}.tw-os-act [data-os-del]{margin-left:auto}'
+    + '#office-staff-grid{grid-template-columns:repeat(auto-fill,minmax(340px,1fr))!important;gap:14px!important}';
   document.head.appendChild(st);
 
   window.renderOfficeStaff = function () {
@@ -66,6 +66,8 @@
   window.twStaffDoc = function (i, type) {
     var s = list()[i]; if (!s) return; var data = type === 'govt' ? s.govtIdData : type === 'comp' ? s.compIdData : s.photo;
     if (!data) { toast('No file stored', 'var(--warn)'); return; }
+    var fname = (type === 'govt' ? s.govtIdFile : type === 'comp' ? s.compIdFile : 'Photo') || 'Document';
+    if (typeof twViewFile === 'function') { twViewFile(data, s.name + ' — ' + fname); return; }
     if (/^https?:/.test(data)) { window.open(data, '_blank'); return; }
     var w = window.open('', '_blank'); if (!w) { var a = document.createElement('a'); a.href = data; a.download = (type === 'govt' ? s.govtIdFile : s.compIdFile) || 'document'; a.click(); return; }
     w.document.write('<title>' + esc(s.name) + '</title><body style="margin:0;background:#111;display:flex;align-items:center;justify-content:center;min-height:100vh">' + (/^data:application\/pdf/.test(data) ? '<iframe src="' + data + '" style="width:100vw;height:100vh;border:0"></iframe>' : '<img src="' + data + '" style="max-width:98vw;max-height:98vh">') + '</body>');

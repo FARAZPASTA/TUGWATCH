@@ -16,10 +16,27 @@ function twGuessType(src, name) {
   var im = hint.match(/\.(webp|gif|bmp|svg)\b/); if (im) return 'image/' + im[1].replace('svg', 'svg+xml');
   return '';
 }
-function twToBlobUrl(src) {
+/* v9.37: files saved without a proper type ("application/octet-stream") made the browser download them
+   and leave the viewer blank. The real type is now read from the file's first bytes. */
+function twSniffType(buf) {
+  var b = new Uint8Array(buf || []), h = function (i) { return b[i]; };
+  if (h(0) === 0x25 && h(1) === 0x50 && h(2) === 0x44 && h(3) === 0x46) return 'application/pdf';
+  if (h(0) === 0xFF && h(1) === 0xD8) return 'image/jpeg';
+  if (h(0) === 0x89 && h(1) === 0x50 && h(2) === 0x4E && h(3) === 0x47) return 'image/png';
+  if (h(0) === 0x47 && h(1) === 0x49 && h(2) === 0x46) return 'image/gif';
+  if (h(0) === 0x52 && h(1) === 0x49 && h(2) === 0x46 && h(3) === 0x46 && h(8) === 0x57 && h(9) === 0x45) return 'image/webp';
+  return '';
+}
+function twToBlobUrl(src, wantType) {
   if (/^blob:/.test(src)) return Promise.resolve(src);
   return fetch(String(src).split('#')[0]).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.blob(); })
-    .then(function (b) { return URL.createObjectURL(b); });
+    .then(function (b) {
+      return b.slice(0, 16).arrayBuffer().then(function (head) {
+        var t = twSniffType(head) || wantType || (b.type && b.type !== 'application/octet-stream' ? b.type : '');
+        window.__twLastViewType = t;
+        return URL.createObjectURL(t && t !== b.type ? new Blob([b], { type: t }) : b);
+      });
+    });
 }
 function twViewFile(src, name) {
   if (!src) { toast('No file attached', 'var(--warn)'); return; }
@@ -41,7 +58,9 @@ function twViewFile(src, name) {
   document.getElementById('tw-vw-dl').onclick = function () {
     var a = document.createElement('a'); a.href = String(src).split('#')[0]; a.download = name; a.target = '_blank'; document.body.appendChild(a); a.click(); a.remove();
   };
-  twToBlobUrl(src).catch(function () { return String(src).split('#')[0]; }).then(function (url) {
+  window.__twLastViewType = '';
+  twToBlobUrl(src, type).catch(function () { return String(src).split('#')[0]; }).then(function (url) {
+    if (window.__twLastViewType) type = window.__twLastViewType;
     if (/^image\//.test(type)) {
       body.innerHTML = '<img src="' + url + '" style="max-width:100%;max-height:100%;object-fit:contain;background:#fff"/>';
     } else if (type === 'application/pdf' || !type) {
