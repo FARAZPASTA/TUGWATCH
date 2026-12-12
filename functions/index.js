@@ -4,6 +4,7 @@
    weeklySummary — every Monday at 08:15: last week + the next 2 weeks
    mailCompose  — "✉️ Prepare email" in the app: sends a message with attachments to registered addresses only
    digestNow    — "Send … now" buttons in Master Control (Master / Admin only)
+   nightlyBackup — every night at 02:30: full data copy to file storage, last 30 kept
    Nothing here changes your data; it only reads it and writes a small "last sent" note. */
 const { onSchedule } = require('firebase-functions/v2/scheduler');
 const { onCall, HttpsError } = require('firebase-functions/v2/https');
@@ -12,6 +13,7 @@ const admin = require('firebase-admin');
 const nodemailer = require('nodemailer');
 const XLSX = require('xlsx');
 const TWPack = require('./pack-core');
+const FuelCore = require('./fuel-core');
 admin.initializeApp();
 const GMAIL_PASS = defineSecret('DIGEST_GMAIL_PASS');
 const OPTS = { region: 'asia-south1', secrets: [GMAIL_PASS], timeoutSeconds: 120, memory: '512MiB' };
@@ -65,7 +67,7 @@ function build(D, ahead) {
       if (!hasMd && !hasCert) missing.push({ who: v.name, what: label });
     });
   });
-  arr(D.crew).forEach((m) => [['cexp', 'COC'], ['mexp', 'Medical'], ['pexp', 'Passport']].forEach(([k, l]) => add(m[k], l + ' — ' + (m.name || ''), m.vessel ? vname(m.vessel) : 'Crew', 'Crew')));
+  arr(D.crew).forEach((m) => [['cexp', 'COC'], ['mexp', 'Medical'], ['pexp', 'Passport'], ['cdcexp', 'CDC']].forEach(([k, l]) => add(m[k], l + ' — ' + (m.name || ''), m.vessel ? vname(m.vessel) : 'Crew', 'Crew')));
   arr(D.vehicles).forEach((v) => { const who = v.regNo || v.model || 'Vehicle'; [['rcExpiry', 'RC'], ['insExpiry', 'Insurance'], ['insuranceExpiry', 'Insurance'], ['pucExpiry', 'PUC'], ['fitExpiry', 'Fitness'], ['fitnessExpiry', 'Fitness']].forEach(([k, l]) => add(v[k], l, who, 'Vehicle')); });
   /* applications waiting (NDC / port clearance / voyage permission / survey) and validity of received ones */
   const apps = [];
@@ -93,18 +95,17 @@ function build(D, ahead) {
     const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     const months = [prev(t0.slice(0, 7))]; const p2 = prev(months[0]); if (sc.since && p2 >= sc.since) months.unshift(p2);
     months.forEach((ym) => { const nm = +ym.slice(5) === 12 ? (+ym.slice(0, 4) + 1) + '-01' : ym.slice(0, 4) + '-' + pad(+ym.slice(5) + 1), due = nm + '-' + pad(dueDay);
-      vessels.forEach((v) => { if (!v || !v.id || skip[v.id]) return; [['fuel', 'fuel consumption data'], ['sup', 'single-use plastic data']].forEach(([ty, label]) => {
+      vessels.forEach((v) => { if (!v || !v.id) return; if (sc.vessels ? !sc.vessels[v.id] : (!sc.chosen || skip[v.id])) return; [['fuel', 'fuel consumption data'], ['sup', 'single-use plastic data']].forEach(([ty, label]) => {
         if (!done[v.id + '_' + ym + '_' + ty]) add(due, 'Swachh Sagar — upload ' + label + ' for ' + MON[+ym.slice(5) - 1] + ' ' + ym.slice(0, 4), v.name, 'Swachh Sagar'); }); }); });
   } }
   /* open deficiencies: critical ones, or open longer than the set days */
   const defDays = +((cfg.alertCfg || {}).defDays) || 14, defs = [];
   arr(D.defs).forEach((d) => { if (/clos|done|rectif|complete/i.test(d.status || '')) return; const age = d.date ? -daysTo(d.date) : 0, crit = /crit|high/i.test(d.sev || ''); if (crit || age >= defDays) defs.push({ what: String(d.desc || 'Deficiency').slice(0, 100), who: vname(d.vessel), age, crit }); });
   /* HSD daily log missing for yesterday (vessels that use the log) */
-  const hsdMiss = [];
-  { const y = new Date(Date.now() + 5.5 * 3600e3 - 864e5).toISOString().slice(0, 10), cut30 = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10), H = D.hsd || {};
-    const has = {}, used = {};
-    Object.keys(H).forEach((k) => { const e = H[k] || {}, n = Array.isArray(e.trips) ? e.trips.filter(Boolean).length : 0; if (!e.vessel || !n) return; if (e.date >= cut30) used[e.vessel] = 1; if (e.date === y) has[e.vessel] = 1; });
-    Object.keys(used).forEach((vid) => { if (!has[vid]) hsdMiss.push({ who: vname(vid), date: y }); }); }
+  /* fuel logs not received (same rule and settings as the Alerts page) + fuel checks of the last 7 days */
+  const tIST = todayIST(), acked = (k) => arr(D.alertAcks).some((a) => a.id === k && (a.until === 'done' || String(a.until || '') >= tIST));
+  const hsdMiss = FuelCore.missing(D.hsd || {}, vessels, cfg.fuelLog || {}, tIST, null).filter((m) => !acked(m.key)).map((m) => ({ who: m.who, date: m.date }));
+  const fuelChk = (cfg.fuelCheck || {}).on === false ? [] : FuelCore.checks(D.hsd || {}, vessels, { today: tIST, lookback: 7, tolerance: +((cfg.fuelCheck || {}).tol) || 20 }).filter((c) => !acked(c.key));
   /* received in the last day (good news) */
   const got = [];
   [['ndcRecords', 'NDC', 'ndcNo'], ['portClearances', 'Port clearance', 'pcNo'], ['voyagePermissions', 'Voyage permission', 'permNo'], ['surveyApplications', 'Survey', '']].forEach(([col, label, no]) => arr(D[col]).forEach((r) => {
@@ -116,7 +117,7 @@ function build(D, ahead) {
   const today = todayIST(), acks = arr(D.alertAcks).filter((a) => a.until === 'done' || String(a.until || '') >= today);
   const snoozed = (i) => acks.some((a) => a.who === i.who && a.what && (String(a.what).toUpperCase().indexOf(String(i.what).toUpperCase()) >= 0 || String(i.what).toUpperCase().indexOf(String(a.what).toUpperCase().replace(/ (EXPIRES|EXPIRED|DUE).*$/, '')) >= 0));
   const live = uniq.filter((i) => !snoozed(i));
-  return { expired: live.filter((i) => i.n < 0), soon: live.filter((i) => i.n >= 0), missing, apps, defs, got, hsdMiss, snoozedCount: uniq.length - live.length };
+  return { expired: live.filter((i) => i.n < 0), soon: live.filter((i) => i.n >= 0), missing, apps, defs, got, hsdMiss, fuelChk, snoozedCount: uniq.length - live.length };
 }
 function html(r, ahead, company) {
   const row = (i, bad) => `<tr><td style="padding:6px 8px;border-bottom:1px solid #eee"><b>${esc(i.what)}</b>${i.note ? ' <span style="color:#2563eb">(' + esc(i.note) + ')</span>' : ''}</td><td style="padding:6px 8px;border-bottom:1px solid #eee">${esc(i.who)}</td><td style="padding:6px 8px;border-bottom:1px solid #eee;white-space:nowrap">${fmt(i.date)}</td><td style="padding:6px 8px;border-bottom:1px solid #eee;white-space:nowrap;color:${bad ? '#b91c1c' : i.n <= 7 ? '#c2410c' : '#334155'};font-weight:700">${bad ? 'Expired ' + -i.n + ' d ago' : i.n === 0 ? 'Today' : i.n + ' days'}</td></tr>`;
@@ -128,9 +129,10 @@ function html(r, ahead, company) {
   const defsH = (r.defs || []).length ? `<h3 style="margin:18px 0 6px;color:#b45309">Open deficiencies (${r.defs.length})</h3><table style="border-collapse:collapse;width:100%;font-size:13px">${r.defs.map((d) => `<tr><td style="${td}"><b>${d.crit ? '⚠ ' : ''}${esc(d.what)}</b></td><td style="${td}">${esc(d.who)}</td><td style="${td};white-space:nowrap">open ${d.age} d</td></tr>`).join('')}</table>` : '';
   const gotH = (r.got || []).length ? `<h3 style="margin:18px 0 6px;color:#15803d">Received since yesterday (${r.got.length})</h3><table style="border-collapse:collapse;width:100%;font-size:13px">${r.got.map((g) => `<tr><td style="${td}"><b>✅ ${esc(g.what)}</b></td><td style="${td}">${esc(g.who)}</td></tr>`).join('')}</table>` : '';
   const hsdH = (r.hsdMiss || []).length ? `<h3 style="margin:18px 0 6px;color:#b45309">HSD daily log missing (${r.hsdMiss.length})</h3><p style="font-size:13px;margin:4px 0">${r.hsdMiss.map((m) => esc(m.who) + ' — ' + fmt(m.date)).join('<br>')}</p>` : '';
+  const chkH = (r.fuelChk || []).length ? `<h3 style="margin:18px 0 6px;color:#be123c">⛽ Fuel checks — last 7 days (${r.fuelChk.length})</h3><table style="border-collapse:collapse;width:100%;font-size:13px">${r.fuelChk.map((c) => `<tr><td style="${td};width:120px"><b>${esc(c.who)}</b></td><td style="${td}">${esc(c.what)}</td></tr>`).join('')}</table>` : '';
   const snz = r.snoozedCount ? `<p style="font-size:12px;color:#64748b">${r.snoozedCount} item(s) snoozed or marked handled in TugWatch are not listed.</p>` : '';
   const none = !r.expired.length && !r.soon.length && !r.missing.length && !(r.apps || []).length && !(r.defs || []).length ? `<p style="font-size:14px">✅ Nothing expired, nothing due in the next ${ahead} days, nothing missing.</p>` : '';
-  return `<div style="font-family:system-ui,Segoe UI,Arial,sans-serif;max-width:720px;color:#0f172a"><div style="background:#0B2545;color:#fff;padding:14px 18px;border-radius:10px 10px 0 0"><b style="font-size:16px">TugWatch — daily alerts</b><div style="font-size:12px;opacity:.8">${esc(company || '')} · ${fmt(todayIST())}</div></div><div style="border:1px solid #e2e8f0;border-top:none;padding:6px 18px 18px;border-radius:0 0 10px 10px">${none}${table('Expired', r.expired, true, '#b91c1c')}${apps}${gotH}${table('Due in the next ' + ahead + ' days', r.soon, false, '#c2410c')}${miss}${hsdH}${defsH}${snz}<p style="margin-top:18px"><a href="https://tugwatch.saarvin.in" style="background:#1877f2;color:#fff;padding:9px 14px;border-radius:8px;text-decoration:none;font-weight:700">Open TugWatch</a></p><div style="font-size:11px;color:#94a3b8">Sent automatically every morning. Change who receives it in Master Control › Daily expiry email.</div></div></div>`;
+  return `<div style="font-family:system-ui,Segoe UI,Arial,sans-serif;max-width:720px;color:#0f172a"><div style="background:#0B2545;color:#fff;padding:14px 18px;border-radius:10px 10px 0 0"><b style="font-size:16px">TugWatch — daily alerts</b><div style="font-size:12px;opacity:.8">${esc(company || '')} · ${fmt(todayIST())}</div></div><div style="border:1px solid #e2e8f0;border-top:none;padding:6px 18px 18px;border-radius:0 0 10px 10px">${none}${table('Expired', r.expired, true, '#b91c1c')}${apps}${gotH}${table('Due in the next ' + ahead + ' days', r.soon, false, '#c2410c')}${miss}${hsdH}${chkH}${defsH}${snz}<p style="margin-top:18px"><a href="https://tugwatch.saarvin.in" style="background:#1877f2;color:#fff;padding:9px 14px;border-radius:8px;text-decoration:none;font-weight:700">Open TugWatch</a></p><div style="font-size:11px;color:#94a3b8">Sent automatically every morning. Change who receives it in Master Control › Daily expiry email.</div></div></div>`;
 }
 async function send(force, onlyTo) {
   const D = await load(), cfg = (D.masterConfig && D.masterConfig.digest) || {};
@@ -245,5 +247,24 @@ exports.digestNow = onCall(BIG, async (req) => {
     if (kind === 'weekly') return await sendWeekly(true, req.data.to);
     return await send(true, req.data && req.data.to);
   } catch (e) { throw new HttpsError('failed-precondition', String(e.message || e)); }
+});
+/* nightlyBackup — every night at 02:30 India time: a full copy of the TugWatch data is saved as a compressed file in
+   file storage (backups/auto/YYYY-MM-DD.json.gz). The last 30 nights are kept; older ones are deleted. The list (with a
+   download link) is written to tugwatch_backups_meta/auto, which only Master / Admin can read. */
+exports.nightlyBackup = onSchedule({ region: 'asia-south1', schedule: '30 2 * * *', timeZone: 'Asia/Kolkata', timeoutSeconds: 300, memory: '1GiB' }, async () => {
+  const zlib = require('zlib'), crypto = require('crypto');
+  const db = admin.database(), day = todayIST();
+  const data = (await db.ref('tugwatch').once('value')).val() || {};
+  const json = JSON.stringify({ app: 'TugWatch', kind: 'nightly-backup', at: new Date().toISOString(), data });
+  const gz = zlib.gzipSync(Buffer.from(json, 'utf8'));
+  const bucket = admin.storage().bucket(JSON.parse(process.env.FIREBASE_CONFIG || '{}').storageBucket || 'tugwatch.firebasestorage.app'), path = 'backups/auto/' + day + '.json.gz', token = crypto.randomUUID();
+  await bucket.file(path).save(gz, { contentType: 'application/gzip', resumable: false, metadata: { metadata: { firebaseStorageDownloadTokens: token } } });
+  const url = 'https://firebasestorage.googleapis.com/v0/b/' + bucket.name + '/o/' + encodeURIComponent(path) + '?alt=media&token=' + token;
+  const metaRef = db.ref('tugwatch_backups_meta/auto');
+  const list = (await metaRef.child('list').once('value')).val() || {};
+  list[day] = { at: Date.now(), path, url, bytes: gz.length, raw: json.length, sections: Object.keys(data).length };
+  const days = Object.keys(list).sort(), old = days.slice(0, Math.max(0, days.length - 30));
+  for (const d of old) { try { await bucket.file(list[d].path).delete({ ignoreNotFound: true }); } catch (e) {} delete list[d]; }
+  await metaRef.set({ list, last: list[day], ok: true });
 });
 exports._build = build; exports._html = html; exports._pack = TWPack; /* used by the local test only */
