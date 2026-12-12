@@ -240,6 +240,7 @@
     document.body.appendChild(w);
     if (only) { var s = slot(only); var t = w.querySelector('[data-k="' + (s[3] || s[2]) + '"]'); if (t) setTimeout(function () { t.focus(); }, 50); }
     $i('tw-cr-ids-ok').onclick = function () {
+      m = byId(id) || m;
       w.querySelectorAll('[data-k]').forEach(function (i) { m[i.dataset.k] = i.value.trim(); });
       m._edited_by = window.CU ? CU.name : ''; m._edited_ts = new Date().toLocaleString('en-IN');
       w.remove(); toast('Saved ✓', 'var(--ok)'); refresh(id);

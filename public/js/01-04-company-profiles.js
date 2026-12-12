@@ -1980,7 +1980,7 @@ function saveCompany() {
       if (existingEl && existingEl.value && (!fileEl || !fileEl.files || !fileEl.files[0])) {
         try {
           var existing = JSON.parse(decodeURIComponent(existingEl.value));
-          co.docs.push(existing);
+          if (!co.docs.some(function(d){ return d && existing && d.id && d.id === existing.id; })) co.docs.push(existing);
         } catch(e) {}
         return;
       }
