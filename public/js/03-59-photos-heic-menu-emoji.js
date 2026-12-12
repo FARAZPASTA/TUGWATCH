@@ -98,7 +98,7 @@ function twConvertSavedHeic(vid, idx, src, btn) {
     }).catch(function (e) {
       console.warn('convert saved HEIC', e);
       if (btn) { btn.disabled = false; btn.textContent = '🔄 Convert'; }
-      uiAlert('Could not convert this saved photo here (' + ((e && e.message) || 'error') + ').\n\nDelete it with the red x and upload the same photo again — new uploads are converted to JPG automatically.');
+      uiAlert('This saved iPhone photo cannot be converted from here: the cloud storage does not let the browser read a saved file back (' + ((e && e.message) || 'blocked') + ').\n\nDelete it with the red x and upload the same photo again from the phone or computer — new uploads are converted to JPG automatically.');
     });
 }
 window.twConvertSavedHeic = twConvertSavedHeic;
