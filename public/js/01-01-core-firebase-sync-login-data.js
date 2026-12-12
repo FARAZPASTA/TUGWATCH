@@ -2469,7 +2469,7 @@ var TWAuth = (function () {
       chain = chain.then(function () {
         /* signed in themselves already (no reset by an admin since): only drop the old stored password — never replace their login */
         return lookup(a.username).catch(function () { return null; }).then(function (l) {
-          if (l && l.uid && !a.secureLogin) { stripStoredPassword(a.username); changed = true; return; }
+          if (l && l.uid && !(+a.pwResetAt > (+l.updatedAt || 0))) { stripStoredPassword(a.username); changed = true; return; } /* 9.48: only a password an admin set AFTER the current login replaces it; an old password copied back by a stale device is just removed */
           return provision(a.username, a.password, a.role === 'admin' ? 'admin' : 'staff').then(function () {
           stripStoredPassword(a.username); changed = true;
           try { audit('🔐 Secure login created for @' + norm(a.username), 'var(--ok)'); } catch (e) {}
@@ -2506,8 +2506,8 @@ var TWAuth = (function () {
   }
 
   /* New-password tracking: every secure login starts "must change" until the person picks their own password */
-  function pwChanged(uid) { return timed(FB_DB.ref('tugwatch_pwchanged/' + uid).once('value'), 6000).then(function (s) { return !!s.val(); }); }
-  function markPwChanged(uid) { return FB_DB.ref('tugwatch_pwchanged/' + uid).set({ at: Date.now(), username: CU ? norm(CU.username) : '' }); }
+  function pwChanged(uid) { try { if (localStorage.getItem('tw_pwchg_' + uid) === '1') return Promise.resolve(true); } catch (e) {} return timed(FB_DB.ref('tugwatch_pwchanged/' + uid).once('value'), 6000).then(function (s) { var ok = !!s.val(); if (ok) try { localStorage.setItem('tw_pwchg_' + uid, '1'); } catch (e) {} return ok; }); }
+  function markPwChanged(uid) { try { localStorage.setItem('tw_pwchg_' + uid, '1'); } catch (e) {} var v = { at: Date.now(), username: CU ? norm(CU.username) : '' }, ref = FB_DB.ref('tugwatch_pwchanged/' + uid); return ref.set(v).catch(function () { return new Promise(function (r) { setTimeout(r, 3000); }).then(function () { return ref.set(v); }); }).catch(function (e) { console.warn('pwchanged flag not saved', e && e.message); }); }
 
   /* Status for the Security Center */
   function status() {
@@ -2649,7 +2649,7 @@ function twForceNewPassword(oldPw) {
       }
       throw e;
     }).then(function () {
-      return TWAuth.markPwChanged(user.uid);
+      TWAuth.markPwChanged(user.uid);
     }).then(function () {
       TWAuth.rememberOffline(CU.username, a, CU);
       m.remove();

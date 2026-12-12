@@ -549,7 +549,7 @@ async function saveUnifiedAccountModal() {
   account.username = uname;
   account.role = role;
   account.desig = desig || (role === 'admin' ? 'Fleet Administrator' : 'Staff User');
-  if (pass) account.password = pass;
+  if (pass) { account.password = pass; account.pwResetAt = Date.now(); }
   account.phone = phone;
   account.whatsapp = whatsapp;
   account.email = email;

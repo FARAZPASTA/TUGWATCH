@@ -1236,7 +1236,7 @@ function saveAdminEditModal() {
       target.name = newName;
       target.username = newUname;
       target.desig = newDesig;
-      if (newPass) target.password = newPass;
+      if (newPass) { target.password = newPass; target.pwResetAt = Date.now(); }
     } else {
       DB.dynamicAdmins.push({
         id: adminId,
@@ -1345,7 +1345,7 @@ function masterResetAdminPassword(adminId) {
   var e = validatePassword(np); if (e) { uiAlert(e); return; }
   if (adminId === MASTER.id) MASTER.password = np;
   else if (ADMINS.find(function(x){return x.id===adminId;})) setAdminOverride(adminId, {password:np});
-  else { var d=(DB.dynamicAdmins||[]).find(function(x){return x.id===adminId;}); if(d)d.password=np; }
+  else { var d=(DB.dynamicAdmins||[]).find(function(x){return x.id===adminId;}); if(d){d.password=np;d.pwResetAt=Date.now();} }
   saveDB(); logSecurityEvent('Admin Password Reset', 'by Master for admin '+adminId);
   if(typeof renderAdminCredentials==='function')renderAdminCredentials();
   toast('Password reset ✓');
