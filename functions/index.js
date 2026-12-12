@@ -39,7 +39,7 @@ function fmt(d) { const x = new Date(String(d).slice(0, 10) + 'T00:00:00Z'); ret
 const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
 
 async function load() {
-  const db = admin.database(), keys = ['vessels', 'certs', 'crew', 'vehicles', 'masterConfig', 'masterName', 'ndcRecords', 'portClearances', 'voyagePermissions', 'surveyApplications', 'defs', 'maint', 'certCatalog', 'alertAcks', 'voyages', 'hsd', 'bunkerReceipts', 'rhManualEntries', 'crewMovements', 'expenses', 'invoices', 'salaries', 'drydocks', 'companies', 'swachhSagar'];
+  const db = admin.database(), keys = ['vessels', 'certs', 'crew', 'vehicles', 'masterConfig', 'masterName', 'ndcRecords', 'portClearances', 'voyagePermissions', 'surveyApplications', 'defs', 'maint', 'certCatalog', 'alertAcks', 'voyages', 'hsd', 'bunkerReceipts', 'rhManualEntries', 'crewMovements', 'expenses', 'invoices', 'salaries', 'drydocks', 'companies', 'swachhSagar', 'safetyItems'];
   const snaps = await Promise.all(keys.map((k) => db.ref('tugwatch/' + k).once('value')));
   const D = {}; keys.forEach((k, i) => (D[k] = snaps[i].val())); return D;
 }
@@ -98,6 +98,12 @@ function build(D, ahead) {
       vessels.forEach((v) => { if (!v || !v.id) return; if (sc.vessels ? !sc.vessels[v.id] : (!sc.chosen || skip[v.id])) return; [['fuel', 'fuel consumption data'], ['sup', 'single-use plastic data']].forEach(([ty, label]) => {
         if (!done[v.id + '_' + ym + '_' + ty]) add(due, 'Swachh Sagar — upload ' + label + ' for ' + MON[+ym.slice(5) - 1] + ' ' + ym.slice(0, 4), v.name, 'Swachh Sagar'); }); }); });
   } }
+  /* safety equipment on board (flares, SCBA, extinguishers, batteries…) expiring within the window */
+  arr(D.safetyItems).forEach((it) => {
+    let due = it.expiry || '';
+    if (!due && it.lastDone && +it.months) { const d = new Date(it.lastDone + 'T00:00:00'); d.setMonth(d.getMonth() + +it.months); due = d.toISOString().slice(0, 10); }
+    if (due) add(due, 'Safety equipment — ' + it.item + (it.qty ? ' (qty ' + it.qty + ')' : ''), vname(it.vessel), 'Safety equipment');
+  });
   /* open deficiencies: critical ones, or open longer than the set days */
   const defDays = +((cfg.alertCfg || {}).defDays) || 14, defs = [];
   arr(D.defs).forEach((d) => { if (/clos|done|rectif|complete/i.test(d.status || '')) return; const age = d.date ? -daysTo(d.date) : 0, crit = /crit|high/i.test(d.sev || ''); if (crit || age >= defDays) defs.push({ what: String(d.desc || 'Deficiency').slice(0, 100), who: vname(d.vessel), age, crit }); });
