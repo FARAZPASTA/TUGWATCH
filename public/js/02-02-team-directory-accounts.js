@@ -233,7 +233,7 @@ function openAccountModal(defaultRole) {
   if ($('acc-user')) $('acc-user').value = '';
   if ($('acc-role')) $('acc-role').value = defaultRole || 'admin';
   if ($('acc-desig')) $('acc-desig').value = defaultRole === 'admin' ? 'Fleet Administrator' : 'Operations Coordinator';
-  if ($('acc-pass')) $('acc-pass').value = '';
+  if ($('acc-pass')) { $('acc-pass').value = ''; $('acc-pass').placeholder = 'Account password'; }
   if ($('acc-phone')) $('acc-phone').value = '';
   if ($('acc-whatsapp')) $('acc-whatsapp').value = '';
   if ($('acc-email')) $('acc-email').value = '';
@@ -263,7 +263,7 @@ function openEditAccountModal(accountId) {
   if ($('acc-user')) $('acc-user').value = (acc.username || '').toUpperCase();
   if ($('acc-role')) $('acc-role').value = acc.role || 'admin';
   if ($('acc-desig')) $('acc-desig').value = acc.desig || '';
-  if ($('acc-pass')) $('acc-pass').value = acc.password || '';
+  if ($('acc-pass')) { $('acc-pass').value = ''; $('acc-pass').placeholder = 'Leave empty to keep the current password'; }
   if ($('acc-phone')) $('acc-phone').value = acc.phone || '';
   if ($('acc-whatsapp')) $('acc-whatsapp').value = acc.whatsapp || '';
   if ($('acc-email')) $('acc-email').value = acc.email || '';
@@ -503,7 +503,9 @@ async function saveUnifiedAccountModal() {
 
   if (!name) { uiAlert('Display Name is required'); return; }
   if (!uname) { uiAlert('Username is required'); return; }
-  if (!pass) { uiAlert('Password is required'); return; }
+  var _editAcc = (mode === 'edit' && targetId) ? (DB.accounts || []).find(function(x){ return String(x.id).trim() === String(targetId).trim(); }) : null;
+  /* editing: an empty password box keeps the current password (no need to type it again to change details or access) */
+  if (!pass && !_editAcc) { uiAlert('Password is required'); return; }
   if (/\s/.test(uname)) { uiAlert('Username cannot contain spaces'); return; }
 
   ensureAccountsMigrated();
@@ -547,7 +549,7 @@ async function saveUnifiedAccountModal() {
   account.username = uname;
   account.role = role;
   account.desig = desig || (role === 'admin' ? 'Fleet Administrator' : 'Staff User');
-  account.password = pass;
+  if (pass) account.password = pass;
   account.phone = phone;
   account.whatsapp = whatsapp;
   account.email = email;

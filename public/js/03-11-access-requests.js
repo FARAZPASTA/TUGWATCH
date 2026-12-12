@@ -26,7 +26,6 @@ function twAccModules() {
   document.querySelectorAll('#sidebar .nav-section, #sidebar .nav-item[data-page], .sidebar .nav-section, .sidebar .nav-item[data-page]').forEach(function (n) {
     if (n.classList.contains('nav-section')) { sec = n.textContent.trim(); return; }
     var p = n.getAttribute('data-page'); if (!p || TW_ACC_NEVER.indexOf(p) >= 0 || TW_ACC_FREE.indexOf(p) >= 0) return;
-    if (['expenses', 'staff-expenses', 'bank-statements'].indexOf(p) >= 0) return;
     if (out.some(function (m) { return m.page === p; })) return;
     out.push({ page: p, label: n.textContent.replace(/\d+\s*$/, '').replace(/[🔒📡]/g, '').trim(), sec: sec || 'Other' });
   });

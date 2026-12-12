@@ -1890,7 +1890,7 @@ function renderHiring(filter) {
 
   container.innerHTML = all.slice().reverse().map(function(h) {
     var statusChip = h.status==='Approved'?'chip-ok':h.status==='Rejected'?'chip-err':'chip-warn';
-    var isAdmin = CU && (CU.role === 'admin' || CU.role === 'master');
+    var isAdmin = CU && (CU.role === 'admin' || CU.role === 'master' || (typeof twAccRights === 'function' && !!(twAccRights('hiring') || {}).e));
     var reviewBtn = isAdmin && h.status === 'Pending'
       ? '<button class="btn btn-primary btn-sm" data-hire-review="' + h.id + '">Review &amp; Decide</button>'
       : '';
@@ -5389,7 +5389,7 @@ renderMatReq = function(filter) {
   var rows = DB.requests;
   if (reqFilter2 && reqFilter2 !== 'All') rows = rows.filter(function(r){ return r.status === reqFilter2; });
   if (!rows.length) { tb.innerHTML = '<tr><td colspan="12" class="empty">No requirements' + (reqFilter2!=='All'?' — '+reqFilter2:'') + '</td></tr>'; return; }
-  var isAdmin = CU && (CU.role === 'admin' || CU.role === 'master');
+  var isAdmin = CU && (CU.role === 'admin' || CU.role === 'master' || (typeof twAccRights === 'function' && !!(twAccRights('mat-request') || {}).e));
   tb.innerHTML = rows.map(function(r, i) {
     var idx = DB.requests.indexOf(r);
     var statusChip = r.status==='Fulfilled'?'chip-ok':r.status==='Rejected'?'chip-err':r.status==='Clarification Required'?'chip-warn':'chip-accent';
