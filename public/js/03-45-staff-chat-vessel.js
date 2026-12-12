@@ -52,7 +52,7 @@
     if (!L.filter(Boolean).length) { grid.innerHTML = '<div class="empty"><strong>No ' + (tab === 'prev' ? 'ex-staff' : 'office staff') + ' yet</strong>' + (tab !== 'prev' && canAddStaff() ? '<button class="btn btn-primary" onclick="twStaffNew()" style="margin:10px auto 0">+ Add Staff</button>' : '') + '</div>'; return; }
     grid.innerHTML = L.map(function (s, i) {
       if (!s) return '';
-      return '<div class="tw-os-card"><div class="tw-os-top">' + photoBox(s, 64, 80) + '<div style="min-width:0;flex:1"><div class="tw-os-name">' + esc(s.name) + '</div><div class="tw-os-role">' + esc(s.role || '') + (s.dept ? ' · ' + esc(s.dept) : '') + '</div>'
+      return '<div class="tw-os-card"><div class="tw-os-top">' + photoBox(s, 64, 80) + '<div style="min-width:0;flex:1"><div class="tw-os-name">' + esc(s.name) + '</div><div class="tw-os-role">' + esc(s.role || '') + (s.dept ? ' · ' + esc(s.dept) : '') + '</div>' + (function () { var c = (DB.companies || []).filter(function (x) { return x && x.id === s.company; })[0]; return c ? '<div style="font-size:11px;color:var(--accent);font-weight:700;margin-top:2px">🏢 ' + esc(c.name) + '</div>' : ''; })()
         + '<div style="margin-top:6px;display:flex;gap:4px;flex-wrap:wrap">' + (s.govtIdFile || s.govtIdData ? '<span class="chip chip-ok" style="font-size:10px">✓ Govt ID</span>' : '<span class="chip chip-err" style="font-size:10px">No ID</span>') + (s.compIdFile || s.compIdData ? '<span class="chip chip-accent" style="font-size:10px">✓ Co. ID</span>' : '') + (s.photo ? '' : '<span class="chip" style="font-size:10px">No photo</span>') + '</div></div></div>'
         + '<div class="tw-os-det">' + (s.empid ? '<div><span>Staff ID:</span> <b>' + esc(s.empid) + '</b></div>' : '') + (s.mob ? '<div><span>📞</span> ' + esc(s.mob) + '</div>' : '') + (s.email ? '<div style="overflow:hidden;text-overflow:ellipsis"><span>✉</span> ' + esc(s.email) + '</div>' : '')
         + '<div><span>Joined:</span> ' + esc(fd(s.doj) || '—') + (s.dol ? ' · <span>Left:</span> ' + esc(fd(s.dol)) : '') + '</div></div>'
@@ -92,7 +92,7 @@
   };
   window.twStaffIdCard = function (i) {
     var s = list()[i]; if (!s) return;
-    var co = (DB.companies || []).filter(Boolean)[0] || {}, logo = co.logo || co.logoData || '';
+    var cl = (DB.companies || []).filter(Boolean), co = cl.filter(function (c) { return c.id === s.company; })[0] || cl[0] || {}, logo = co.logo || co.logoData || '';
     var card = '<div style="width:86mm;height:54mm;border:1px solid #cbd5e1;border-radius:3mm;overflow:hidden;font-family:Arial,sans-serif;display:flex;flex-direction:column;margin:10mm auto">'
       + '<div style="background:#1e40af;color:#fff;padding:2mm 3mm;display:flex;align-items:center;gap:2mm;font-weight:700;font-size:9pt">' + (logo ? '<img src="' + esc(logo) + '" style="height:7mm;background:#fff;border-radius:1mm;padding:.5mm">' : '') + esc(co.name || 'Staff Identity Card') + '</div>'
       + '<div style="display:flex;gap:3mm;padding:3mm;flex:1">' + (s.photo ? '<img src="' + esc(s.photo) + '" style="width:22mm;height:28mm;object-fit:cover;border:1px solid #94a3b8;border-radius:1mm">' : '<div style="width:22mm;height:28mm;border:1px dashed #94a3b8;display:flex;align-items:center;justify-content:center;font-size:7pt;color:#64748b">PHOTO</div>')
@@ -103,7 +103,11 @@
 
   /* ───────────── add / edit with passport photo ───────────── */
   function ensurePhotoField() {
-    var m = $i('m-office-staff'); if (!m || $i('os-photo-wrap')) return;
+    var m = $i('m-office-staff'); if (!m) return;
+    var coSel = $i('os-company');
+    if (!coSel) { var dept = $i('os-dept'), dfg = dept && dept.closest('.fg'); if (dfg) dfg.insertAdjacentHTML('beforebegin', '<div class="fg"><label class="fl">Company (employer)</label><select class="fi" id="os-company"></select></div>'); coSel = $i('os-company'); }
+    if (coSel) { var cur = coSel.value; coSel.innerHTML = (DB.companies || []).filter(Boolean).map(function (c) { return '<option value="' + esc(c.id) + '">' + esc(c.name) + '</option>'; }).join(''); if (cur) coSel.value = cur; }
+    if ($i('os-photo-wrap')) return;
     var name = $i('os-name'), fg = name && name.closest('.fr2'); if (!fg) return;
     fg.insertAdjacentHTML('beforebegin', '<div id="os-photo-wrap" style="display:flex;gap:12px;align-items:center;margin-bottom:10px"><div id="os-photo-prev" style="width:84px;height:106px;border:1.5px dashed var(--b2);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--t3);overflow:hidden;background:var(--bg2);text-align:center">Passport<br>photo</div>'
       + '<div><label class="fl">Passport-size photo <span style="font-weight:400;color:var(--t3)">(shown on the card and the ID card)</span></label><input type="file" id="os-photo" accept="image/*" class="fi" style="padding:6px"><div style="display:flex;gap:6px;margin-top:6px"><button type="button" class="btn btn-ghost btn-sm" id="os-photo-clear">Remove photo</button></div></div></div>');
@@ -124,7 +128,7 @@
   function openForm(s, title) {
     ensurePhotoField();
     var set = function (id, v) { var e = $i(id); if (e) e.value = v == null ? '' : v; };
-    set('os-edit-id', s ? s.id : ''); ['name', 'role', 'dept', 'empid', 'mob', 'email', 'doj', 'dol', 'rem'].forEach(function (k) { set('os-' + k, s ? s[k] : ''); });
+    set('os-edit-id', s ? s.id : ''); setTimeout(function () { var cs = $i('os-company'); if (cs) { var def = (typeof getActiveOrFirstCompany === 'function' ? (getActiveOrFirstCompany() || {}).id : '') || (cs.options[0] || {}).value; cs.value = (s && s.company) || def || ''; } }, 0); ['name', 'role', 'dept', 'empid', 'mob', 'email', 'doj', 'dol', 'rem'].forEach(function (k) { set('os-' + k, s ? s[k] : ''); });
     ['os-govtid', 'os-compid', 'os-photo'].forEach(function (id) { var e = $i(id); if (e) e.value = ''; });
     ['os-govtid-prev', 'os-compid-prev'].forEach(function (id, j) { var e = $i(id); if (e) e.textContent = s && (j ? s.compIdFile : s.govtIdFile) ? '📎 On file: ' + (j ? s.compIdFile : s.govtIdFile) + ' (choose a file only to replace it)' : ''; });
     window.__twOsPhoto = s && s.photo || ''; showPrev();
@@ -144,7 +148,7 @@
       var editId = v('os-edit-id'), old = null, where = null, idx = -1;
       if (editId) { idx = DB.officeStaff.findIndex(function (s) { return s && s.id === editId; }); where = DB.officeStaff; if (idx < 0) { idx = DB.prevOfficeStaff.findIndex(function (s) { return s && s.id === editId; }); where = DB.prevOfficeStaff; } if (idx >= 0) old = where[idx]; }
       var rec = Object.assign({}, old || {}, typeof meta === 'function' ? meta({}) : {}, {
-        id: editId || (typeof uid === 'function' ? uid() : 's' + Date.now()), name: name, role: role, dept: v('os-dept'), empid: v('os-empid'), mob: v('os-mob'), email: v('os-email'), doj: v('os-doj'), dol: v('os-dol'), rem: v('os-rem'), photo: window.__twOsPhoto || ''
+        id: editId || (typeof uid === 'function' ? uid() : 's' + Date.now()), name: name, role: role, dept: v('os-dept'), empid: v('os-empid'), mob: v('os-mob'), email: v('os-email'), doj: v('os-doj'), dol: v('os-dol'), rem: v('os-rem'), company: v('os-company') || (old && old.company) || '', photo: window.__twOsPhoto || ''
       });
       if (old && old._by) { rec._by = old._by; rec._ts = old._ts; rec._editedBy = (window.CU && CU.name) || ''; rec._editedAt = new Date().toLocaleString('en-IN'); }
       var files = [['os-govtid', 'govtIdFile', 'govtIdData'], ['os-compid', 'compIdFile', 'compIdData']].map(function (f) { var e = $i(f[0]); return e && e.files && e.files[0] ? [e.files[0], f[1], f[2]] : null; }).filter(Boolean);

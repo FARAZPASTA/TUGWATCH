@@ -3,10 +3,10 @@
    • Libraries & fonts: cached after first use.
    • Cloud-stored files (PDFs/photos) you have opened: kept for offline viewing.
    • Database & sign-in traffic is never cached (handled by Firebase's own offline layer). */
-var VERSION = 'tw-v9.46.0';
+var VERSION = 'tw-v9.47.0';
 var APP_CACHE = VERSION + '-app';
 var FILE_CACHE = 'tw-files-v1';
-var PRECACHE = ['./', './index.html', './manifest.json', './css/tugwatch.css', './js/app-core.min.js?v=9.46.0', './js/app-main.min.js?v=9.46.0',
+var PRECACHE = ['./', './index.html', './manifest.json', './css/tugwatch.css', './js/app-core.min.js?v=9.47.0', './js/app-main.min.js?v=9.47.0',
   './vendor/firebase-app-compat.js', './vendor/firebase-auth-compat.js', './vendor/firebase-database-compat.js',
   './vendor/firebase-storage-compat.js', './vendor/jszip.min.js', './vendor/xlsx.full.min.js', './vendor/localforage.min.js', './vendor/pdf.min.js', './vendor/pdf.worker.min.js'];
 
