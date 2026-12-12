@@ -1,16 +1,12 @@
 rules_version = '2';
-// TugWatch Cloud Storage rules: only signed-in TugWatch users can read or upload files.
-// Files are never deleted from the app (backups and restore points rely on them).
+// TugWatch — locked: only signed-in team members can upload or look up files.
+// (Links already given out with a token keep working for viewing.)
 service firebase.storage {
   match /b/{bucket}/o {
-    match /tugwatch/{allPaths=**} {
-      allow read: if request.auth != null;
-      allow create, update: if request.auth != null
-                            && request.resource.size < 50 * 1024 * 1024;
-      allow delete: if false;
-    }
-    match /{other=**} {
-      allow read, write: if false;
+    match /{allPaths=**} {
+      allow get: if request.auth != null;
+      allow list: if false;
+      allow write: if request.auth != null && request.resource != null && request.resource.size < 500 * 1024 * 1024;
     }
   }
 }

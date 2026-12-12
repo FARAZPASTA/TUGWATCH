@@ -1,6 +1,49 @@
 {
   "rules": {
-    ".read": true,
-    ".write": true
+    ".read": false,
+    ".write": false,
+    "tugwatch": {
+      ".read": "auth != null && root.child('tugwatch_roles').child(auth.uid).child('role').exists()",
+      "$section": {
+        ".write": "auth != null && root.child('tugwatch_roles').child(auth.uid).child('role').exists() && (($section !== 'accounts' && $section !== 'users' && $section !== 'dynamicAdmins' && $section !== 'masterPass' && $section !== 'masterUsername' && $section !== 'securityConfig' && $section !== 'adminOverrides' && $section !== 'disabledAdmins' && $section !== 'masterConfig') || root.child('tugwatch_roles').child(auth.uid).child('role').val() === 'master' || root.child('tugwatch_roles').child(auth.uid).child('role').val() === 'admin')"
+      }
+    },
+    "tugwatch_meta": {
+      ".read": "auth != null && root.child('tugwatch_roles').child(auth.uid).child('role').exists()",
+      ".write": "auth != null && root.child('tugwatch_roles').child(auth.uid).child('role').exists()"
+    },
+    "tugwatch_backups": {
+      ".read": "auth != null && (root.child('tugwatch_roles').child(auth.uid).child('role').val() === 'master' || root.child('tugwatch_roles').child(auth.uid).child('role').val() === 'admin')",
+      ".write": "auth != null && (root.child('tugwatch_roles').child(auth.uid).child('role').val() === 'master' || root.child('tugwatch_roles').child(auth.uid).child('role').val() === 'admin')"
+    },
+    "tugwatch_backups_meta": {
+      ".read": "auth != null && (root.child('tugwatch_roles').child(auth.uid).child('role').val() === 'master' || root.child('tugwatch_roles').child(auth.uid).child('role').val() === 'admin')",
+      ".write": "auth != null && (root.child('tugwatch_roles').child(auth.uid).child('role').val() === 'master' || root.child('tugwatch_roles').child(auth.uid).child('role').val() === 'admin')"
+    },
+    "tugwatch_backups_legacy": {
+      ".read": "auth != null && root.child('tugwatch_roles').child(auth.uid).child('role').val() === 'master'",
+      ".write": "auth != null && root.child('tugwatch_roles').child(auth.uid).child('role').val() === 'master'"
+    },
+    "tugwatch_logins": {
+      ".read": "auth != null && (root.child('tugwatch_roles').child(auth.uid).child('role').val() === 'master' || root.child('tugwatch_roles').child(auth.uid).child('role').val() === 'admin')",
+      "$username": {
+        ".read": true,
+        ".write": "auth != null && (root.child('tugwatch_roles').child(auth.uid).child('role').val() === 'master' || (root.child('tugwatch_roles').child(auth.uid).child('role').val() === 'admin' && (!data.exists() || root.child('tugwatch_roles').child(data.child('uid').val()).child('role').val() !== 'master')))"
+      }
+    },
+    "tugwatch_roles": {
+      ".read": "auth != null && (root.child('tugwatch_roles').child(auth.uid).child('role').val() === 'master' || root.child('tugwatch_roles').child(auth.uid).child('role').val() === 'admin')",
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && (root.child('tugwatch_roles').child(auth.uid).child('role').val() === 'master' || (root.child('tugwatch_roles').child(auth.uid).child('role').val() === 'admin' && data.child('role').val() !== 'master' && (!newData.exists() || newData.child('role').val() === 'admin' || newData.child('role').val() === 'staff')))"
+      }
+    },
+    "tugwatch_pwchanged": {
+      ".read": "auth != null && (root.child('tugwatch_roles').child(auth.uid).child('role').val() === 'master' || root.child('tugwatch_roles').child(auth.uid).child('role').val() === 'admin')",
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid"
+      }
+    }
   }
 }
