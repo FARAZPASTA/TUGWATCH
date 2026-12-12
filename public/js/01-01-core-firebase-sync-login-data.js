@@ -1108,6 +1108,8 @@ function emptyTrash() {
   }
   if (!confirm('Are you sure you want to permanently delete ALL ' + count + ' items in the Recycle Bin? This action is irreversible.')) return;
 
+  /* emptying the bin removes many entries at once — allow it, otherwise the mass-delete guard puts them back */
+  try { if (typeof TWSync !== 'undefined' && TWSync.allowMassChange) TWSync.allowMassChange(180000); } catch (e) {}
   DB.recentDeletions = [];
   saveDB();
   if (typeof syncCollectionToCloud === 'function') {

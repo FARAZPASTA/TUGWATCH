@@ -6142,6 +6142,7 @@ function renderLiveTickerBar() {
     items.push(block(null, [[sRed, m.tag || '[NOTICE]'], [sWhite, m.msg || ''], [st, m.delta || '']]));
   });
 
+  try { if (typeof twTickerExtras === 'function') twTickerExtras(config, block, items, priority, { red: sRed, green: sGreen, yellow: sYellow, white: sWhite, cyan: sCyan, magenta: sMagenta }); } catch (eX) { console.warn('ticker extras', eX); }
   var all = priority.concat(items);
   if (!all.length) all.push(block(null, [[sGreen, '✅ ALL CLEAR'], [sWhite, 'No overdue certificates, open deficiencies, pending requests or tasks'], [sCyan, new Date().toLocaleDateString('en-GB')]]));
 
