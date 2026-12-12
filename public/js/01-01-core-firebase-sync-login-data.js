@@ -1376,6 +1376,47 @@ var TWSync = (function () {
     return d;
   }
 
+  /* ── v9.41: field-level merge ─────────────────────────────
+     BASE keeps the last cloud copy of every record. When this device changed a record and someone else
+     changed the same record meanwhile, only the FIELDS this device changed are taken from here; every other
+     field keeps the cloud value. (Before, the whole record from this device replaced the cloud one, so a
+     field another person had just filled in — or vessel photos — could be wiped by an older copy.) */
+  var BASE = {}, BASEH = {}, BASE_KEY = 'tw_sync_base_v1', baseTimer = null;
+  function setBase(col, k, rec, h) {
+    if (!rec || typeof rec !== 'object') { if (BASE[col]) { delete BASE[col][k]; delete BASEH[col][k]; } return; }
+    BASE[col] = BASE[col] || {}; BASEH[col] = BASEH[col] || {};
+    if (BASEH[col][k] === h && BASE[col][k]) return;
+    try { var js = JSON.stringify(rec); if (js.length > 300000) { delete BASE[col][k]; delete BASEH[col][k]; return; } BASE[col][k] = JSON.parse(js); BASEH[col][k] = h; } catch (e) {}
+  }
+  function baseFromIndex(col, idx) {
+    var keep = {}; idx.keys.forEach(function (k) { keep[k] = 1; setBase(col, k, idx.map[k], idx.h[k]); });
+    if (BASE[col]) Object.keys(BASE[col]).forEach(function (k) { if (!keep[k]) { delete BASE[col][k]; delete BASEH[col][k]; } });
+    persistBaseSoon();
+  }
+  function baseFor(col, k) { return BASE[col] && BASE[col][k] && shadow[col] && shadow[col].h && BASEH[col][k] === shadow[col].h[k] ? BASE[col][k] : null; }
+  function fieldMerge(base, local, cloud) {
+    if (!base || !local || !cloud || typeof local !== 'object' || typeof cloud !== 'object' || Array.isArray(local) || Array.isArray(cloud)) return local;
+    var out = {}, keys = {};
+    Object.keys(cloud).forEach(function (k) { out[k] = cloud[k]; });
+    Object.keys(local).forEach(function (k) { keys[k] = 1; }); Object.keys(base).forEach(function (k) { keys[k] = 1; });
+    Object.keys(keys).forEach(function (k) {
+      if (hashOfFull(local[k]) === hashOfFull(base[k])) return;      // not changed here — keep the cloud value
+      if (local[k] === undefined) delete out[k]; else out[k] = local[k];
+    });
+    return out;
+  }
+  function persistBaseSoon() {
+    if (baseTimer) return;
+    baseTimer = setTimeout(function () {
+      baseTimer = null;
+      try { if (typeof localforage !== 'undefined') localforage.setItem(BASE_KEY, { at: Date.now(), b: BASE, h: BASEH }).catch(function () {}); } catch (e) {}
+    }, 1500);
+  }
+  function loadBase() {
+    try { if (typeof localforage !== 'undefined') localforage.getItem(BASE_KEY).then(function (p) { if (p && p.b && p.h) { Object.keys(p.b).forEach(function (c) { if (!BASE[c]) { BASE[c] = p.b[c]; BASEH[c] = p.h[c] || {}; } }); } }).catch(function () {}); } catch (e) {}
+  }
+  loadBase();
+
   /* ── merge local changes into a cloud array ──────────────── */
   function mergeArr(cloudArr, d) {
     var cIdx = buildIndex(cloudArr), out = [], used = {}, delSet = {};
@@ -1422,11 +1463,14 @@ var TWSync = (function () {
         });
         DB[col] = result;
         shadow[col] = { t: 'a', h: cIdx.h };
+        baseFromIndex(col, cIdx);
       } else {
         var d = localDiff(col);
         hadPending = d.n > 0;
+        if (hadPending) Object.keys(d.up).forEach(function (k) { if (k in cIdx.map && cIdx.h[k] !== shadow[col].h[k]) { var b = baseFor(col, k); if (b) d.up[k] = fieldMerge(b, d.up[k], cIdx.map[k]); } });
         DB[col] = hadPending ? mergeArr(cloudArr, d) : cloudArr;
         shadow[col] = { t: 'a', h: cIdx.h };
+        baseFromIndex(col, cIdx);
       }
     } else if (kind === 'o') {
       var cloudObj = (cloudVal && typeof cloudVal === 'object' && !Array.isArray(cloudVal)) ? cloudVal : (Array.isArray(cloudVal) ? Object.assign({}, cloudVal) : {});
@@ -1443,11 +1487,12 @@ var TWSync = (function () {
       } else {
         var dO = localDiff(col);
         hadPending = dO.n > 0;
-        Object.keys(dO.up).forEach(function (k) { resultO[k] = dO.up[k]; });
+        Object.keys(dO.up).forEach(function (k) { var b = (k in resultO && ch[k] !== shadow[col].h[k]) ? baseFor(col, k) : null; resultO[k] = b ? fieldMerge(b, dO.up[k], resultO[k]) : dO.up[k]; });
         dO.del.forEach(function (k) { delete resultO[k]; });
       }
       DB[col] = resultO;
       shadow[col] = { t: 'o', h: ch };
+      (function () { var keepO = {}; Object.keys(cloudObj).forEach(function (k) { if (ch[k]) { keepO[k] = 1; setBase(col, k, cloudObj[k], ch[k]); } }); if (BASE[col]) Object.keys(BASE[col]).forEach(function (k) { if (!keepO[k]) { delete BASE[col][k]; delete BASEH[col][k]; } }); persistBaseSoon(); })();
     } else {
       var cHash = hashOf(cloudVal);
       if (!shadow[col]) {
@@ -1578,7 +1623,17 @@ var TWSync = (function () {
       var dc = { up: upC, del: d.del, n: d.n, front: d.front, edit: d.edit };
       return withTimeout(new Promise(function (resolve, reject) {
         ref.transaction(function (current) {
-          var merged = mergeArr(toArr(current), dc);
+          var curArr = toArr(current), curIdx = buildIndex(curArr), dcm = { up: {}, del: dc.del, n: dc.n, front: dc.front, edit: dc.edit };
+          /* the local copy may have been merged with newer cloud data since this save started: take the record as it is
+             now on this device, and compare it with the cloud copy it was last merged with (current shadow + BASE) */
+          var nowIdx = buildIndex(Array.isArray(DB[col]) ? DB[col] : toArr(DB[col])), shNow = (shadow[col] && shadow[col].h) || {};
+          Object.keys(dc.up).forEach(function (k) {
+            var local = nowIdx.map[k] || d.up[k];
+            if (!(k in curIdx.map) || curIdx.h[k] === shNow[k]) { dcm.up[k] = nowIdx.map[k] ? clean(local) : dc.up[k]; return; }
+            var b = baseFor(col, k);
+            dcm.up[k] = b ? clean(fieldMerge(b, local, curIdx.map[k])) : clean(local);
+          });
+          var merged = mergeArr(curArr, dcm);
           return merged.length ? merged : null;
         }, function (err, committed, snap) {
           if (err) return reject(err);
@@ -1598,7 +1653,8 @@ var TWSync = (function () {
       if (!Object.keys(upd).length) { Object.keys(d.up).forEach(function (k) { sh.h[k] = hashOf(d.up[k]); }); d.del.forEach(function (k) { delete sh.h[k]; }); return Promise.resolve('skipped'); }
       return withTimeout(ref.update(upd), 30000).then(function () {
         Object.keys(written).forEach(function (k) { if (written[k] === null) delete sh.h[k]; else sh.h[k] = written[k]; });
-        persistShadowSoon();
+        Object.keys(written).forEach(function (k) { if (written[k] === null) setBase(col, k, null); else setBase(col, k, d.up[k], written[k]); });
+        persistShadowSoon(); persistBaseSoon();
         return 'ok';
       });
     }
@@ -1735,7 +1791,8 @@ var TWSync = (function () {
     clean: clean,
     afterIncomingRender: afterIncomingRender,
     tooLarge: function () { return tooLarge; },
-    _shadow: function () { return shadow; }
+    _shadow: function () { return shadow; },
+    _base: function () { return { b: BASE, h: BASEH }; }
   };
 })();
 window.TWSync = TWSync;

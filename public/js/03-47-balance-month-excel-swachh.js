@@ -373,7 +373,9 @@
   }, 1500);
 
   /* ───────────── 5. Swachh Sagar reminders ───────────── */
-  function ssCfg() { DB.masterConfig = DB.masterConfig || {}; var c = DB.masterConfig.swachh = DB.masterConfig.swachh || {}; if (c.on == null) c.on = true; if (!c.dueDay) c.dueDay = 10; c.skip = c.skip || {}; return c; }
+  function ssCfg() { var c = (DB.masterConfig && DB.masterConfig.swachh) || {}; return { on: c.on == null ? true : c.on, dueDay: c.dueDay || 10, skip: c.skip || {}, since: c.since, chosen: !!c.chosen, vessels: c.vessels || null }; }
+  /* only vessels ticked in ⚙ — Swachh Sagar does not apply to every vessel. Until someone chooses, one reminder asks to choose. */
+  function ssOn(c, vid) { if (c.vessels) return !!c.vessels[vid]; if (c.chosen) return !c.skip[vid]; return false; }
   function ssDone() { DB.swachhSagar = DB.swachhSagar || {}; return DB.swachhSagar; }
   var SS_TYPES = { fuel: ['⛽', 'Fuel consumption data'], sup: ['🧴', 'Single-use plastic data'] };
   function prevYm(d) { var y = +d.slice(0, 4), m = +d.slice(5, 7) - 1; if (m < 1) { m = 12; y--; } return y + '-' + pad(m); }
@@ -381,11 +383,13 @@
   window.twSwachhItems = function () {
     var c = ssCfg(); if (!c.on) return [];
     var t0 = todayS(), out = [], done = ssDone();
+    if (!c.vessels && !c.chosen) return [{ key: 'swachh|choose|' + t0.slice(0, 7), kind: 'Swachh Sagar', icon: '🌊', who: 'Swachh Sagar', date: t0, page: 'fuel', ss: { choose: 1 },
+      what: 'Swachh Sagar — choose which vessels have to report (not every vessel does)', note: 'Tap ⚙ and tick only the vessels registered on swachhsagar.irclass.net' }];
     var months = [prevYm(t0)]; var p2 = prevYm(months[0] + '-01'); if (c.since && p2 >= c.since) months.unshift(p2);
     months.forEach(function (ym) {
       var nxt = +ym.slice(5) === 12 ? (+ym.slice(0, 4) + 1) + '-01' : ym.slice(0, 4) + '-' + pad(+ym.slice(5) + 1), due = nxt + '-' + pad(Math.min(28, c.dueDay));
       vs().forEach(function (v) {
-        if (c.skip[v.id]) return;
+        if (!ssOn(c, v.id)) return;
         Object.keys(SS_TYPES).forEach(function (ty) {
           var key = 'swachh|' + v.id + '|' + ym + '|' + ty, rec = done[v.id + '_' + ym + '_' + ty];
           if (rec) return;
@@ -413,14 +417,17 @@
     m.innerHTML = '<div class="modal" style="max-width:520px"><div class="modal-title">⚙ Swachh Sagar reminders</div><div class="modal-sub">Every month, fuel consumption data and single-use plastic data of the month before are uploaded on the DGS Swachh Sagar portal. TugWatch reminds you until each one is marked ✅ Uploaded.</div>'
       + '<label style="display:flex;gap:8px;align-items:center;margin:8px 0"><input type="checkbox" id="ss-on"' + (c.on ? ' checked' : '') + '> Remind me</label>'
       + '<div class="fg"><label class="fl">Due by day of the next month</label><input class="fi" id="ss-day" type="number" min="1" max="28" value="' + c.dueDay + '" style="width:100px"></div>'
-      + '<div class="fg"><label class="fl">Vessels to remind for</label>' + vs().map(function (v) { return '<label style="display:flex;gap:8px;align-items:center;margin:4px 0"><input type="checkbox" class="ss-v" data-v="' + esc(v.id) + '"' + (c.skip[v.id] ? '' : ' checked') + '> ' + esc(v.name) + '</label>'; }).join('') + '</div>'
+      + '<div class="fg"><label class="fl">Vessels to remind for</label>' + vs().map(function (v) { return '<label style="display:flex;gap:8px;align-items:center;margin:4px 0"><input type="checkbox" class="ss-v" data-v="' + esc(v.id) + '"' + (ssOn(c, v.id) ? ' checked' : '') + '> ' + esc(v.name) + '</label>'; }).join('') + '</div>'
       + '<div class="modal-footer"><button class="btn btn-ghost" onclick="document.getElementById(\'tw-ssset\').remove()">Cancel</button><button class="btn btn-primary" onclick="twSwachhSave()">Save</button></div></div>';
     document.body.appendChild(m);
   };
   window.twSwachhSave = function () {
-    var c = ssCfg(); c.on = document.getElementById('ss-on').checked; c.dueDay = Math.max(1, Math.min(28, +document.getElementById('ss-day').value || 10));
-    c.skip = {}; document.querySelectorAll('#tw-ssset .ss-v').forEach(function (x) { if (!x.checked) c.skip[x.getAttribute('data-v')] = true; });
+    DB.masterConfig = DB.masterConfig || {}; var c = DB.masterConfig.swachh = Object.assign({}, DB.masterConfig.swachh || {});
+    c.on = document.getElementById('ss-on').checked; c.dueDay = Math.max(1, Math.min(28, +document.getElementById('ss-day').value || 10));
+    c.vessels = {}; document.querySelectorAll('#tw-ssset .ss-v').forEach(function (x) { c.vessels[x.getAttribute('data-v')] = x.checked; });
+    c.chosen = true; delete c.skip;
     if (!c.since) c.since = prevYm(todayS());
+    try { if (typeof syncCollectionToCloud === 'function') syncCollectionToCloud('masterConfig'); } catch (e) {}
     try { saveDB(); } catch (e) {} document.getElementById('tw-ssset').remove(); toast('Saved'); try { renderAlertsCentre(); } catch (e) {}
   };
   if (typeof TW_AL_KINDS !== 'undefined') TW_AL_KINDS['Swachh Sagar'] = '🌊';
@@ -445,7 +452,9 @@
     var oRow = twAlRow;
     twAlRow = window.twAlRow = function (it) {
       var h = oRow.apply(this, arguments); if (!it || !it.ss) return h;
-      var s = it.ss, btns = '<button class="btn btn-primary btn-sm" onclick="twSwachhMark(\'' + s.vid + '\',\'' + s.ym + '\',\'' + s.ty + '\')">✅ Uploaded</button>'
+      var s = it.ss;
+      if (s.choose) return h.replace('<div class="tal-act">', '<div class="tal-act"><button class="btn btn-primary btn-sm" onclick="twSwachhSettings()">⚙ Choose vessels</button>').replace(/<button class="btn btn-outline btn-sm" onclick="go\('fuel'\)">Open<\/button>/, '');
+      var btns = '<button class="btn btn-primary btn-sm" onclick="twSwachhMark(\'' + s.vid + '\',\'' + s.ym + '\',\'' + s.ty + '\')">✅ Uploaded</button>'
         + (s.ty === 'fuel' ? '<button class="btn btn-outline btn-sm" onclick="twSwachhFigures(\'' + s.vid + '\',\'' + s.ym + '\')">📊 Month figures</button>' : '')
         + '<button class="btn btn-ghost btn-sm" title="Swachh Sagar settings" onclick="twSwachhSettings()">⚙</button>';
       return h.replace('<div class="tal-act">', '<div class="tal-act">' + btns).replace(/<button class="btn btn-outline btn-sm" onclick="go\('fuel'\)">Open<\/button>/, '');
