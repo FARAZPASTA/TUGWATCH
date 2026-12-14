@@ -33,7 +33,7 @@ window.twShrinkImageFile = twShrinkImageFile;
   if (typeof uploadAttachment !== 'function') return; var o = uploadAttachment;
   uploadAttachment = window.uploadAttachment = function (file, folder, onDone, onProgress) {
     var self = this, args = arguments;
-    if (!file || !/^image\//i.test(file.type || '') || file.size < 600 * 1024) return o.apply(self, args);
+    if (!file || file.__twReady || !/^image\//i.test(file.type || '') || file.size < 600 * 1024) return o.apply(self, args);   /* __twReady: already optimised (chat photos) */
     twShrinkImageFile(file, 2000, 0.85).then(function (f2) { o.call(self, f2, folder, onDone, onProgress); });
   };
 })();
