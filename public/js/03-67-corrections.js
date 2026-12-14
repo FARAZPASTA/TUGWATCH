@@ -34,8 +34,22 @@
   /* ───────────── what can be marked, and how to find it again ───────────── */
   var LINE = 'tr, .tw-msg, .tw-os-card, .vcard, .cert-card, .list-item, li';
   var BLOCK = '.data-card, .tw-mpb, .card, .tal-card';
-  function candidates(pg) {
-    return [].filter.call(pg.querySelectorAll(LINE + ',' + BLOCK), function (el) {
+  function selOf(el) { var c = String(el.className || '').split(/\s+/).filter(function (x) { return x && /^[A-Za-z][\w-]*$/.test(x) && !/^tw-crx|^on$|^active$|^open$/.test(x); }); return el.tagName.toLowerCase() + (c.length ? '.' + c.join('.') : ''); }
+  /* any line in any list: the element whose siblings look the same (cards, rows, folders, tiles …) */
+  function itemFrom(t, pg) {
+    for (var el = t; el && el !== pg && el !== document.body; el = el.parentNode) {
+      if (el.nodeType !== 1) continue;
+      if (el.matches(LINE) && !(el.tagName === 'TR' && !el.querySelector('td'))) return el;
+      var p = el.parentNode; if (!p || p === pg) continue;
+      var k1 = String(el.className || '').split(/\s+/)[0]; var same = [].filter.call(p.children, function (c) { return c.tagName === el.tagName && String(c.className || '').split(/\s+/)[0] === k1; });
+      if (same.length >= 2 && el.offsetHeight >= 22 && el.offsetHeight < 600 && norm(el.textContent).length > 3 && !/^(SPAN|B|I|SMALL|BUTTON|INPUT|SELECT|OPTION|LABEL|A|IMG|SVG|PATH)$/.test(el.tagName)) return el;
+    }
+    return null;
+  }
+  window.__twCrxItem = function (t) { return itemFrom(t, document.querySelector('.page.on')); };
+  function candidates(pg, a) {
+    var extra = []; if (a && a.sel) try { extra = [].slice.call(pg.querySelectorAll(a.sel)); } catch (e) {}
+    return [].filter.call(pg.querySelectorAll(LINE + ',' + BLOCK), function () { return true; }).concat(extra).filter(function (el, i, arr) { return arr.indexOf(el) === i; }).filter(function (el) {
       if (el.closest('#tw-crx-bar, .modal, .overlay, #tw-crx')) return false;
       if (el.tagName === 'TR' && (!el.querySelector('td') || el.closest('thead'))) return false;
       return el.offsetParent !== null && norm(el.textContent).length > 2;
@@ -50,10 +64,10 @@
   }
   function anchorOf(el) {
     var t = norm(el.textContent);
-    return { kind: el.matches(BLOCK) ? 'list' : 'item', tag: el.tagName, ids: idsIn(el), fp: t.slice(0, 160), head: norm((el.querySelector('b,strong,.tw-os-name,td') || el).textContent).slice(0, 60) };
+    return { kind: el.matches(BLOCK) || el.__crxList ? 'list' : 'item', tag: el.tagName, sel: selOf(el), ids: idsIn(el), fp: t.slice(0, 160), head: norm((el.querySelector('b,strong,.tw-os-name,td') || el).textContent).slice(0, 60) };
   }
   function score(el, a) {
-    if (a.kind === 'list' ? !el.matches(BLOCK) : el.matches(BLOCK) && el.tagName !== a.tag) return 0;
+    if (a.sel ? selOf(el) !== a.sel && !(a.kind === 'list' ? el.matches(BLOCK) : el.matches(LINE)) : (a.kind === 'list' ? !el.matches(BLOCK) : el.matches(BLOCK) && el.tagName !== a.tag)) return 0;
     var s = 0, ids = idsIn(el);
     if (a.ids && a.ids.length && ids.some(function (x) { return a.ids.indexOf(x) >= 0; })) s += a.kind === 'list' ? 5 : 10;
     var t = norm(el.textContent);
@@ -63,7 +77,7 @@
   }
   function findEl(c, pg) {
     var best = null, bs = 0;
-    candidates(pg).forEach(function (el) { var s = score(el, c.anchor); if (s > bs) { bs = s; best = el; } });
+    candidates(pg, c.anchor).forEach(function (el) { var s = score(el, c.anchor); if (s > bs) { bs = s; best = el; } });
     return bs >= 5 ? best : null;
   }
 
@@ -73,7 +87,7 @@
     MODE = on === undefined ? !MODE : !!on;
     document.body.classList.toggle('tw-marking', MODE);
     var bar = $i('tw-crx-bar');
-    if (MODE && !bar) { document.body.insertAdjacentHTML('beforeend', '<div id="tw-crx-bar">🖍 <b>Mark for correction</b> — click a line to mark that item, or click ✚ <i>whole list</i> on a card. <button onclick="twMarkMode(false)">Done (Esc)</button></div>'); }
+    if (MODE && !bar) { document.body.insertAdjacentHTML('beforeend', '<div id="tw-crx-bar">🖍 <b>Mark for correction</b> — click any line to mark that item · <b>Shift</b>+click or ✚ <i>whole list</i> to mark the whole list. <button onclick="twMarkMode(false)">Done (Esc)</button></div>'); }
     if (!MODE && bar) bar.remove();
     if (!MODE) { unhover(); document.querySelectorAll('.tw-crx-whole').forEach(function (b) { b.remove(); }); }
     else wholeBtns();
@@ -92,16 +106,18 @@
   function unhover() { if (HOV) HOV.classList.remove('tw-crx-hov'); HOV = null; }
   function target(e) {
     var pg = document.querySelector('.page.on'); if (!pg || !pg.contains(e.target)) return null;
-    var el = e.target.closest(LINE); if (el && el.tagName === 'TR' && !el.querySelector('td')) el = null;
-    if (el && pg.contains(el)) return el;
-    return null;
+    if (e.target.closest('.tw-crx-tag, .tw-crx-whole')) return null;
+    var el = itemFrom(e.target, pg);
+    if (el && e.shiftKey) { var blk = el.closest(BLOCK) || el.parentNode; if (blk && blk !== pg && pg.contains(blk)) { blk.__crxList = true; return blk; } }
+    return el && pg.contains(el) ? el : null;
   }
-  document.addEventListener('mouseover', function (e) { if (!MODE) return; var t = target(e); if (t === HOV) return; unhover(); if (t) { HOV = t; t.classList.add('tw-crx-hov'); } }, true);
-  document.addEventListener('click', function (e) {
+  window.addEventListener('mouseover', function (e) { if (!MODE) return; var t = target(e); if (t === HOV) return; unhover(); if (t) { HOV = t; t.classList.add('tw-crx-hov'); } }, true);
+  window.addEventListener('click', function (e) {
     if (!MODE || e.target.closest('#tw-crx-bar, #tw-crx, .tw-crx-whole, #tw-crx-btn, .sidebar, #sidebar')) return;
     var t = target(e); if (!t) return;
     e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); unhover(); openNew(t);
   }, true);
+  ['mousedown', 'pointerdown', 'mouseup', 'dblclick'].forEach(function (ev) { window.addEventListener(ev, function (e) { if (!MODE || e.target.closest('#tw-crx-bar, #tw-crx, .tw-crx-whole, #tw-crx-btn, .sidebar, #sidebar')) return; if (target(e)) { e.stopPropagation(); e.stopImmediatePropagation(); if (ev !== 'mousedown' && ev !== 'pointerdown') e.preventDefault(); } }, true); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && MODE && !$i('tw-crx')) twMarkMode(false); }, true);
 
   /* ───────────── new mark ───────────── */
