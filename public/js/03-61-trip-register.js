@@ -271,7 +271,7 @@
         FB_DB.ref('tugwatch/' + col).on('value', function (s) {
           var before = TWSync.hashOf(DB[col]); TWSync.applyIncoming(col, s.val());
           if (TWSync.hashOf(DB[col]) === before) return;
-          var p = $i('p-' + PAGE); if (p && p.classList.contains('active') && !$i('tw-trip')) twRenderTrips();
+          var p = $i('p-' + PAGE); if (p && (p.classList.contains('on') || p.classList.contains('active')) && !$i('tw-trip')) twRenderTrips();
         });
       } catch (e) {}
     });
