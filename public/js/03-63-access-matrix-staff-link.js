@@ -67,6 +67,10 @@
     /* hide the old checklist, keep it in the page so older code still finds it */
     [].slice.call(sec.children).forEach(function (c) { if (c.id !== 'tw-accx') c.style.display = 'none'; });
     var box = $i('tw-accx'); if (!box) { box = document.createElement('div'); box.id = 'tw-accx'; sec.appendChild(box); }
+    /* remember where the person was scrolled, so a tick does not jump to the top */
+    var keep = [], tbl0 = box.querySelector('.tw-accx-scroll');
+    if (tbl0) keep.push([function () { return box.querySelector('.tw-accx-scroll'); }, tbl0.scrollTop]);
+    for (var pe = sec.parentNode; pe && pe !== document.body; pe = pe.parentNode) if (pe.scrollTop) { (function (el) { keep.push([function () { return el; }, el.scrollTop]); })(pe); }
     if (role === 'master') { box.innerHTML = '<div style="font-size:12px;color:var(--t3);padding:8px 0">👑 The Master has full access to everything.</div>'; return; }
     var mods = twAccModules(), q = M.q.toLowerCase(), pages = M.data.pages;
     var shown = mods.filter(function (m) { return !q || (m.label + ' ' + m.sec).toLowerCase().indexOf(q) >= 0; });
@@ -76,7 +80,7 @@
     box.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;border-left:3px solid var(--accent);padding-left:6px"><div style="font-size:11.5px;font-weight:800;color:var(--accent);text-transform:uppercase;letter-spacing:.5px">🔑 Access — what ' + E(U || 'this user') + ' can do</div><span class="chip chip-accent" style="font-size:9.5px;font-weight:800">' + n + ' / ' + mods.length + ' sections</span></div>'
       + '<div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:6px"><button type="button" class="btn btn-outline btn-sm" onclick="twAccX(\'preset\',\'view\')">👁 View all</button><button type="button" class="btn btn-outline btn-sm" onclick="twAccX(\'preset\',\'work\')">✍️ View + Add + Edit all</button><button type="button" class="btn btn-outline btn-sm" onclick="twAccX(\'preset\',\'full\')">⚡ Full</button><button type="button" class="btn btn-ghost btn-sm" style="color:var(--err)" onclick="twAccX(\'preset\',\'none\')">✕ None</button>'
       + '<input class="fi" style="flex:1;min-width:160px;font-size:12px" placeholder="🔍 Find a section…" value="' + E(M.q) + '" oninput="twAccX(\'q\',this.value)"></div>'
-      + '<div style="max-height:42vh;overflow:auto;border:1px solid var(--b2);border-radius:8px;background:var(--bg2)"><table style="width:100%;border-collapse:collapse;font-size:12px"><tr><th ' + th + ' style="text-align:left;padding:5px 8px;position:sticky;top:0;background:var(--bg2,#f8fafc);font-size:10px;color:var(--t3)">Section</th>'
+      + '<div class="tw-accx-scroll" style="max-height:42vh;overflow:auto;border:1px solid var(--b2);border-radius:8px;background:var(--bg2)"><table style="width:100%;border-collapse:collapse;font-size:12px"><tr><th ' + th + ' style="text-align:left;padding:5px 8px;position:sticky;top:0;background:var(--bg2,#f8fafc);font-size:10px;color:var(--t3)">Section</th>'
       + ACTS.map(function (a) { return '<th ' + th + '><a href="#" onclick="event.preventDefault();twAccX(\'col\',\'' + a[0] + '\')" title="Tick / untick the whole column" style="color:inherit">' + a[1] + '</a></th>'; }).join('') + '<th ' + th + '>All</th></tr>'
       + shown.map(function (m) {
           var r = pages[m.page] || {}, head = m.sec !== lastSec ? '<tr><td colspan="' + (ACTS.length + 2) + '" style="padding:6px 8px 3px;font-size:10px;font-weight:800;color:var(--accent);text-transform:uppercase;letter-spacing:.6px">' + E(m.sec) + '</td></tr>' : ''; lastSec = m.sec;
@@ -89,6 +93,7 @@
       + (typeof TW_ACC_SENSITIVE !== 'undefined' ? TW_ACC_SENSITIVE : []).map(function (s) { return '<label style="display:flex;gap:6px;align-items:center;margin:3px 0"><input type="checkbox" ' + (M.data.sens[s[0]] !== false ? 'checked ' : '') + 'onchange="twAccX(\'sens\',\'' + s[0] + '\',null,this.checked)">' + E(s[1]) + '</label>'; }).join('')
       + (role === 'admin' ? '<label style="display:flex;gap:6px;align-items:center;margin:3px 0"><input type="checkbox" ' + (M.data.approve ? 'checked ' : '') + 'onchange="twAccX(\'approve\',null,null,this.checked)">✅ Can approve requests (Approval Panel)</label>' : '')
       + '</div><div style="font-size:11px;color:var(--t3);margin-top:6px">Ticking Add, Edit, Delete, Upload or Open files also ticks View. Saved with the user and sent to the cloud at once.</div>';
+    keep.forEach(function (k) { var el = k[0](); if (el) el.scrollTop = k[1]; });
   }
   window.twAccX = function (k, p, a, on) {
     if (!M) return; var P = M.data.pages, mods = twAccModules();
