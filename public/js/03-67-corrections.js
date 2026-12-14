@@ -250,7 +250,7 @@
     var ap = $i('tw-ap-btn'); var b = $i('tw-crx-btn');
     if (!b && ap) { b = document.createElement('button'); b.id = 'tw-crx-btn'; b.className = ap.className; b.title = 'Corrections — click to see the list'; b.onclick = function () { twCrxList(); }; ap.parentNode.insertBefore(b, ap.nextSibling); }
     if (!b) return; var n = openCount();
-    b.innerHTML = '🖍 Corrections' + (n ? ' <span class="tw-unread">' + n + '</span>' : '');
+    b.innerHTML = '🖍<span class="tw-crx-txt"> Corrections</span>' + (n ? ' <span class="tw-unread">' + n + '</span>' : '');
     b.classList.toggle('tw-crx-act', MODE);
   }
   setInterval(paintBtn, 2000);
