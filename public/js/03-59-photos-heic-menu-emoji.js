@@ -111,7 +111,7 @@ window.twConvertSavedHeic = twConvertSavedHeic;
     [/equipment changes/i, '📡'], [/voyage permission/i, '🧭'], [/^maintenance/i, '🔧'], [/drydock/i, '🏗️'], [/deficienc/i, '⚠️'],
     [/voyage log/i, '⚓'], [/trip register/i, '🧾'], [/bunker/i, '⛽'], [/running hours/i, '⏱️'], [/hsd balance/i, '⚖️'], [/hsd comparison/i, '📈'], [/hsd|fuel log/i, '🛢️'], [/fuel intel/i, '🧠'],
     [/visit report/i, '🗒️'], [/mat\.? provided/i, '📦'], [/crew ration|^ration/i, '🍚'], [/mat\.? request/i, '📥'], [/equipment in/i, '🔁'], [/filters/i, '⚙️'],
-    [/crew list/i, '🖨️'], [/ex-crew/i, '🗂️'], [/crew sign/i, '✍️'], [/crew contract/i, '📑'], [/^crew/i, '👷'], [/fleet admin/i, '🛡️'], [/^companies/i, '🏢'],
+    [/crew pay/i, '💰'], [/courier/i, '📮'], [/crew list/i, '🖨️'], [/ex-crew/i, '🗂️'], [/crew sign/i, '✍️'], [/crew contract/i, '📑'], [/^crew/i, '👷'], [/fleet admin/i, '🛡️'], [/^companies/i, '🏢'],
     [/user mgmt|users/i, '👥'], [/master control/i, '🎛️'], [/document vault/i, '🗄️'], [/task list/i, '📋'], [/work order/i, '🛠️'],
     [/salary/i, '💰'], [/tide/i, '🌊'], [/contacts/i, '📇'], [/vendor banks/i, '🏦'], [/vendor/i, '🏪'], [/doc cycle/i, '🔄'], [/quotation/i, '🧮'],
     [/purchase order/i, '🛒'], [/activity log/i, '🕓'], [/vehicle/i, '🚗'], [/office staff/i, '🧑‍💼'], [/doc submission/i, '📤'], [/letter & email|letter formats/i, '✉️'],

@@ -1,0 +1,115 @@
+/* ═══════════════════════════════════════════════════════════════════════
+   9.64 — 📮 Courier Register (inward & outward)
+   Every courier that leaves or reaches the office: date, ⬆ outward /
+   ⬇ inward, to / from (vessel, office, company, person — your own list),
+   courier company, docket / AWB no., what is inside, sent / received by,
+   charges, status (sent → delivered / received), photo of the receipt.
+   Filters by month and direction, search, Excel; follows access rights
+   (page "Courier Register").
+═══════════════════════════════════════════════════════════════════════ */
+(function () {
+  'use strict';
+  var PAGE = 'courier';
+  function $i(id) { return document.getElementById(id); }
+  function E(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
+  function fd(d) { try { return d ? fmtDate(d) : '—'; } catch (e) { return d || '—'; } }
+  function todayS() { try { return today(); } catch (e) { return new Date().toISOString().slice(0, 10); } }
+  function boss() { return !!(window.CU && (CU.role === 'master' || CU.role === 'admin')); }
+  function rights() { if (boss()) return { v: 1, a: 1, e: 1, d: 1, u: 1, f: 1 }; return (typeof twAccRights === 'function' && twAccRights(PAGE)) || {}; }
+  function list() { if (!Array.isArray(DB.courierLog)) DB.courierLog = []; return DB.courierLog; }
+  function uidX() { return typeof uid === 'function' ? uid() : '_' + Math.random().toString(36).slice(2, 9); }
+  var L0 = { couriers: ['DTDC', 'Blue Dart', 'Professional Couriers', 'India Post (Speed Post)', 'Delhivery', 'Trackon', 'By hand', 'Other'],
+    parties: ['Head office', 'Branch office', 'Jamnagar office', 'DG Shipping / MMD', 'Class society (IRS)', 'Port office', 'Bank', 'Vendor', 'Agent', 'Other'] };
+  function lists() { var c = DB.courierLists || {}; var v = (DB.vessels || []).filter(Boolean).map(function (x) { return '🚢 ' + x.name; }); var co = (DB.companies || []).filter(Boolean).map(function (x) { return '🏢 ' + x.name; }); return { couriers: (c.couriers && c.couriers.length ? c.couriers : L0.couriers), parties: v.concat(co, c.parties && c.parties.length ? c.parties : L0.parties) }; }
+  var ST = { dir: '', ym: '', q: '' };
+  var STATUS = { Outward: ['Sent', 'In transit', 'Delivered', 'Returned'], Inward: ['Received', 'Handed over', 'Returned'] };
+
+  window.twRenderCourier = function () {
+    var host = $i('p-' + PAGE); if (!host) return; var R = rights();
+    if (!R.v && !R.a) { host.innerHTML = '<div class="data-card" style="padding:24px">🔒 No access to the Courier Register.</div>'; return; }
+    if (ST.ym === '') ST.ym = todayS().slice(0, 7);
+    var all = list().filter(Boolean).filter(function (c) { return (!ST.dir || c.dir === ST.dir) && (!ST.ym || String(c.date).slice(0, 7) === ST.ym); });
+    if (ST.q) { var q = ST.q.toLowerCase(); all = all.filter(function (c) { return [c.party, c.place, c.courier, c.awb, c.contents, c.person, c.rem].join(' ').toLowerCase().indexOf(q) >= 0; }); }
+    all.sort(function (a, b) { return String(b.date + (b.at || '')).localeCompare(String(a.date + (a.at || ''))); });
+    var out = all.filter(function (c) { return c.dir === 'Outward'; }), inn = all.length - out.length, pend = all.filter(function (c) { return c.dir === 'Outward' && /Sent|transit/.test(c.status || 'Sent'); }).length, cost = all.reduce(function (s, c) { return s + (+c.cost || 0); }, 0);
+    host.innerHTML = '<div class="page-hdr" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px"><div><div class="page-hdr-title">📮 Courier Register</div><div style="font-size:12px;color:var(--t3)">Couriers sent from and received at the office</div></div>'
+      + '<div style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap">' + (R.a ? '<button class="btn btn-primary" onclick="twCourForm(null,\'Outward\')">⬆ Outward</button><button class="btn btn-primary" onclick="twCourForm(null,\'Inward\')">⬇ Inward</button>' : '') + '<button class="btn btn-outline" onclick="twCourExcel()">📥 Excel</button>' + (boss() ? '<button class="btn btn-ghost" onclick="twCourLists()">⚙️ Lists</button>' : '') + '</div></div>'
+      + '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:end;margin-bottom:10px"><div class="fg" style="margin:0"><label class="fl">Month</label><input class="fi" type="month" value="' + E(ST.ym) + '" onchange="twCourSet(\'ym\',this.value)"></div>'
+      + ['', 'Outward', 'Inward'].map(function (d) { return '<button class="btn btn-sm ' + (ST.dir === d ? 'btn-primary' : 'btn-outline') + ' tw-ro-ok" onclick="twCourSet(\'dir\',\'' + d + '\')">' + (d === 'Outward' ? '⬆ Outward' : d === 'Inward' ? '⬇ Inward' : 'All') + '</button>'; }).join('')
+      + '<div class="fg" style="margin:0;flex:1;min-width:160px"><label class="fl">Search</label><input class="fi" value="' + E(ST.q) + '" placeholder="party, docket no., contents…" onchange="twCourSet(\'q\',this.value)"></div></div>'
+      + '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-bottom:10px">' + [['⬆ Outward', out.length], ['⬇ Inward', inn], ['Not yet delivered', pend], ['Charges', '₹' + Math.round(cost).toLocaleString('en-IN')]].map(function (k) { return '<div class="data-card" style="padding:10px 12px"><div style="font-size:11px;color:var(--t3)">' + k[0] + '</div><div style="font-size:18px;font-weight:800">' + k[1] + '</div></div>'; }).join('') + '</div>'
+      + (all.length ? '<div class="data-card" style="overflow:auto"><table style="width:100%;border-collapse:collapse;font-size:13px"><tr style="color:var(--t3);font-size:10.5px;text-transform:uppercase"><th style="text-align:left;padding:8px">Date</th><th style="text-align:left;padding:8px">In / Out</th><th style="text-align:left;padding:8px">To / From</th><th style="text-align:left;padding:8px">Courier · Docket</th><th style="text-align:left;padding:8px">Contents</th><th style="text-align:left;padding:8px">Sent / received by</th><th style="text-align:left;padding:8px">Status</th><th style="text-align:right;padding:8px">₹</th><th></th></tr>'
+        + all.map(function (c) {
+            var st = c.status || (c.dir === 'Outward' ? 'Sent' : 'Received'), stc = /Delivered|Received|Handed/.test(st) ? 'chip-ok' : /Returned/.test(st) ? 'chip-err' : 'chip-warn';
+            return '<tr style="border-top:1px solid var(--b1)"><td style="padding:8px;white-space:nowrap">' + fd(c.date) + '</td><td style="padding:8px">' + (c.dir === 'Outward' ? '<b style="color:#1d4ed8">⬆ Out</b>' : '<b style="color:#15803d">⬇ In</b>') + '</td>'
+              + '<td style="padding:8px"><b>' + E(c.party) + '</b>' + (c.place ? '<div style="font-size:11.5px;color:var(--t3)">' + E(c.place) + '</div>' : '') + '</td><td style="padding:8px">' + E(c.courier || '') + (c.awb ? '<div style="font-family:var(--fm);font-size:12px">' + E(c.awb) + '</div>' : '') + '</td>'
+              + '<td style="padding:8px;max-width:260px">' + E(c.contents || '') + '</td><td style="padding:8px">' + E(c.person || '') + '</td><td style="padding:8px"><span class="chip ' + stc + '" style="font-size:10px">' + E(st) + '</span>' + (c.doneOn ? '<div style="font-size:10.5px;color:var(--t3)">' + fd(c.doneOn) + '</div>' : '') + '</td>'
+              + '<td style="padding:8px;text-align:right">' + (+c.cost ? Math.round(+c.cost).toLocaleString('en-IN') : '') + '</td><td style="padding:8px;white-space:nowrap">' + ((c.files || []).length ? '<button class="btn btn-ghost btn-sm" title="Receipt / photo" onclick="twCourFile(\'' + c.id + '\')">📎' + c.files.length + '</button>' : '') + (R.e || (R.a && c.byU === String(CU.username || '').toUpperCase()) ? '<button class="btn btn-ghost btn-sm" onclick="twCourForm(\'' + c.id + '\')">✏️</button>' : '') + (R.d ? '<button class="btn btn-ghost btn-sm" style="color:var(--err)" onclick="twCourDel(\'' + c.id + '\')">🗑</button>' : '') + '</td></tr>';
+          }).join('') + '</table></div>' : '<div class="data-card" style="padding:24px;color:var(--t3)">No couriers recorded for this month.' + (R.a ? ' Press ⬆ Outward or ⬇ Inward.' : '') + '</div>');
+  };
+  window.twCourSet = function (k, v) { ST[k] = v; twRenderCourier(); };
+  window.twCourForm = function (id, dir) {
+    var R = rights(), c = id ? list().filter(function (x) { return x && x.id === id; })[0] : null;
+    if (c ? !(R.e || R.a) : !R.a) { uiAlert('No permission.'); return; }
+    c = c || { dir: dir || 'Outward', date: todayS(), status: dir === 'Inward' ? 'Received' : 'Sent', files: [] };
+    var Ls = lists(), files = (c.files || []).slice(), busy = 0;
+    var w = document.createElement('div'); w.id = 'tw-cour'; var old = $i('tw-cour'); if (old) old.remove();
+    w.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;z-index:9600;padding:12px';
+    var f = function (lab, inner) { return '<div class="fg" style="margin:0"><label class="fl">' + lab + '</label>' + inner + '</div>'; };
+    w.innerHTML = '<div class="modal" style="max-width:680px;width:100%;max-height:92vh;overflow:auto;background:var(--s1,#fff);border-radius:16px;padding:18px"><div style="font-size:18px;font-weight:800;margin-bottom:10px">📮 ' + (id ? 'Edit courier' : c.dir === 'Inward' ? '⬇ Courier received' : '⬆ Courier sent') + '</div>'
+      + '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px">'
+      + f('In / Out', '<select class="fi" id="co-dir"><option' + (c.dir === 'Outward' ? ' selected' : '') + '>Outward</option><option' + (c.dir === 'Inward' ? ' selected' : '') + '>Inward</option></select>')
+      + f('Date *', '<input class="fi" type="date" id="co-date" value="' + E(c.date) + '">')
+      + f('<span id="co-plab">' + (c.dir === 'Inward' ? 'Received from' : 'Sent to') + '</span> *', '<input class="fi" id="co-party" list="co-pl" value="' + E(c.party || '') + '" placeholder="vessel, office, company, person"><datalist id="co-pl">' + Ls.parties.map(function (p) { return '<option value="' + E(p) + '">'; }).join('') + '</datalist>')
+      + f('City / address', '<input class="fi" id="co-place" value="' + E(c.place || '') + '">')
+      + f('Courier company', '<input class="fi" id="co-courier" list="co-cl" value="' + E(c.courier || '') + '"><datalist id="co-cl">' + Ls.couriers.map(function (p) { return '<option value="' + E(p) + '">'; }).join('') + '</datalist>')
+      + f('Docket / AWB no.', '<input class="fi" id="co-awb" value="' + E(c.awb || '') + '">')
+      + f('<span id="co-blab">' + (c.dir === 'Inward' ? 'Received by' : 'Sent by') + '</span>', '<input class="fi" id="co-person" value="' + E(c.person || (window.CU ? CU.name : '')) + '">')
+      + f('Charges ₹', '<input class="fi" type="number" step="any" id="co-cost" value="' + E(c.cost || '') + '">')
+      + f('Status', '<select class="fi" id="co-status"></select>')
+      + f('Delivered / handed over on', '<input class="fi" type="date" id="co-done" value="' + E(c.doneOn || '') + '">')
+      + '</div><div class="fg" style="margin-top:8px"><label class="fl">What is inside *</label><input class="fi" id="co-contents" value="' + E(c.contents || '') + '" placeholder="e.g. original certificates, crew passports, invoices"></div>'
+      + '<div class="fg"><label class="fl">Remarks</label><input class="fi" id="co-rem" value="' + E(c.rem || '') + '"></div>'
+      + '<div class="fg"><label class="fl">Receipt / photo</label><div id="co-files"></div><label class="btn btn-outline btn-sm" style="cursor:pointer">📷 Add<input type="file" id="co-pick" multiple accept="image/*,.pdf,.heic" style="display:none"></label></div>'
+      + '<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px"><button class="btn btn-ghost" onclick="document.getElementById(\'tw-cour\').remove()">Cancel</button><button class="btn btn-primary" id="co-save">💾 Save</button></div></div>';
+    document.body.appendChild(w);
+    function st() { var d = $i('co-dir').value, cur = $i('co-status').value || c.status; $i('co-status').innerHTML = STATUS[d].map(function (s) { return '<option' + (s === cur ? ' selected' : '') + '>' + s + '</option>'; }).join(''); $i('co-plab').textContent = d === 'Inward' ? 'Received from' : 'Sent to'; $i('co-blab').textContent = d === 'Inward' ? 'Received by' : 'Sent by'; }
+    st(); $i('co-dir').onchange = st;
+    function drawF() { $i('co-files').innerHTML = files.map(function (x, i) { return '<div style="font-size:12.5px">📄 ' + E(x.name) + ' <a href="#" data-i="' + i + '" style="color:var(--err)">remove</a></div>'; }).join('') + (busy ? '<div style="font-size:12px;color:var(--t3)">⏳ uploading…</div>' : ''); [].forEach.call($i('co-files').querySelectorAll('a'), function (a) { a.onclick = function (e) { e.preventDefault(); files.splice(+a.getAttribute('data-i'), 1); drawF(); }; }); }
+    drawF();
+    $i('co-pick').onchange = function () { [].slice.call(this.files).forEach(function (fl) { busy++; drawF(); uploadAttachment(fl, 'courier', function (r) { busy--; if (r && r.url) files.push({ name: fl.name, url: r.url, type: fl.type }); drawF(); }); }); this.value = ''; };
+    $i('co-save').onclick = function () {
+      if (busy) { toast('⏳ Wait for the upload'); return; }
+      var g = function (k) { return ($i(k).value || '').trim(); };
+      var x = { dir: g('co-dir'), date: g('co-date'), party: g('co-party'), place: g('co-place'), courier: g('co-courier'), awb: g('co-awb'), person: g('co-person'), cost: +g('co-cost') || 0, status: g('co-status'), doneOn: g('co-done'), contents: g('co-contents'), rem: g('co-rem'), files: files };
+      if (!x.date || !x.party || !x.contents) { uiAlert('Please fill in the date, ' + (x.dir === 'Inward' ? 'received from' : 'sent to') + ' and what is inside.'); return; }
+      if (/Delivered|Handed|Received/.test(x.status) && !x.doneOn && x.dir === 'Outward') x.doneOn = todayS();
+      if (id) { var t = list().filter(function (y) { return y && y.id === id; })[0]; Object.assign(t, x, { upd: Date.now(), updBy: CU ? CU.name : '' }); }
+      else list().push(Object.assign({ id: uidX(), at: Date.now(), by: CU ? CU.name : '', byU: String((CU && CU.username) || '').toUpperCase(), _by: CU ? CU.name : '', _ts: new Date().toLocaleString('en-IN') }, x));
+      saveDB(); try { audit('Courier ' + (x.dir === 'Inward' ? 'received from ' : 'sent to ') + x.party + (x.awb ? ' (' + x.awb + ')' : '') + ': ' + x.contents, 'var(--accent)'); } catch (e) {}
+      w.remove(); toast('✅ Saved', 'var(--ok)'); twRenderCourier();
+    };
+  };
+  window.twCourFile = function (id) { var c = list().filter(function (x) { return x && x.id === id; })[0]; if (!c || !(c.files || []).length) return; var f = c.files[0]; if (c.files.length > 1) { var i = window.prompt(c.files.map(function (x, k) { return (k + 1) + '. ' + x.name; }).join('\n') + '\n\nWhich one? (number)', '1'); f = c.files[(+i || 1) - 1] || f; } if (typeof twViewFile === 'function') twViewFile(f.url, f.name); else window.open(f.url, '_blank'); };
+  window.twCourDel = function (id) { if (!rights().d) return; var i = list().findIndex(function (x) { return x && x.id === id; }); if (i < 0) return; var c = list()[i]; var go = function () { try { if (typeof recordToRecentDeletes === 'function') recordToRecentDeletes('courierLog', c, 'Courier ' + c.party); } catch (e) {} list().splice(i, 1); saveDB(); try { audit('Courier entry deleted: ' + c.party + ' ' + (c.awb || ''), 'var(--warn)'); } catch (e) {} twRenderCourier(); }; if (typeof uiConfirm === 'function') uiConfirm('Delete this courier entry?', go); else if (confirm('Delete?')) go(); };
+  window.twCourLists = function () {
+    var c = DB.courierLists || {};
+    var a = window.prompt('Courier companies — separate with commas:', (c.couriers && c.couriers.length ? c.couriers : L0.couriers).join(', ')); if (a == null) return;
+    var b = window.prompt('Offices / parties (vessels and companies are added automatically) — separate with commas:', (c.parties && c.parties.length ? c.parties : L0.parties).join(', ')); if (b == null) return;
+    var sp = function (t) { return t.split(',').map(function (x) { return x.trim(); }).filter(Boolean); };
+    DB.courierLists = { couriers: sp(a), parties: sp(b) }; saveDB(); toast('Saved', 'var(--ok)');
+  };
+  window.twCourExcel = function () {
+    if (typeof XLSX === 'undefined') { uiAlert('Excel tool not loaded yet'); return; }
+    var L = list().filter(function (c) { return c && (!ST.dir || c.dir === ST.dir) && (!ST.ym || String(c.date).slice(0, 7) === ST.ym); });
+    var rows = [['Date', 'In / Out', 'To / From', 'City / address', 'Courier', 'Docket / AWB', 'Contents', 'Sent / received by', 'Status', 'Delivered / handed over', 'Charges', 'Remarks', 'Entered by']].concat(L.map(function (c) { return [c.date, c.dir, c.party, c.place || '', c.courier || '', c.awb || '', c.contents || '', c.person || '', c.status || '', c.doneOn || '', +c.cost || 0, c.rem || '', c.by || '']; }));
+    var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), 'Courier'); XLSX.writeFile(wb, 'TugWatch_Courier_Register_' + (ST.ym || 'all') + '.xlsx');
+  };
+  var pt = setInterval(function () {
+    var dash = $i('p-dashboard'), after = document.querySelector('.nav-item[data-page="trip-register"]') || document.querySelector('.nav-item[data-page="voyage"]'); if (!dash || !after) return;
+    if (!$i('p-' + PAGE)) { var d = document.createElement('div'); d.className = 'page'; d.id = 'p-' + PAGE; dash.parentNode.appendChild(d); }
+    if (!document.querySelector('.nav-item[data-page="' + PAGE + '"]')) { var n = document.createElement('div'); n.className = 'nav-item'; n.setAttribute('data-page', PAGE); n.textContent = 'Courier Register'; after.parentNode.insertBefore(n, after.nextSibling); }
+    try { PAGE_HOOKS[PAGE] = 'twRenderCourier'; PAGE_TITLES[PAGE] = 'Courier Register'; } catch (e) {}
+    clearInterval(pt);
+  }, 1200);
+})();
