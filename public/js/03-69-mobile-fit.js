@@ -111,3 +111,23 @@
   try { MQ.addEventListener ? MQ.addEventListener('change', run) : MQ.addListener(run); } catch (e) {}
   window.twMobileFit = run;
 })();
+
+/* 9.65 — phones: hide the bottom menu bar while any pop-up is open, so it
+   never sits on top of a pop-up's Save / Cancel buttons. */
+(function () {
+  'use strict';
+  var st = document.createElement('style');
+  st.textContent = 'body.tw-pop-open #mobile-bottom-nav{display:none!important}';
+  document.head.appendChild(st);
+  function isPop(el) {
+    if (!el || el.nodeType !== 1 || el.id === 'mobile-bottom-nav' || el.id === 'tw-af') return false;
+    if (el.classList.contains('overlay')) return el.classList.contains('on');
+    var s = el.style; if (s.position !== 'fixed' || s.display === 'none') return false;
+    return (s.inset === '0px' || s.inset === '0') && /rgba\(/.test(s.background || s.backgroundColor || '');
+  }
+  function check() { var on = [].some.call(document.body.children, isPop); document.body.classList.toggle('tw-pop-open', on); }
+  var t; function soon() { clearTimeout(t); t = setTimeout(check, 30); }
+  function start() { new MutationObserver(soon).observe(document.body, { childList: true, subtree: false, attributes: true, attributeFilter: ['class', 'style'] }); [].forEach.call(document.querySelectorAll('.overlay'), function (o) { new MutationObserver(soon).observe(o, { attributes: true, attributeFilter: ['class'] }); }); check(); }
+  if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
+  setInterval(check, 1500);
+})();

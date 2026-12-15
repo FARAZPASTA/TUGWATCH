@@ -52,7 +52,7 @@
   }, 2000);
 
   /* live listeners for the newer lists (attach once, after sign-in) */
-  var COLS = ['corrections', 'tripRegister', 'tripLists', 'courierLog', 'courierLists', 'crewPay', 'transferTargets', 'challanLists', 'vesselItems', 'matLists', 'tankLevels', 'dupIgnore', 'fileHashes', 'officeStaff', 'safetyItems'];
+  var COLS = ['corrections', 'tripRegister', 'tripLists', 'courierLog', 'courierLists', 'crewPay', 'transferTargets', 'challanLists', 'vesselItems', 'matLists', 'tankLevels', 'dupIgnore', 'fileHashes', 'officeStaff', 'safetyItems', 'engModels', 'engParts', 'engBreakdowns'];
   var on = {};
   setInterval(function () {
     if (!window.CU || typeof FB_DB === 'undefined' || !FB_DB || typeof TWSync === 'undefined' || !TWSync.applyIncoming) return;
