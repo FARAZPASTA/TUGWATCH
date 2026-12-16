@@ -46,7 +46,7 @@
             });
             try { twReqBadge(); } catch (e) {} try { if ($i('p-approvals') && $i('p-approvals').classList.contains('active')) twRenderApprovals(); } catch (e) {}
           }
-          if (col === 'chatMessages') { try { twChatBadge(); } catch (e) {} try { var cp = $i('tw-chat-panel'); var typingNow = document.activeElement && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName) && document.activeElement.closest && document.activeElement.closest('#tw-chat-panel,#p-chat'); if (!typingNow && ((cp && cp.offsetParent) || ($i('p-chat') && $i('p-chat').classList.contains('active')))) renderChatPage(); } catch (e) {} }
+          if (col === 'chatMessages') { try { twChatBadge(); } catch (e) {} try { var cp = $i('tw-chat-panel'); var ae = document.activeElement; if ((cp && cp.offsetParent) || ($i('p-chat') && ($i('p-chat').classList.contains('on') || $i('p-chat').classList.contains('active')))) { window.__twChatFocus = !!(ae && ae.id === 'tw-chat-input'); renderChatPage(); } } catch (e) {} }
         });
       } catch (e) { console.warn('live ' + col, e); }
     });

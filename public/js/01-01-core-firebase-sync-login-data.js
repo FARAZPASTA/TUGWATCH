@@ -2575,7 +2575,7 @@ async function doLogin() {
       return;
     } catch (e) { kind = twAuthErrorKind(e); console.warn('Secure login:', e && (e.code || e.message)); }
   }
-  if (kind === 'wrong') { twLoginError('Incorrect password.'); return; }
+  if (kind === 'wrong') { twLoginError('Incorrect user ID or password. Passwords are case-sensitive (A ≠ a). If you set a new password on another device, use the new one. Forgot it? Ask the Master to reset it.'); return; }
   if (kind === 'locked') { twLoginError('Too many attempts. Please wait a few minutes and try again.'); return; }
   if (kind === 'removed') { twLoginError('This account no longer has access. Contact the Fleet Administrator.'); return; }
 
@@ -2601,7 +2601,7 @@ async function doLogin() {
     } catch (e) {}
   }
   var found = findUserInDataset(dataset, u, p);
-  if (!found) { twLoginError(kind === 'offline' ? 'No internet, and this device has no saved login for this user.' : 'Invalid user ID or password.'); return; }
+  if (!found) { twLoginError(kind === 'offline' ? 'No internet, and this device has no saved login for this user.' : 'Incorrect user ID or password. Passwords are case-sensitive (A ≠ a). If you set a new password on another device, use the new one.'); return; }
   var role = found.role === 'master' ? 'master' : (found.role === 'admin' ? 'admin' : 'staff');
   if (TWAuth.ready() && kind === 'nologin') {
     try {

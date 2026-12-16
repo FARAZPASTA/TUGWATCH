@@ -26,58 +26,96 @@
   var DEST0 = ['Vessel', 'Head office', 'Branch office', 'Workshop', 'Store / warehouse', 'Vendor / repairer', 'Other'];
   function dests() { var c = DB.challanLists && Array.isArray(DB.challanLists.dest) && DB.challanLists.dest.length ? DB.challanLists.dest : DEST0; return c.filter(Boolean); }
   function lhs(co) { var L = []; if (co && (co.letterheadImage || co.letterhead)) L.push({ id: 'main', name: 'Main letterhead', img: co.letterheadImage || co.letterhead }); ((co && co.challanLetterheads) || []).forEach(function (x) { if (x && x.img) L.push(x); }); return L; }
-  function nextNo(date) {
-    var y = String(date || todayS()).slice(0, 4), n = (DB.invoices || []).filter(function (i) { return i && (i.docType === 'Outward Challan' || i.type === 'Outward Challan') && String(i.no || '').indexOf('CH/' + y + '/') === 0; }).map(function (i) { return +String(i.no).split('/')[2] || 0; });
-    return 'CH/' + y + '/' + String((n.length ? Math.max.apply(null, n) : 0) + 1).padStart(3, '0');
+  function prefixOf(co) {
+    if (co && co.challanPrefix) return String(co.challanPrefix).trim();
+    var w = String((co && co.name) || 'TW').toUpperCase().replace(/\b(PVT|PRIVATE|LTD|LIMITED|LLP|M\/S|THE|AND|CO)\b/g, ' ').split(/[^A-Z0-9]+/).filter(Boolean);
+    return (w.map(function (x) { return x[0]; }).join('') || 'CH').slice(0, 4);
+  }
+  function nextNo(date, coId) {
+    var p = prefixOf(coById(coId)), esc = p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), re = new RegExp('^' + esc + '\\s*/\\s*(\\d+)$');
+    var n = (DB.invoices || []).filter(function (i) { return i && (i.docType === 'Outward Challan' || i.type === 'Outward Challan'); }).map(function (i) { var m = String(i.no || '').match(re); return m ? +m[1] : 0; });
+    return p + ' / ' + String((n.length ? Math.max.apply(null, n) : 0) + 1).padStart(3, '0');
   }
 
   /* ───────────── options (used by the form and on its own) ───────────── */
   function optsHtml(o) {
-    var co = coById(o.coId), L = lhs(co);
+    var co = coById(o.coId), L = lhs(co), via = o.mode === 'through';
+    var f = function (lab, inner, cls) { return '<div class="fg ' + (cls || '') + '" style="margin:0"><label class="fl">' + lab + '</label>' + inner + '</div>'; };
+    var i = function (id, v, ph) { return '<input class="fi" id="' + id + '" value="' + E(v || '') + '"' + (ph ? ' placeholder="' + E(ph) + '"' : '') + '>'; };
     return '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px">'
-      + '<div class="fg" style="margin:0"><label class="fl">Company (letterhead) *</label><select class="fi" id="ch-co" onchange="twChRedraw()">' + cos().map(function (c) { return '<option value="' + E(c.id) + '"' + (c.id === co.id ? ' selected' : '') + '>' + E(c.name) + '</option>'; }).join('') + '</select></div>'
-      + '<div class="fg" style="margin:0"><label class="fl">Letterhead</label><select class="fi" id="ch-lh">' + (L.length ? L.map(function (x) { return '<option value="' + E(x.id) + '"' + (x.id === o.lhId ? ' selected' : '') + '>' + E(x.name) + '</option>'; }).join('') : '<option value="">Company name & address (no image)</option>') + '</select>' + (boss() ? '<a href="#" style="font-size:11px" onclick="event.preventDefault();twChLetterheads(document.getElementById(\'ch-co\').value)">＋ add / manage letterheads</a>' : '') + '</div>'
-      + '<div class="fg" style="margin:0"><label class="fl">Challan no.</label><input class="fi" id="ch-no" value="' + E(o.no || nextNo(o.date)) + '"></div>'
-      + '<div class="fg" style="margin:0"><label class="fl">Sent to *</label><select class="fi" id="ch-dt">' + dests().map(function (d) { return '<option' + (d === o.destType ? ' selected' : '') + '>' + E(d) + '</option>'; }).join('') + '</select>' + (boss() ? '<a href="#" style="font-size:11px" onclick="event.preventDefault();twChDests()">⚙️ change this list</a>' : '') + '</div>'
-      + '<div class="fg" style="margin:0"><label class="fl">Name / address</label><input class="fi" id="ch-dn" value="' + E(o.destName || '') + '" placeholder="e.g. vessel name, office"></div>'
-      + '<div class="fg" style="margin:0"><label class="fl">Vehicle no.</label><input class="fi" id="ch-veh" value="' + E(o.vehicle || '') + '" placeholder="GJ-10-AB-1234"></div>'
-      + '<div class="fg" style="margin:0"><label class="fl">Driver</label><input class="fi" id="ch-drv" value="' + E(o.driver || '') + '"></div>'
-      + '<div class="fg" style="margin:0"><label class="fl">From</label><input class="fi" id="ch-from" value="' + E(o.fromLoc || '') + '" placeholder="Office store"></div>'
-      + '<div class="fg" style="margin:0"><label class="fl">To (place)</label><input class="fi" id="ch-to" value="' + E(o.toLoc || '') + '" placeholder="Jetty / port"></div></div>';
+      + f('Company (letterhead) *', '<select class="fi" id="ch-co" onchange="twChRedraw()">' + cos().map(function (c) { return '<option value="' + E(c.id) + '"' + (c.id === co.id ? ' selected' : '') + '>' + E(c.name) + '</option>'; }).join('') + '</select>')
+      + f('Letterhead', '<select class="fi" id="ch-lh"><option value="">Automatic (company letterhead)</option>' + L.filter(function (x) { return x.id !== 'main'; }).map(function (x) { return '<option value="' + E(x.id) + '"' + (x.id === o.lhId ? ' selected' : '') + '>' + E(x.name) + '</option>'; }).join('') + '</select>' + (boss() ? '<a href="#" style="font-size:11px" onclick="event.preventDefault();twChLetterheads(document.getElementById(\'ch-co\').value)">＋ add / manage letterheads</a>' : ''))
+      + f('Challan no.', i('ch-no', o.no || nextNo(o.date, co.id)))
+      + f('Sent by', '<select class="fi" id="ch-mode" onchange="twChRedraw()"><option value="vehicle">🚚 Vehicle (driver / veh no / licence)</option><option value="through"' + (via ? ' selected' : '') + '>👤 Through a person (through / mobile / KTTN)</option></select>')
+      + f('Sent to *', '<select class="fi" id="ch-dt">' + dests().map(function (d) { return '<option' + (d === o.destType ? ' selected' : '') + '>' + E(d) + '</option>'; }).join('') + '</select>' + (boss() ? '<a href="#" style="font-size:11px" onclick="event.preventDefault();twChDests()">⚙️ change this list</a>' : ''))
+      + f('M/s. (name on the challan)', i('ch-dn', o.destName, 'e.g. Emerald Marine Systems / vessel name'))
+      + f('Place / address', i('ch-to', o.toLoc, 'e.g. Navlakhi Port / Gandhidham'))
+      + (via
+        ? f('Through', i('ch-thr', o.through, 'person / courier')) + f('MO (mobile)', i('ch-mob', o.mobile)) + f('KTTN name', i('ch-kttn', o.kttn))
+        : f('Driver name', i('ch-drv', o.driver)) + f('Vehicle no.', i('ch-veh', o.vehicle, 'GJ-10-AB-1234')) + f('Licence no.', i('ch-lic', o.licence)))
+      + f('No. of parcels', '<input class="fi" id="ch-par" type="number" min="1" value="' + E(o.parcels || 1) + '">')
+      + f('From', i('ch-from', o.fromLoc, 'Office store')) + '</div>';
   }
-  function readOpts() { var g = function (id) { var e = $i(id); return e ? e.value.trim() : ''; }; return { coId: g('ch-co'), lhId: g('ch-lh'), no: g('ch-no'), destType: g('ch-dt'), destName: g('ch-dn'), vehicle: g('ch-veh'), driver: g('ch-drv'), fromLoc: g('ch-from'), toLoc: g('ch-to') }; }
-  window.twChRedraw = function () { var box = $i('ch-box'); if (!box) return; var o = readOpts(); o.lhId = ''; box.innerHTML = optsHtml(o); };
+  function readOpts() {
+    var g = function (id) { var e = $i(id); return e ? e.value.trim() : ''; };
+    var o = { coId: g('ch-co'), lhId: g('ch-lh'), no: g('ch-no'), mode: g('ch-mode') || 'vehicle', destType: g('ch-dt'), destName: g('ch-dn'), toLoc: g('ch-to'), fromLoc: g('ch-from'), parcels: +g('ch-par') || 1 };
+    if (o.mode === 'through') { o.through = g('ch-thr'); o.mobile = g('ch-mob'); o.kttn = g('ch-kttn'); } else { o.driver = g('ch-drv'); o.vehicle = g('ch-veh'); o.licence = g('ch-lic'); }
+    return o;
+  }
+  window.twChRedraw = function () { var box = $i('ch-box'); if (!box) return; var o = readOpts(); var cid = o.coId; var keepNo = box.getAttribute('data-co') === cid; if (!keepNo) o.no = ''; box.setAttribute('data-co', cid); box.innerHTML = optsHtml(o); };
 
   /* ───────────── make + print ───────────── */
   function makeChallan(o, recs) {
     var r0 = recs[0] || {};
-    var ch = meta({ id: uidX(), docType: 'Outward Challan', type: 'Outward Challan', no: o.no || nextNo(r0.date), date: r0.date || todayS(), clientName: (o.destType || '') + (o.destName ? ': ' + o.destName : (o.destType === 'Vessel' && r0.vessel ? ': ' + vn(r0.vessel) : '')),
+    var name = o.destName || (o.destType === 'Vessel' && r0.vessel ? vn(r0.vessel) : '');
+    var ch = meta({ id: uidX(), docType: 'Outward Challan', type: 'Outward Challan', no: o.no || nextNo(r0.date, o.coId), date: r0.date || todayS(), clientName: name || o.destType || '', destType: o.destType || '',
       items: recs.map(function (m) { return { desc: m.item + (m.cat ? ' (' + m.cat + ')' : ''), qty: +m.qty || 0, unit: m.unit || '', rate: 0, amount: 0 }; }), subtotal: 0, gstRate: 0, gstAmt: 0, total: 0, received: 0, status: 'Sent',
-      coId: o.coId, lhId: o.lhId, vehicle: o.vehicle, driver: o.driver, fromLoc: o.fromLoc || r0.supplier || '', toLoc: o.toLoc, vessel: r0.vessel || '', rcvby: r0.rcvby || '', matBatch: r0.batch || '', matIds: recs.map(function (m) { return m.id; }), notes: r0.rem || '' });
+      coId: o.coId, lhId: o.lhId, mode: o.mode || 'vehicle', vehicle: o.vehicle || '', driver: o.driver || '', licence: o.licence || '', through: o.through || '', mobile: o.mobile || '', kttn: o.kttn || '', parcels: o.parcels || 1,
+      fromLoc: o.fromLoc || r0.supplier || '', toLoc: o.toLoc || '', vessel: r0.vessel || '', rcvby: r0.rcvby || '', matBatch: r0.batch || '', matIds: recs.map(function (m) { return m.id; }), notes: r0.rem || '' });
     DB.invoices = DB.invoices || []; DB.invoices.push(ch);
     recs.forEach(function (m) { m.challanNo = ch.no; m.challanId = ch.id; });
-    saveDB(); try { audit('Outward challan ' + ch.no + ' made for ' + ch.clientName + ' (' + recs.length + ' item(s))', 'var(--ok)'); } catch (e) {}
+    saveDB(); try { audit('Delivery challan ' + ch.no + ' made for ' + (ch.clientName || ch.destType) + ' (' + recs.length + ' item(s))', 'var(--ok)'); } catch (e) {}
     try { renderInvoices(); } catch (e) {}
     return ch;
   }
+  /* Layout as the company's own challan: M/s. block, DELIVERY CHALLAN, driver/vehicle/licence (or
+     through/MO/KTTN), Item NO / Description / Qty grid, PARCEL box, GST No., Authorized Signatory. */
   window.twChallanPrint = function (ch) {
-    var co = coById(ch.coId), L = lhs(co), lh = L.filter(function (x) { return x.id === ch.lhId; })[0] || L[0];
-    var head = lh ? '<div style="text-align:center;margin-bottom:12px"><img src="' + E(lh.img) + '" style="width:100%;max-height:150px;object-fit:contain"></div>' : (typeof generateCompanyLetterheadHeader === 'function' ? generateCompanyLetterheadHeader(co) : '<h2>' + E(co.name) + '</h2>');
-    var html = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>' + E(ch.no) + ' — Outward challan</title><style>body{font-family:Arial,sans-serif;margin:24px 30px;color:#0f172a;font-size:13px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #94a3b8;padding:7px 9px;text-align:left}th{background:#f1f5f9}.k td{border:0;padding:3px 0}@media print{button{display:none}@page{margin:12mm}}</style></head><body>'
-      + head + '<div style="text-align:center;font-size:18px;font-weight:800;letter-spacing:1px;margin:6px 0 12px;text-decoration:underline">OUTWARD / DELIVERY CHALLAN</div>'
-      + '<table class="k" style="margin-bottom:12px"><tr><td style="width:50%"><b>Challan no.:</b> ' + E(ch.no) + '</td><td><b>Date:</b> ' + E(fd(ch.date)) + '</td></tr>'
-      + '<tr><td><b>Sent to:</b> ' + E(ch.clientName) + '</td><td>' + (ch.vessel ? '<b>Vessel:</b> ' + E(vn(ch.vessel)) : '') + '</td></tr>'
-      + '<tr><td><b>From:</b> ' + E(ch.fromLoc || '—') + '</td><td><b>To:</b> ' + E(ch.toLoc || '—') + '</td></tr>'
-      + '<tr><td><b>Vehicle no.:</b> ' + E(ch.vehicle || '—') + '</td><td><b>Driver:</b> ' + E(ch.driver || '—') + '</td></tr></table>'
-      + '<table><tr><th style="width:40px">#</th><th>Description of goods</th><th style="width:90px;text-align:right">Qty</th><th style="width:90px">Unit</th><th style="width:150px">Remarks</th></tr>'
-      + (ch.items || []).map(function (it, i) { return '<tr><td>' + (i + 1) + '</td><td>' + E(it.desc) + '</td><td style="text-align:right">' + E(it.qty) + '</td><td>' + E(it.unit || '') + '</td><td></td></tr>'; }).join('')
-      + '<tr><td></td><td style="text-align:right"><b>Total items</b></td><td style="text-align:right"><b>' + (ch.items || []).length + '</b></td><td colspan="2"></td></tr></table>'
-      + (ch.notes ? '<div style="margin-top:8px">Remarks: ' + E(ch.notes) + '</div>' : '')
-      + '<div style="font-size:11.5px;margin-top:10px;color:#475569">Goods sent for own use / delivery — not for sale.</div>'
-      + '<div style="display:flex;justify-content:space-between;margin-top:60px;font-size:12.5px"><div style="text-align:center">______________________<br>Issued by<br>' + E(co.name) + '</div><div style="text-align:center">______________________<br>Driver</div><div style="text-align:center">______________________<br>Received by' + (ch.rcvby ? '<br>' + E(ch.rcvby) : '') + '</div></div>'
-      + '<div style="margin-top:20px"><button onclick="print()">🖨 Print / Save as PDF</button></div></body></html>';
+    var co = coById(ch.coId), extra = ((co && co.challanLetterheads) || []).filter(function (x) { return x.id === ch.lhId; })[0];
+    var head = extra ? '<div style="text-align:center;margin-bottom:6px"><img src="' + E(extra.img) + '" style="width:100%;max-height:150px;object-fit:contain"></div>'
+      : (typeof twLhHeaderHtml === 'function' ? twLhHeaderHtml(co) : '') || (typeof generateCompanyLetterheadHeader === 'function' ? generateCompanyLetterheadHeader(co) : '<h2 style="text-align:center">' + E(co.name) + '</h2>');
+    var foot = !extra && typeof twLhFooterHtml === 'function' ? twLhFooterHtml(co) : '';
+    var d = String(ch.date || '').split('-'), dt = d.length === 3 ? d[2] + '/' + d[1] + '/' + d[0] : (ch.date || '');
+    var via = ch.mode === 'through';
+    var items = (ch.items || []).slice(), rows = Math.max(18, items.length);
+    var B = 'border:1px solid #4338ca;';
+    var html = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>' + E(ch.no) + ' — Delivery challan</title><style>'
+      + '@page{size:A4;margin:10mm 12mm}body{font-family:Calibri,Arial,sans-serif;color:#111;margin:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}'
+      + 'table{border-collapse:collapse;width:100%}td{' + B + 'padding:2px 6px;font-size:12.5px;font-weight:700;height:19px;vertical-align:middle}'
+      + '.l{font-weight:700}.g td{height:19px}.n{text-align:center}.big{font-size:26px;font-weight:800;text-align:center}'
+      + '@media print{.np{display:none}}</style></head><body>' + head
+      + '<table><colgroup><col style="width:11%"><col style="width:59%"><col style="width:30%"></colgroup>'
+      + '<tr><td rowspan="4" style="vertical-align:top;text-align:center">M/s.</td><td style="font-size:15px;font-weight:800">' + E(String(ch.clientName || ch.destType || '').toUpperCase()) + '</td>'
+      + '<td rowspan="2" style="background:#a6a6a6;text-align:center;color:#7030a0;font-style:italic;font-size:16px;font-weight:800">DELIVERY CHALLAN</td></tr>'
+      + '<tr><td>' + E(String(ch.toLoc || '').toUpperCase()) + '</td></tr>'
+      + (via
+        ? '<tr><td>THROGH :- ' + E(ch.through || '') + '</td><td>Challan No. ' + E(ch.no) + '</td></tr><tr><td><span style="display:inline-block;width:45%">MO :- ' + E(ch.mobile || '') + '</span>KTTN NAME :- ' + E(ch.kttn || '') + '</td><td>DATE :- ' + E(dt) + '</td></tr>'
+        : '<tr><td>Driver Name :- ' + E(ch.driver || '') + '</td><td>Challan No. ' + E(ch.no) + '</td></tr><tr><td><span style="display:inline-block;width:45%">Veh No. :- ' + E(ch.vehicle || '') + '</span>LICENCE NO :- ' + E(ch.licence || '') + '</td><td>Date :- ' + E(dt) + '</td></tr>')
+      + '<tr><td colspan="3" style="height:6px;padding:0;border-left:1px solid #4338ca;border-right:1px solid #4338ca"></td></tr>'
+      + '<tr><td class="n">Item NO</td><td class="n">Description</td><td class="n">Qty</td></tr>';
+    for (var k = 0; k < rows; k++) {
+      var it = items[k];
+      html += '<tr class="g"><td class="n" style="font-weight:400">' + (it ? k + 1 : '') + '</td><td style="font-weight:400">' + (it ? E(it.desc) : '') + '</td><td class="n" style="font-weight:400">' + (it ? E(it.qty) + (it.unit ? ' ' + E(it.unit) : '') : '') + '</td></tr>';
+    }
+    html += '<tr><td colspan="2" rowspan="2" class="big" style="height:90px">PARCEL ' + String(ch.parcels || 1).padStart(2, '0') + '</td><td style="height:19px">M/s. ' + E(co.name || '') + '</td></tr>'
+      + '<tr><td style="height:70px"></td></tr>'
+      + '<tr><td colspan="2" style="font-size:22px;font-weight:800;text-align:center;height:30px">' + (co.gst ? 'GST No. ' + E(co.gst) : '') + '</td><td style="font-size:11.5px">Authorized Signatory</td></tr></table>'
+      + (ch.notes ? '<div style="font-size:11.5px;margin-top:6px">Remarks: ' + E(ch.notes) + '</div>' : '') + foot
+      + '<div class="np" style="margin-top:14px"><button onclick="print()">🖨 Print / Save as PDF</button></div></body></html>';
     var w = window.open('', '_blank'); if (!w) { uiAlert('Allow pop-ups for this site to print the challan.'); return; }
-    w.document.open(); w.document.write(html); w.document.close(); setTimeout(function () { try { w.print(); } catch (e) {} }, 700);
+    w.document.open(); w.document.write(html); w.document.close();
+    var imgs = w.document.images, left = imgs.length, go = function () { setTimeout(function () { try { w.print(); } catch (e) {} }, 250); };
+    if (!left) go(); else [].forEach.call(imgs, function (im) { if (im.complete) { if (--left <= 0) go(); } else im.onload = im.onerror = function () { if (--left <= 0) go(); }; });
   };
   if (typeof printInvoiceById === 'function') {
     var oP = printInvoiceById;

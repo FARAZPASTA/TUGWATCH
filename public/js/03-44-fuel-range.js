@@ -29,17 +29,17 @@
       var e = DB.hsd[k]; if (!e || !e.date || !e.vessel) return;
       if (from && e.date < from) return; if (to && e.date > to) return; if (vid && e.vessel !== vid) return;
       var t = (Array.isArray(e.trips) ? e.trips : []).filter(Boolean); if (!t.length) return;
-      var d = { key: k, date: e.date, vid: e.vessel, trips: t.length, meH: 0, meL: 0, dgH: 0, dgL: 0, recv: 0, open: null, close: null, what: [], warn: [] };
+      var d = { key: k, date: e.date, vid: e.vessel, trips: t.length, meH: 0, meL: 0, dgH: 0, dgL: 0, recv: 0, out: 0, open: null, close: null, what: [], warn: [] };
       t.forEach(function (x, i) {
         var me = x.me || {}, dg = x.dg || {}, h = x.hsd || {};
-        d.meH += hrs(me.hrs); d.meL += n(me.cons); d.dgH += hrs(dg.hrs); d.dgL += n(dg.cons); d.recv += n(h.recv);
+        d.meH += hrs(me.hrs); d.meL += n(me.cons); d.dgH += hrs(dg.hrs); d.dgL += n(dg.cons); d.recv += n(h.recv); d.out += n(h.out); (h.outTo || []).forEach(function (o) { d.what.push('⛽ ' + o.qty + ' L given to ' + o.to); });
         if (i === 0 && h.open !== '' && h.open != null) d.open = n(h.open);
         if (h.close !== '' && h.close != null) d.close = n(h.close);
         var w = [x.job || x.status, x.assisted].filter(Boolean).join(' — '); if (w) d.what.push(w);
         (x.checks || []).forEach(function (c) { d.warn.push(c); });
       });
       d.used = d.meL + d.dgL;
-      if (d.open != null && d.close != null && Math.abs(d.open + d.recv - d.used - d.close) > 0.5) d.warn.unshift('closing ' + d.close + ' L ≠ opening + received − used (' + (d.open + d.recv - d.used) + ' L)');
+      if (d.open != null && d.close != null && Math.abs(d.open + d.recv - d.used - d.out - d.close) > 0.5) d.warn.unshift('closing ' + d.close + ' L ≠ opening + received − used' + (d.out ? ' − given out' : '') + ' (' + (d.open + d.recv - d.used - d.out) + ' L)');
       out.push(d);
     });
     out.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : vn(a.vid).localeCompare(vn(b.vid)); });
@@ -67,15 +67,15 @@
   function summarise(list, from, to) {
     var by = {};
     list.forEach(function (d) {
-      var s = by[d.vid] || (by[d.vid] = { vid: d.vid, days: 0, meH: 0, meL: 0, dgH: 0, dgL: 0, recv: 0, open: null, close: null, first: d.date, last: d.date, warn: 0, moving: 0 });
-      s.days++; s.meH += d.meH; s.meL += d.meL; s.dgH += d.dgH; s.dgL += d.dgL; s.recv += d.recv; if (d.meH > 0) s.moving++;
+      var s = by[d.vid] || (by[d.vid] = { vid: d.vid, days: 0, meH: 0, meL: 0, dgH: 0, dgL: 0, recv: 0, out: 0, open: null, close: null, first: d.date, last: d.date, warn: 0, moving: 0 });
+      s.days++; s.meH += d.meH; s.meL += d.meL; s.dgH += d.dgH; s.dgL += d.dgL; s.recv += d.recv; s.out += d.out || 0; if (d.meH > 0) s.moving++;
       if (s.open == null && d.open != null) s.open = d.open; if (d.close != null) s.close = d.close; s.last = d.date; if (d.warn.length) s.warn++;
     });
     Object.keys(by).forEach(function (k) {
       var s = by[k]; s.used = s.meL + s.dgL;
       var a = Date.parse(((from && from > s.first) ? from : s.first) + 'T00:00:00Z'), b = Date.parse(((to && to < todayS()) ? to : (to ? todayS() : s.last)) + 'T00:00:00Z');
       s.span = Math.max(1, Math.round((b - a) / 864e5) + 1); s.missing = Math.max(0, s.span - s.days);
-      s.bookDiff = s.open != null && s.close != null ? Math.round(s.open + s.recv - s.used - s.close) : null;
+      s.bookDiff = s.open != null && s.close != null ? Math.round(s.open + s.recv - s.used - s.out - s.close) : null;
     });
     return Object.keys(by).map(function (k) { return by[k]; }).sort(function (a, b) { return vn(a.vid).localeCompare(vn(b.vid)); });
   }
@@ -250,5 +250,5 @@
     try { navigator.clipboard.writeText(txt); toast('Copied — paste it in WhatsApp'); } catch (e) {}
     window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank');
   };
-  window.twFuelRangeData = { days: days, summarise: summarise, monthly: monthly };
+  window.twFuelRangeData = { days: days, summarise: summarise, monthly: monthly, sheetRows: sheetRows, writeX: writeX };
 })();

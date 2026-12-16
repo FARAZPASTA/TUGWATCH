@@ -106,6 +106,28 @@
         if (isME && side === 'P') E.mePr = v; else if (isME && side === 'S') E.meSr = v; else if (isDG && side === 'P') E.dgPr = v; else if (isDG && side === 'S') E.dgSr = v;
         section = ''; return;
       }
+      /* "D/G - 05hrs" (generator hours written with a slash) */
+      if (/^D\s*[\/.]\s*G\b/.test(U) && !/CONS|READ|REDING|RDG/.test(U) && /\d/.test(U) && /H/.test(U.replace(/^D\s*[\/.]\s*G/, ''))) { E.dgTotalTyped = totalIn(l.replace(/^D\s*[\/.]\s*G\W*/i, '')); if (E.pdgTyped == null && E.sdgTyped == null) E.pdgTyped = E.dgTotalTyped; section = ''; return; }
+      /* diesel given out: "Crane give this HSD-35 ltr", "HSD given to crane 35 L", "transfer to BURAQ 2 - 100 ltr" */
+      if (/\b(GIVE|GIVEN|GAVE|SUPPL\w*|TRANSFER\w*|PROVIDED|DELIVER\w*|SHIFTED|ISSUED)\b/.test(U) && !/RECEIV|RECEV|RCVD|R[EI]+C[EI]+V/.test(U)) {
+        var gq = lastNum();
+        if (gq != null && gq > 0) {
+          var mTo = l.match(/\bTO\s+(?:THE\s+)?([A-Za-z0-9 .\-\/]+?)(?:\s*[-\u2013:=]|\s+\d|\s+HSD|\s+DIESEL|$)/i);
+          var who = mTo ? mTo[1] : l.split(/\b(?:give|given|gave|suppl\w*|transfer\w*|provided|deliver\w*|shifted|issued)\b/i)[0];
+          who = String(who || '').replace(/\b(HSD|H\.S\.D|DIESEL|FUEL|THIS|THE|TO|LTRS?|LITERS?|LITRES?|QTY)\b/gi, ' ').replace(/[^A-Za-z0-9 .\-\/]/g, ' ').replace(/\s+/g, ' ').replace(/^[\s.\-]+|[\s.\-]+$/g, '').trim();
+          (E.xferOut = E.xferOut || []).push({ to: who || 'Other', qty: gq }); section = ''; return;
+        }
+      }
+      /* hour meters written as "HRS S- 1032.4" / "HRS P- 175.4" (main engines) */
+      if (/^(M\s*\/?\s*E\s*)?H(OU)?RS?\.?\s*[-:]?\s*(P|S|PORT|STBD|STB)\b/.test(U)) {
+        var hv = lastNum(); if (hv != null) { if (/^(M\s*\/?\s*E\s*)?H(OU)?RS?\.?\s*[-:]?\s*P/.test(U)) E.mePr = hv; else E.meSr = hv; section = ''; return; }
+      }
+      /* "M/E con-205 D/G con 15 ltr" — both on one line, "con" for consumption */
+      if (/\bCONS?\b|\bCON\s*[-\u2013:=]|CON\d/.test(U) && !/CONSUM/.test(U)) {
+        var mc = U.match(/M\s*\/?\s*E\s*CONS?\W*(\d[\d,]*\.?\d*)/), dc = U.match(/D\s*[\/.]?\s*G\s*CONS?\W*(\d[\d,]*\.?\d*)/);
+        if (mc || dc) { if (mc) E.meCons = num(mc[1]); if (dc) E.dgCons = num(dc[1]); section = ''; return; }
+        if (/TOTAL/.test(U)) { var tc = lastNum(); if (tc != null) E.totalTyped = tc; section = ''; return; }
+      }
       if (/CONSUM/.test(U)) {
         var c = lastNum(); if (c == null) return;
         if (/TOTAL/.test(U)) E.totalTyped = c; else if (/^M\s*\/?\s*E/.test(U)) E.meCons = c; else if (/^D\s*\.?\s*G/.test(U)) E.dgCons = c; section = ''; return;
@@ -115,7 +137,7 @@
         if (/^D\s*\.?\s*G/.test(U)) { E.dgCons = lastNum(); return; }
         if (/^TOTAL/.test(U)) { E.totalTyped = lastNum(); section = ''; return; }
       }
-      if (/OPE?NING/.test(U)) { E.open = lastNum(); section = ''; return; }
+      if (/OPE?N+ING/.test(U)) { E.open = lastNum(); section = ''; return; }
       if (/R[EI]+C[EI]+V|RECV|RECEIV|RCVD/.test(U)) { E.recv = lastNum() || 0; section = ''; return; }
       if (/CLOSING/.test(U)) { E.close = lastNum(); section = ''; return; }
       if (/^[A-Z ]{1,10}=\s*[\d.]+/.test(U)) { E.extra = (E.extra ? E.extra + ' ' : '') + l; return; }
@@ -153,14 +175,15 @@
     var tDG = (tP || 0) + (tS || 0);
     if ((tP != null || tS != null) && E.dgPeriods.length && Math.abs(tDG - E.dgMin) > 2) W.push('D.G total written ' + hm(tDG) + ' but the times add up to ' + hm(E.dgMin));
     E.meCons = num(E.meCons); E.dgCons = num(E.dgCons); E.total = E.meCons + E.dgCons;
-    if (E.totalTyped != null && Math.abs(E.totalTyped - E.total) > 0.5) W.push('total consumption written ' + E.totalTyped + ' L but M/E + D.G = ' + E.total + ' L');
+    E.xferOut = (E.xferOut || []).filter(function (x) { return x && +x.qty > 0; }).map(function (x) { return { to: String(x.to || 'Other').trim(), qty: +x.qty }; }); E.xfer = E.xferOut.reduce(function (a, x) { return a + x.qty; }, 0);
+    if (E.totalTyped != null && Math.abs(E.totalTyped - E.total) > 0.5 && Math.abs(E.totalTyped - E.total - E.xfer) > 0.5) W.push('total consumption written ' + E.totalTyped + ' L but M/E + D.G = ' + E.total + ' L');
     E.recv = num(E.recv);
     /* many reports write the opening AFTER the fuel came in: opening − consumption = closing */
-    if (E.recv > 0 && E.open != null && E.close != null && Math.abs(E.open + E.recv - E.total - E.close) > 0.5 && Math.abs(E.open - E.total - E.close) <= 0.5) {
+    if (E.recv > 0 && E.open != null && E.close != null && Math.abs(E.open + E.recv - E.total - E.xfer - E.close) > 0.5 && Math.abs(E.open - E.total - E.xfer - E.close) <= 0.5) {
       E.openWritten = E.open; E.open = E.open - E.recv; E.fixes = (E.fixes || []).concat('opening ' + E.openWritten + ' L already included the ' + E.recv + ' L received; opening taken as ' + E.open + ' L');
     }
-    if (E.open != null && E.close != null) { var exp = E.open + E.recv - E.total; if (Math.abs(exp - E.close) > 0.5) W.push('closing written ' + E.close + ' L but opening + received − consumption = ' + exp + ' L'); }
-    else if (E.open != null && E.close == null) E.close = E.open + E.recv - E.total;
+    if (E.open != null && E.close != null) { var exp = E.open + E.recv - E.total - E.xfer; if (Math.abs(exp - E.close) > 0.5) W.push('closing written ' + E.close + ' L but opening + received − consumption' + (E.xfer ? ' − given out' : '') + ' = ' + exp + ' L'); }
+    else if (E.open != null && E.close == null) E.close = E.open + E.recv - E.total - E.xfer;
     /* against the previous saved day */
     var prev = E.vid && E.date ? sameDayPrev(E) || prevDay(E.vid, E.date) : null;
     if (prev) {
@@ -230,8 +253,19 @@
       me: { st: E.mePeriods[0] ? tstr(tmin(E.mePeriods[0][0])) : '', sp: E.mePeriods.length ? tstr(tmin(E.mePeriods[E.mePeriods.length - 1][1])) : '', hrs: hm(E.meMin), cons: E.meCons || 0, pr: E.mePr || 0, sr: E.meSr || 0, prpm: 0, srpm: 0,
         periods: E.mePeriods.map(function (p) { return { s: tstr(tmin(p[0])), e: tstr(tmin(p[1])) }; }) },
       dg: { periods: E.dgPeriods.map(function (p) { return { s: tstr(tmin(p[0])), e: tstr(tmin(p[1])) }; }), hrs: hm(E.dgMin), phrs: hm(E.pdgMin), shrs: hm(E.sdgMin), cons: E.dgCons || 0, pr: E.dgPr || 0, sr: E.dgSr || 0 },
-      hsd: { open: E.open != null ? E.open : 0, recv: E.recv || 0, close: E.close != null ? E.close : 0, cons: E.total || 0 },
+      hsd: { open: E.open != null ? E.open : 0, recv: E.recv || 0, close: E.close != null ? E.close : 0, cons: E.total || 0, out: E.xfer || 0, outTo: E.xferOut && E.xferOut.length ? E.xferOut : null },
       checks: (E.warnings || []).slice(0, 8), raw: E.raw ? String(E.raw).slice(0, 4000) : '', photos: 0
+    });
+  }
+  /* diesel given out in the daily log → a Fuel transfer record (the closing stock already includes it, so the stock is not taken off again) */
+  function recordXfers(E) {
+    (E.xferOut || []).forEach(function (x) {
+      var v = fleetMatch(x.to), to = v && v.id !== E.vid ? v.id : 'EXT:' + x.to;
+      DB.fuelTransfers = DB.fuelTransfers || [];
+      if (DB.fuelTransfers.some(function (t) { return t && t.src === 'daily-log' && t.fromVessel === E.vid && t.date === E.date && +t.qty === +x.qty && t.toVessel === to; })) return;
+      DB.fuelTransfers.unshift(meta({ id: uid(), material: 'HSD (Diesel)', fromVessel: E.vid, toVessel: to, toOther: v ? null : { cat: '', name: x.to }, qty: +x.qty, unit: 'Litres', date: E.date,
+        ref: 'Daily engine log', rem: 'Given out as written in the daily log (already taken off the closing stock)', src: 'daily-log', inDailyLog: true, by: window.CU ? CU.name : '' }));
+      try { audit('Fuel given out (daily log): ' + x.qty + ' L from ' + vname(E.vid) + ' to ' + x.to, 'var(--accent)'); } catch (e) {}
     });
   }
   function saveEntries(list) {
@@ -240,6 +274,7 @@
       var key = E.date + '_' + E.vid; if (!DB.hsd[key]) DB.hsd[key] = { date: E.date, vessel: E.vid, trips: [] };
       if (!Array.isArray(DB.hsd[key].trips)) DB.hsd[key].trips = [];
       DB.hsd[key].trips.push(toTrip(E)); n++;
+      try { recordXfers(E); } catch (e) { console.warn('daily-log transfer', e); }
     });
     saveDB(); try { if (typeof syncCollectionToCloud === 'function') syncCollectionToCloud('hsd'); } catch (e) {}
     try { renderHSD(); updateBadges(); } catch (e) {}
@@ -259,7 +294,10 @@
     L.push('P.DG -- ' + String(dg.phrs || dg.hrs || '0:00').replace(':', '.') + ' HOURS', 'S.DG -- ' + String(dg.shrs || '0:00').replace(':', '.') + ' HOURS  total running -- ' + String(dg.hrs || '0:00').replace(':', '.') + ' HOURS');
     L.push('M/E P-side READING -- ' + (me.pr || ''), 'M/E S-side READING -- ' + (me.sr || ''), 'DG P-side READING -- ' + (dg.pr || ''), 'DG S-side READING -- ' + (dg.sr || ''));
     L.push('M/E consumption -- ' + (me.cons || 0) + ' Ltrs', 'D.G consumption -- ' + (dg.cons || 0) + ' Ltrs', 'TOTAL CONSUMPTION -- ' + ((+me.cons || 0) + (+dg.cons || 0)) + ' Liter');
-    L.push('H.S.D opening balance -- ' + (h.open || 0) + ' liter', 'H.S.D FUEL received -- ' + (h.recv || 0) + ' Liter', 'H.S.D closing stock balance -- ' + (h.close || 0) + ' liter');
+    L.push('H.S.D opening balance -- ' + (h.open || 0) + ' liter', 'H.S.D FUEL received -- ' + (h.recv || 0) + ' Liter');
+    (h.outTo || []).forEach(function (x) { L.push('H.S.D given to ' + x.to + ' -- ' + x.qty + ' Liter'); });
+    if (+h.out) L.push('TOTAL (consumption + given out) -- ' + ((+me.cons || 0) + (+dg.cons || 0) + (+h.out || 0)) + ' Liter');
+    L.push('H.S.D closing stock balance -- ' + (h.close || 0) + ' liter');
     if (t.extra) L.push('----------------------------------------------------------', t.extra);
     return L.join('\n');
   }
@@ -300,9 +338,23 @@ function twEngForm(pre) {
     + '<div id="te-checks" style="font-size:12px;margin-top:6px"></div>'
     + '<div class="modal-footer" style="flex-wrap:wrap;gap:6px"><button class="btn btn-ghost" onclick="document.getElementById(\'tw-eng\').remove()">Cancel</button><button class="btn btn-outline" onclick="twEngCopy()">📲 Copy in standard format</button><button class="btn btn-primary" onclick="twEngSave()">💾 Save</button></div></div>';
   document.body.appendChild(m);
+  try { twEngXferUI(E.xferOut || []); } catch (e) { console.warn('xfer ui', e); }
   m.addEventListener('input', twEngCalc); m.addEventListener('change', twEngCalc);
   twEngCalc();
 }
+/* "HSD given out" rows: crane, another vessel, a truck … (taken off the closing stock and kept as a Fuel transfer) */
+function twEngXferUI(list) {
+  var chk = document.getElementById('te-checks'); if (!chk || document.getElementById('te-xfer')) return;
+  var names = (DB.vessels || []).filter(Boolean).map(function (v) { return v.name; })
+    .concat(((DB.transferTargets || {}).cats || ['Crane', 'Barge (other party)', 'Outside vessel', 'Shore tank / jetty', 'Vehicle / truck', 'Generator']).map(function (c) { return String(c.name || c).replace(/^\W+\s*/, ''); }));
+  chk.insertAdjacentHTML('beforebegin', '<div style="border:1px dashed var(--b2);border-radius:10px;padding:8px 10px;margin-top:8px"><div style="font-weight:700;font-size:12.5px;margin-bottom:4px">⛽ HSD given out <span style="font-weight:400;color:var(--t3)">(crane, another vessel, truck… — comes off the closing stock and is kept as a Fuel transfer)</span></div><div id="te-xfer"></div><button type="button" class="btn btn-ghost btn-sm" onclick="twEngXferRow()">＋ Add</button><datalist id="te-xfer-dl">' + names.map(function (n) { return '<option value="' + twEsc(n) + '">'; }).join('') + '</datalist></div>');
+  (list.length ? list : []).forEach(function (x) { twEngXferRow(x.to, x.qty); });
+}
+function twEngXferRow(to, qty) {
+  var h = document.getElementById('te-xfer'); if (!h) return;
+  h.insertAdjacentHTML('beforeend', '<div class="tx-row" style="display:flex;gap:6px;align-items:center;margin-bottom:4px"><input class="fi tx-to" list="te-xfer-dl" placeholder="Given to (e.g. Crane KPT-7)" value="' + twEsc(to || '') + '" style="flex:1"><input class="fi tx-q" inputmode="decimal" placeholder="Litres" value="' + (qty != null ? qty : '') + '" style="width:110px"><button type="button" class="btn btn-ghost btn-sm" style="color:var(--err)" onclick="this.parentNode.remove();twEngCalc()">✕</button></div>');
+}
+window.twEngXferRow = twEngXferRow;
 function twEngPeriodRow(cls, s, e) {
   return '<div class="te-row" style="display:flex;gap:6px;align-items:center;margin-bottom:4px"><input class="fi te-s" data-k="' + cls + '" placeholder="05:10" value="' + twEsc(s || '') + '" style="width:90px"><span>–</span><input class="fi te-e" data-k="' + cls + '" placeholder="06:00" value="' + twEsc(e || '') + '" style="width:90px"><span class="te-span" style="font-size:11px;color:var(--t3);min-width:46px"></span><button class="btn btn-ghost btn-sm" onclick="this.parentNode.remove();twEngCalc()">✕</button></div>';
 }
@@ -313,9 +365,10 @@ function twEngRead() {
   var n = function (id) { var v = g(id); return v === '' ? null : parseFloat(v.replace(/,/g, '')); };
   var E = { date: g('te-date'), vid: g('te-vessel'), location: g('te-loc'), status: g('te-status'), route: g('te-route'), purpose: g('te-purpose'), assisted: g('te-assisted'),
     mePeriods: per('me'), dgPeriods: per('dg'), pdgTyped: g('te-pdg'), sdgTyped: g('te-sdg'), mePr: n('te-mePr'), meSr: n('te-meSr'), dgPr: n('te-dgPr'), dgSr: n('te-dgSr'),
-    meCons: n('te-mecons') || 0, dgCons: n('te-dgcons') || 0, open: n('te-open'), recv: n('te-recv') || 0, extra: g('te-extra') };
+    meCons: n('te-mecons') || 0, dgCons: n('te-dgcons') || 0, open: n('te-open'), recv: n('te-recv') || 0, extra: g('te-extra'),
+    xferOut: [].map.call(document.querySelectorAll('#te-xfer .tx-row'), function (r) { return { to: r.querySelector('.tx-to').value.trim(), qty: parseFloat(String(r.querySelector('.tx-q').value).replace(/,/g, '')) || 0 }; }).filter(function (x) { return x.qty > 0; }) };
   if (E.open == null && E.vid && E.date) { var p = TWEngLog.prevDay(E.vid, E.date); if (p && p.close != null) { E.open = p.close; E.openAuto = true; } }
-  E.close = E.open != null ? E.open + E.recv - E.meCons - E.dgCons : null;
+  E.close = E.open != null ? E.open + E.recv - E.meCons - E.dgCons - E.xferOut.reduce(function (a, x) { return a + x.qty; }, 0) : null;
   E.vesselName = vname(E.vid);
   return TWEngLog.finish(E);
 }
