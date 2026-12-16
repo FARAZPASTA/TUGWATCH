@@ -71,19 +71,20 @@
     try {
       var u = typeof FB_AUTH !== 'undefined' && FB_AUTH && FB_AUTH.currentUser;
       if (u && u.getIdToken) u.getIdToken(true).then(go, go); else go();
+      try { if (typeof twRootKeeper === 'function' && !window.__twKeeperLive) twRootKeeper(true); } catch (e) {}
     } catch (e) { go(); }
     try { console.info('TugWatch: reconnecting live data (' + why + ')'); } catch (e) {}
   }
   document.addEventListener('visibilitychange', function () {
     if (document.hidden) { hiddenAt = Date.now(); return; }
-    if (hiddenAt && Date.now() - hiddenAt > 60000) kick('back after ' + Math.round((Date.now() - hiddenAt) / 60000) + ' min');
+    if (hiddenAt && Date.now() - hiddenAt > 60000 && (offSince || window.__twKeeperLive === false || Date.now() - hiddenAt > 600000)) kick('back after ' + Math.round((Date.now() - hiddenAt) / 60000) + ' min');
     hiddenAt = 0;
   });
   window.addEventListener('online', function () { kick('internet back'); });
   window.addEventListener('pageshow', function (e) { if (e.persisted) kick('page restored'); });
   /* sleep detector: if the 20 s timer fires much later than it should, the computer slept */
   var tick = Date.now();
-  setInterval(function () { var now = Date.now(); if (now - tick > 90000) kick('woke from sleep'); tick = now; }, 20000);
+  setInterval(function () { var now = Date.now(); if (now - tick > 300000) kick('woke from sleep'); tick = now; }, 20000);
   /* watchdog: online but not connected to the cloud for 45 s → reconnect */
   var offSince = 0, watching = false;
   setInterval(function () {

@@ -1836,6 +1836,7 @@ function initFirebase() {
 
     // Listen for auth state changes
     FB_AUTH.onAuthStateChanged(function(user) {
+      try { twRootKeeper(!!user); } catch (e) {}
       if (!window.__twAuthChecked) { window.__twAuthChecked = true; setTimeout(function(){ try { twVerifySecureSession(); } catch(e){} }, 2500); }
       if (user) {
         console.log('Firebase auth state: signed in as', user.email);
@@ -1979,6 +1980,7 @@ function downloadFullDatabaseBackup() {
    ══════════════════════════════════════════════════════════ */
 function setupGranularRealtimeListeners() {
   if (!FB_READY || !FB_DB) return;
+  try { if (FB_AUTH && FB_AUTH.currentUser) twRootKeeper(true); } catch (e) {}
   // Detach prior listeners to avoid duplicate callbacks
   if (Array.isArray(FB_LISTENERS)) {
     FB_LISTENERS.forEach(function(ref) { try { ref.off(); } catch(e){} });
@@ -2053,6 +2055,25 @@ document.addEventListener('DOMContentLoaded', function() {
     setupGranularRealtimeListeners();
   }, 800);
 });
+
+/* ── 9.68: one permanent live connection to the whole data root ───────────────
+   With it, Firebase keeps one copy of the data on the device and serves every
+   other read and live feed under /tugwatch from that copy (no second download),
+   then sends only the changes. Before, a fresh open could download the same data
+   several times (one big read + ~120 section feeds + re-attaching after sign-in). */
+var __twKeeper = null, __twKeeperTry = 0;
+function twRootKeeper(on) {
+  if (!FB_READY || !FB_DB) return;
+  if (!on) { if (__twKeeper) { try { __twKeeper.off('value'); } catch (e) {} __twKeeper = null; } return; }
+  if (__twKeeper) return;
+  __twKeeper = FB_DB.ref('tugwatch');
+  __twKeeper.on('value', function () { __twKeeperTry = 0; window.__twKeeperLive = true; }, function (err) {
+    window.__twKeeperLive = false; __twKeeper = null;
+    console.warn('TugWatch: root feed stopped (' + (err && (err.code || err.message)) + ') — retrying');
+    setTimeout(function () { if (FB_AUTH && FB_AUTH.currentUser) twRootKeeper(true); }, Math.min(60000, 3000 * (++__twKeeperTry)));
+  });
+}
+window.twRootKeeper = twRootKeeper;
 
 /* ── Firebase DB path helpers ──────────────────────────── */
 function fbPath(collection) {
