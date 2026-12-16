@@ -41,11 +41,17 @@
       img.onload = function () {
         var max = isLetterhead ? 2480 : 1800, w = img.naturalWidth, h = img.naturalHeight, k = Math.min(1, max / Math.max(w, h));
         var cv = document.createElement('canvas'); cv.width = Math.round(w * k); cv.height = Math.round(h * k);
-        var ctx = cv.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height); ctx.drawImage(img, 0, 0, cv.width, cv.height);
-        var png = /^data:image\/png/.test(dataUrl), out = '';
-        try { out = cv.toDataURL('image/webp', isLetterhead ? 0.9 : 0.82); } catch (e) {}
-        if (!/^data:image\/webp/.test(out)) out = cv.toDataURL('image/jpeg', isLetterhead ? 0.9 : 0.82);
-        if (png && /signature|sign|logo|stamp|seal/i.test(String(isLetterhead))) { /* keep transparent marks as PNG only if smaller */ }
+        var ctx = cv.getContext('2d'); ctx.drawImage(img, 0, 0, cv.width, cv.height);
+        /* does the picture have see-through parts (signatures, stamps, logos)? */
+        var see = false;
+        if (!/^data:image\/jpe?g/.test(dataUrl)) { try { var px = ctx.getImageData(0, 0, cv.width, cv.height).data; for (var i = 3; i < px.length; i += 16) { if (px[i] < 250) { see = true; break; } } } catch (e) { see = true; } }
+        var out = '';
+        try { out = cv.toDataURL('image/webp', isLetterhead === 'letterhead' ? 0.9 : 0.82); } catch (e) {}
+        if (!/^data:image\/webp/.test(out)) {
+          if (see) { res(null); return; }                     /* no WebP here and JPEG would lose see-through parts: leave it as it is */
+          var c2 = document.createElement('canvas'); c2.width = cv.width; c2.height = cv.height; var x2 = c2.getContext('2d'); x2.fillStyle = '#fff'; x2.fillRect(0, 0, c2.width, c2.height); x2.drawImage(cv, 0, 0);
+          out = c2.toDataURL('image/jpeg', isLetterhead === 'letterhead' ? 0.9 : 0.82);
+        }
         res(out.length < dataUrl.length * 0.8 ? out : null);
       };
       img.onerror = function () { res(null); };

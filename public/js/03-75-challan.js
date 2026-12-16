@@ -108,7 +108,7 @@
       html += '<tr class="g"><td class="n" style="font-weight:400">' + (it ? k + 1 : '') + '</td><td style="font-weight:400">' + (it ? E(it.desc) : '') + '</td><td class="n" style="font-weight:400">' + (it ? E(it.qty) + (it.unit ? ' ' + E(it.unit) : '') : '') + '</td></tr>';
     }
     html += '<tr><td colspan="2" rowspan="2" class="big" style="height:90px">PARCEL ' + String(ch.parcels || 1).padStart(2, '0') + '</td><td style="height:19px">M/s. ' + E(co.name || '') + '</td></tr>'
-      + '<tr><td style="height:70px"></td></tr>'
+      + '<tr><td style="height:70px;text-align:center;vertical-align:middle">' + (function () { var st = typeof twImgOf === 'function' ? twImgOf(co.stampImage || co.stamp) : (co.stampImage || co.stamp || ''); var sg = typeof twImgOf === 'function' ? twImgOf(co.signatureImage || co.signature) : ''; return (st ? '<img src="' + E(st) + '" style="max-height:68px;max-width:48%;object-fit:contain;vertical-align:middle">' : '') + (sg ? '<img src="' + E(sg) + '" style="max-height:60px;max-width:48%;object-fit:contain;vertical-align:middle">' : ''); })() + '</td></tr>'
       + '<tr><td colspan="2" style="font-size:22px;font-weight:800;text-align:center;height:30px">' + (co.gst ? 'GST No. ' + E(co.gst) : '') + '</td><td style="font-size:11.5px">Authorized Signatory</td></tr></table>'
       + (ch.notes ? '<div style="font-size:11.5px;margin-top:6px">Remarks: ' + E(ch.notes) + '</div>' : '') + foot
       + '<div class="np" style="margin-top:14px"><button onclick="print()">🖨 Print / Save as PDF</button></div></body></html>';

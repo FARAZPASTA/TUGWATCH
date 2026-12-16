@@ -122,12 +122,43 @@
   function clean(u) { return u ? String(u).split('#')[0] : ''; }
   function isImg(f) { return f && f.data && (/^image\//.test(f.type || '') || /\.(png|jpe?g|webp)$/i.test(f.name || '')); }
   function words(n) { return String(n || '').toUpperCase().replace(/\b(PVT|PRIVATE|LTD|LIMITED|LLP|CO|COMPANY|M\/S|THE|AND)\b/g, ' ').split(/[^A-Z0-9]+/).filter(function (w) { return w.length >= 3; }); }
+  /* 9.68.1: letterheads uploaded as PDF — page 1 is turned into a picture once (in the background) and kept on this device */
+  function isPdf(u) { u = String(u || ''); return /^data:application\/pdf/i.test(u) || /\.pdf(\?|#|$)/i.test(u) || /%2[Ee]pdf\?|\.pdf%3F/i.test(u) || /\.pdf\?alt=media/i.test(u); }
+  var LHC = window.__twLhImg = window.__twLhImg || {}, busy = {};
+  function key(u) { var h = 0, s2 = String(u); for (var i = 0; i < s2.length; i += Math.max(1, Math.floor(s2.length / 4000))) h = (h * 31 + s2.charCodeAt(i)) | 0; return 'tw_lhimg_' + s2.length + '_' + h; }
+  function cached(u) { if (LHC[u]) return LHC[u]; try { var v = localStorage.getItem(key(u)); if (v) { LHC[u] = v; return v; } } catch (e) {} return null; }
+  function bytesOf(u) {
+    if (/^data:/i.test(u)) { var b = atob(String(u).split(',')[1] || ''), a = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return Promise.resolve(a); }
+    var p = typeof twDocBlob === 'function' ? twDocBlob(u) : fetch(u).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.blob(); });
+    return p.then(function (b) { return b.arrayBuffer(); }).then(function (x) { return new Uint8Array(x); });
+  }
+  function renderPdf(u) {
+    if (busy[u] || cached(u) || typeof pdfjsLib === 'undefined') return;
+    busy[u] = 1;
+    try { if (!pdfjsLib.GlobalWorkerOptions.workerSrc) pdfjsLib.GlobalWorkerOptions.workerSrc = 'vendor/pdf.worker.min.js'; } catch (e) {}
+    bytesOf(u).then(function (a) { return pdfjsLib.getDocument({ data: a }).promise; }).then(function (pdf) { return pdf.getPage(1); }).then(function (pg) {
+      var v0 = pg.getViewport({ scale: 1 }), vp = pg.getViewport({ scale: 2000 / v0.width });
+      var c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+      var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+      return pg.render({ canvasContext: x, viewport: vp }).promise.then(function () {
+        var img = ''; try { img = c.toDataURL('image/webp', 0.9); } catch (e) {} if (!/^data:image\/webp/.test(img)) img = c.toDataURL('image/jpeg', 0.9);
+        LHC[u] = img; try { localStorage.setItem(key(u), img); } catch (e) {}
+      });
+    }).catch(function (e) { busy[u] = 0; window.__twLhErr = (e && e.message) || String(e); console.warn('Letterhead PDF could not be read:', window.__twLhErr); });
+  }
+  /* any company picture (stamp, signature) that may be a PDF → a picture that can be printed */
+  window.twImgOf = function (u) { u = clean(u); if (!u) return ''; if (isPdf(u)) { var c = cached(u); if (!c) renderPdf(u); return c || ''; } return u; };
+  window.twLhPrepare = function () { (DB.companies || []).filter(Boolean).forEach(function (co) { [co.letterheadImage, co.letterhead, co.letterheadPage, co.stampImage, co.stamp, co.signatureImage, co.signature].forEach(function (u) { u = clean(u); if (u && isPdf(u)) renderPdf(u); }); }); };
+  setTimeout(function () { try { twLhPrepare(); } catch (e) {} }, 4000);
+  setInterval(function () { try { twLhPrepare(); } catch (e) {} }, 60000);
   window.twLhResolve = function (co) {
     if (!co) co = typeof getActiveOrFirstCompany === 'function' ? getActiveOrFirstCompany() : null;
     if (!co) return null;
     var strip = clean(co.letterheadImage || co.letterhead);
+    if (strip && isPdf(strip)) { var pi = cached(strip); if (pi) return { kind: 'page', img: pi, top: +co.lhTopMm || 40, bottom: +co.lhBottomMm || 32, co: co }; renderPdf(strip); strip = ''; }
     if (strip) return { kind: 'strip', img: strip, co: co };
     var page = clean(co.letterheadPage);
+    if (page && isPdf(page)) { page = cached(page) || (renderPdf(page), ''); }
     if (page) return { kind: 'page', img: page, top: +co.lhTopMm || 40, bottom: +co.lhBottomMm || 32, co: co };
     var W = words(co.name), files = ((DB.letterheadVault || {}).files || []).filter(isImg);
     var hit = W.length ? files.filter(function (f) { var n = String(f.name || '').toUpperCase(); return W.some(function (w) { return n.indexOf(w) >= 0; }); })[0] : null;
@@ -148,6 +179,7 @@
       if (!co && typeof getActiveOrFirstCompany === 'function') co = getActiveOrFirstCompany();
       var r = twLhResolve(co);
       if (r && r.kind === 'page') return slice(r.img, r.top, false);
+      if (co && isPdf(clean(co.letterheadImage || co.letterhead))) { var c2 = Object.assign({}, co); delete c2.letterheadImage; delete c2.letterhead; try { toast('⏳ Letterhead is still being prepared — print again in a few seconds' + (window.__twLhErr ? ' (' + window.__twLhErr + ')' : ''), 'var(--warn)'); } catch (e) {} return oH.call(this, c2); }
       return oH.apply(this, arguments);
     };
   }
