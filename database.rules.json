@@ -44,6 +44,24 @@
         ".read": "auth != null && auth.uid === $uid",
         ".write": "auth != null && auth.uid === $uid"
       }
+    },
+    "tugwatch_pw": {
+      ".read": "auth != null && (root.child('tugwatch_roles').child(auth.uid).child('role').val() === 'master' || root.child('tugwatch_roles').child(auth.uid).child('role').val() === 'admin')",
+      "$id": {
+        ".read": "auth != null && (root.child('tugwatch_roles').child(auth.uid).child('role').val() === 'master' || root.child('tugwatch_roles').child(auth.uid).child('role').val() === 'admin') || (auth != null && root.child('tugwatch_roles').child(auth.uid).child('role').exists() && (data.child('owner').val() === auth.uid || data.child('share').child(auth.uid).exists()))",
+        ".write": "auth != null && (root.child('tugwatch_roles').child(auth.uid).child('role').val() === 'master' || root.child('tugwatch_roles').child(auth.uid).child('role').val() === 'admin') || (auth != null && root.child('tugwatch_roles').child(auth.uid).child('role').exists() && (data.child('owner').val() === auth.uid || (!data.exists() && newData.child('owner').val() === auth.uid)))",
+        "d": {
+          ".write": "auth != null && root.child('tugwatch_roles').child(auth.uid).child('role').exists() && data.parent().child('share').child(auth.uid).child('m').val() === 'edit' && newData.exists()"
+        }
+      }
+    },
+    "tugwatch_pw_index": {
+      "$uid": {
+        ".read": "auth != null && (root.child('tugwatch_roles').child(auth.uid).child('role').val() === 'master' || root.child('tugwatch_roles').child(auth.uid).child('role').val() === 'admin') || (auth != null && auth.uid === $uid)",
+        "$id": {
+          ".write": "auth != null && (root.child('tugwatch_roles').child(auth.uid).child('role').val() === 'master' || root.child('tugwatch_roles').child(auth.uid).child('role').val() === 'admin') || (auth != null && root.child('tugwatch_roles').child(auth.uid).child('role').exists() && (auth.uid === $uid || root.child('tugwatch_pw').child($id).child('owner').val() === auth.uid || newData.parent().parent().parent().child('tugwatch_pw').child($id).child('owner').val() === auth.uid))"
+        }
+      }
     }
   }
 }
