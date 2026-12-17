@@ -17,6 +17,7 @@
   function boss() { return !!(window.CU && (CU.role === 'master' || CU.role === 'admin')); }
   function rights() { if (boss()) return { v: 1, a: 1, e: 1, d: 1, u: 1, f: 1 }; return (typeof twAccRights === 'function' && twAccRights(PAGE)) || {}; }
   function list() { if (!Array.isArray(DB.courierLog)) DB.courierLog = []; return DB.courierLog; }
+  function mineOnly(L, R) { if (R.v) return L; var u = String((window.CU && CU.username) || '').toUpperCase(), n = (window.CU && CU.name) || ''; return L.filter(function (c) { return c && (c.byU === u || (n && c.by === n)); }); }
   function uidX() { return typeof uid === 'function' ? uid() : '_' + Math.random().toString(36).slice(2, 9); }
   var L0 = { couriers: ['DTDC', 'Blue Dart', 'Professional Couriers', 'India Post (Speed Post)', 'Delhivery', 'Trackon', 'By hand', 'Other'],
     parties: ['Head office', 'Branch office', 'Jamnagar office', 'DG Shipping / MMD', 'Class society (IRS)', 'Port office', 'Bank', 'Vendor', 'Agent', 'Other'] };
@@ -26,15 +27,17 @@
 
   window.twRenderCourier = function () {
     var host = $i('p-' + PAGE); if (!host) return; var R = rights();
-    if (!R.v && !R.a) { host.innerHTML = '<div class="data-card" style="padding:24px">🔒 No access to the Courier Register.</div>'; return; }
+    if (!R.v && !R.a && !R.e) { host.innerHTML = '<div class="data-card" style="padding:24px">🔒 No access to the Courier Register.</div>'; return; }
     if (ST.ym === '') ST.ym = todayS().slice(0, 7);
-    var all = list().filter(Boolean).filter(function (c) { return (!ST.dir || c.dir === ST.dir) && (!ST.ym || String(c.date).slice(0, 7) === ST.ym); });
+    var base = mineOnly(list().filter(Boolean), R);
+    var older = base.filter(function (c) { return ST.ym && ST.ym !== 'all' && String(c.date).slice(0, 7) !== ST.ym && (!ST.dir || c.dir === ST.dir); }).length;
+    var all = base.filter(function (c) { return (!ST.dir || c.dir === ST.dir) && (!ST.ym || ST.ym === 'all' || String(c.date).slice(0, 7) === ST.ym); });
     if (ST.q) { var q = ST.q.toLowerCase(); all = all.filter(function (c) { return [c.party, c.place, c.courier, c.awb, c.contents, c.person, c.rem].join(' ').toLowerCase().indexOf(q) >= 0; }); }
     all.sort(function (a, b) { return String(b.date + (b.at || '')).localeCompare(String(a.date + (a.at || ''))); });
     var out = all.filter(function (c) { return c.dir === 'Outward'; }), inn = all.length - out.length, pend = all.filter(function (c) { return c.dir === 'Outward' && /Sent|transit/.test(c.status || 'Sent'); }).length, cost = all.reduce(function (s, c) { return s + (+c.cost || 0); }, 0);
     host.innerHTML = '<div class="page-hdr" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px"><div><div class="page-hdr-title">📮 Courier Register</div><div style="font-size:12px;color:var(--t3)">Couriers sent from and received at the office</div></div>'
       + '<div style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap">' + (R.a ? '<button class="btn btn-primary" onclick="twCourForm(null,\'Outward\')">⬆ Outward</button><button class="btn btn-primary" onclick="twCourForm(null,\'Inward\')">⬇ Inward</button>' : '') + '<button class="btn btn-outline" onclick="twCourExcel()">📥 Excel</button>' + (boss() ? '<button class="btn btn-ghost" onclick="twCourLists()">⚙️ Lists</button>' : '') + '</div></div>'
-      + '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:end;margin-bottom:10px"><div class="fg" style="margin:0"><label class="fl">Month</label><input class="fi" type="month" value="' + E(ST.ym) + '" onchange="twCourSet(\'ym\',this.value)"></div>'
+      + '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:end;margin-bottom:10px"><div class="fg" style="margin:0"><label class="fl">Month</label><input class="fi" type="month" value="' + E(ST.ym === 'all' ? '' : ST.ym) + '" onchange="twCourSet(\'ym\',this.value||\'all\')"></div><button class="btn btn-sm ' + (ST.ym === 'all' ? 'btn-primary' : 'btn-outline') + ' tw-ro-ok" onclick="twCourSet(\'ym\',\'all\')">All months</button>'
       + ['', 'Outward', 'Inward'].map(function (d) { return '<button class="btn btn-sm ' + (ST.dir === d ? 'btn-primary' : 'btn-outline') + ' tw-ro-ok" onclick="twCourSet(\'dir\',\'' + d + '\')">' + (d === 'Outward' ? '⬆ Outward' : d === 'Inward' ? '⬇ Inward' : 'All') + '</button>'; }).join('')
       + '<div class="fg" style="margin:0;flex:1;min-width:160px"><label class="fl">Search</label><input class="fi" value="' + E(ST.q) + '" placeholder="party, docket no., contents…" onchange="twCourSet(\'q\',this.value)"></div></div>'
       + '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-bottom:10px">' + [['⬆ Outward', out.length], ['⬇ Inward', inn], ['Not yet delivered', pend], ['Charges', '₹' + Math.round(cost).toLocaleString('en-IN')]].map(function (k) { return '<div class="data-card" style="padding:10px 12px"><div style="font-size:11px;color:var(--t3)">' + k[0] + '</div><div style="font-size:18px;font-weight:800">' + k[1] + '</div></div>'; }).join('') + '</div>'
@@ -45,7 +48,8 @@
               + '<td style="padding:8px"><b>' + E(c.party) + '</b>' + (c.place ? '<div style="font-size:11.5px;color:var(--t3)">' + E(c.place) + '</div>' : '') + '</td><td style="padding:8px">' + E(c.courier || '') + (c.awb ? '<div style="font-family:var(--fm);font-size:12px">' + E(c.awb) + '</div>' : '') + '</td>'
               + '<td style="padding:8px;max-width:260px">' + E(c.contents || '') + '</td><td style="padding:8px">' + E(c.person || '') + '</td><td style="padding:8px"><span class="chip ' + stc + '" style="font-size:10px">' + E(st) + '</span>' + (c.doneOn ? '<div style="font-size:10.5px;color:var(--t3)">' + fd(c.doneOn) + '</div>' : '') + '</td>'
               + '<td style="padding:8px;text-align:right">' + (+c.cost ? Math.round(+c.cost).toLocaleString('en-IN') : '') + '</td><td style="padding:8px;white-space:nowrap">' + ((c.files || []).length ? '<button class="btn btn-ghost btn-sm" title="Receipt / photo" onclick="twCourFile(\'' + c.id + '\')">📎' + c.files.length + '</button>' : '') + (R.e || (R.a && c.byU === String(CU.username || '').toUpperCase()) ? '<button class="btn btn-ghost btn-sm" onclick="twCourForm(\'' + c.id + '\')">✏️</button>' : '') + (R.d ? '<button class="btn btn-ghost btn-sm" style="color:var(--err)" onclick="twCourDel(\'' + c.id + '\')">🗑</button>' : '') + '</td></tr>';
-          }).join('') + '</table></div>' : '<div class="data-card" style="padding:24px;color:var(--t3)">No couriers recorded for this month.' + (R.a ? ' Press ⬆ Outward or ⬇ Inward.' : '') + '</div>');
+          }).join('') + '</table></div>' : '<div class="data-card" style="padding:24px;color:var(--t3)">No couriers recorded for this month.' + (R.a ? ' Press ⬆ Outward or ⬇ Inward.' : '') + (older ? '<div style="margin-top:8px"><button class="btn btn-outline btn-sm tw-ro-ok" onclick="twCourSet(\'ym\',\'all\')">Show all months (' + older + ' entr' + (older > 1 ? 'ies' : 'y') + ')</button></div>' : '') + '</div>')
+      + (!R.v ? '<div style="font-size:11.5px;color:var(--t3);margin-top:6px">You see only the couriers you entered.</div>' : '');
   };
   window.twCourSet = function (k, v) { ST[k] = v; twRenderCourier(); };
   window.twCourForm = function (id, dir) {
@@ -101,10 +105,17 @@
   };
   window.twCourExcel = function () {
     if (typeof XLSX === 'undefined') { uiAlert('Excel tool not loaded yet'); return; }
-    var L = list().filter(function (c) { return c && (!ST.dir || c.dir === ST.dir) && (!ST.ym || String(c.date).slice(0, 7) === ST.ym); });
+    var L = mineOnly(list(), rights()).filter(function (c) { return c && (!ST.dir || c.dir === ST.dir) && (!ST.ym || ST.ym === 'all' || String(c.date).slice(0, 7) === ST.ym); });
     var rows = [['Date', 'In / Out', 'To / From', 'City / address', 'Courier', 'Docket / AWB', 'Contents', 'Sent / received by', 'Status', 'Delivered / handed over', 'Charges', 'Remarks', 'Entered by']].concat(L.map(function (c) { return [c.date, c.dir, c.party, c.place || '', c.courier || '', c.awb || '', c.contents || '', c.person || '', c.status || '', c.doneOn || '', +c.cost || 0, c.rem || '', c.by || '']; }));
     var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), 'Courier'); XLSX.writeFile(wb, 'TugWatch_Courier_Register_' + (ST.ym || 'all') + '.xlsx');
   };
+  if (typeof canAccessPage === 'function') {
+    var oc = canAccessPage;
+    canAccessPage = window.canAccessPage = function (page) {
+      if (page === PAGE && window.CU && CU.role !== 'master') { var r = rights(); if (r.v || r.a || r.e) return true; }
+      return oc.apply(this, arguments);
+    };
+  }
   var pt = setInterval(function () {
     var dash = $i('p-dashboard'), after = document.querySelector('.nav-item[data-page="trip-register"]') || document.querySelector('.nav-item[data-page="voyage"]'); if (!dash || !after) return;
     if (!$i('p-' + PAGE)) { var d = document.createElement('div'); d.className = 'page'; d.id = 'p-' + PAGE; dash.parentNode.appendChild(d); }

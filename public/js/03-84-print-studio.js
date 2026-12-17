@@ -88,7 +88,7 @@
         + '<select class="fi" id="lhs-kind" style="max-width:250px"><option value=""' + (!st.kind ? ' selected' : '') + '>Automatic</option><option value="page"' + (st.kind === 'page' ? ' selected' : '') + '>Full A4 page (top + bottom used)</option><option value="strip"' + (st.kind === 'strip' ? ' selected' : '') + '>Header strip only</option></select></div>'
         + (page ? '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:12.5px"><label>Top part used: <b id="lhs-tv">' + st.top + ' mm</b><input type="range" id="lhs-top" min="10" max="90" value="' + st.top + '" style="width:100%"></label><label>Bottom part used: <b id="lhs-bv">' + st.bot + ' mm</b><input type="range" id="lhs-bot" min="0" max="70" value="' + st.bot + '" style="width:100%"></label></div>' : '')
         + '<div style="font-size:11.5px;color:var(--t3);margin:4px 0">' + (page ? 'Red lines show what prints at the top and bottom of every page — move the sliders until the lines sit just below the header and just above the footer.' : 'The whole picture prints at the top of every document.') + '</div>'
-        + '<div style="position:relative;border:1px solid var(--b2);border-radius:6px;overflow:hidden;background:#fff;' + (page ? 'aspect-ratio:210/297' : 'min-height:60px') + '">' + (src ? '<img src="' + E(src) + '" style="width:100%;display:block' + (page ? ';height:100%;object-fit:fill' : '') + '">' : '<div style="padding:30px;text-align:center;color:var(--t3)">' + (clean(co.letterheadImage || co.letterhead || co.letterheadPage) ? '⏳ Preparing the letterhead… (if this stays, run ALLOW_FILE_VIEWING once)' : 'No letterhead yet') + '</div>')
+        + '<div style="position:relative;border:1px solid var(--b2);border-radius:6px;overflow:hidden;background:#fff;' + (page ? 'aspect-ratio:210/297' : 'min-height:60px') + '">' + (src ? '<img src="' + E(src) + '" style="width:100%;display:block' + (page ? ';height:100%;object-fit:fill' : '') + '">' : '<div style="padding:30px;text-align:center;color:var(--t3)">' + (clean(co.letterheadImage || co.letterhead || co.letterheadPage) ? '⏳ Preparing the letterhead… If this stays, upload the PDF again with the button above — it is turned into a picture automatically.' : 'No letterhead yet') + '</div>')
         + (page && src ? '<div id="lhs-tl" style="position:absolute;left:0;right:0;top:' + (st.top / 297 * 100) + '%;border-top:2px dashed #dc2626"></div><div id="lhs-bl" style="position:absolute;left:0;right:0;bottom:' + (st.bot / 297 * 100) + '%;border-top:2px dashed #dc2626"></div>' : '') + '</div></div>'
         + '<div style="display:flex;flex-direction:column;gap:8px">' + slot('🔏 Stamp / seal', 'stampImage', 'PNG with see-through background looks best') + slot('✍️ Signature', 'signatureImage', 'Sign on white paper, photo, crop')
         + '<div class="fg" style="margin:0"><label class="fl">Signatory name</label><input class="fi" id="lhs-sn" value="' + E(co.signName || '') + '" placeholder="e.g. Faraz …"></div><div class="fg" style="margin:0"><label class="fl">Designation</label><input class="fi" id="lhs-sd" value="' + E(co.signDesig || '') + '" placeholder="e.g. Director / Authorized Signatory"></div><label style="display:flex;gap:6px;align-items:center;font-size:12.5px"><input type="checkbox" id="lhs-bank"' + (co.lhShowBank ? ' checked' : '') + '> Show bank details at the bottom of letters</label></div></div>'
@@ -171,7 +171,7 @@
       + '<select id="twp-co" title="Company letterhead">' + cos().map(function (c) { return '<option value="' + E(c.id) + '"' + (c.id === co.id ? ' selected' : '') + '>' + E(c.name) + '</option>'; }).join('') + '</select>'
       + '<label><input type="checkbox" id="twp-lh"' + (hasLh ? ' checked' : '') + '> Letterhead</label>'
       + '<label class="' + (allowed ? '' : 'dis') + '" title="' + (allowed ? '' : 'Ask the Master for stamp & signature rights') + '"><input type="checkbox" id="twp-st"' + (allowed ? '' : ' disabled') + '> 🔏 Stamp</label>'
-      + '<label class="' + (allowed ? '' : 'dis') + '"><input type="checkbox" id="twp-sg"' + (allowed ? '' : ' disabled') + '> ✍️ Signature</label>'
+      + '<label class="' + (allowed ? '' : 'dis') + '"><input type="checkbox" id="twp-sg"' + (allowed ? '' : ' disabled') + '> ✍️ Signature</label><select id="twp-who" title="Who signs" style="display:none"></select>'
       + '<label title="Size of stamp & signature">Size <input type="range" id="twp-sz" min="50" max="200" value="100" style="width:80px"></label>'
       + '<label class="' + (allowed ? '' : 'dis') + '" title="Adds a line: digitally signed by … on …"><input type="checkbox" id="twp-ds"' + (allowed ? '' : ' disabled') + '> Digitally-signed line</label>'
       + (boss() ? '<button id="twp-set" title="Letterhead, stamp & signature settings">⚙️</button>' : '')
@@ -196,13 +196,14 @@
     function block() {
       var b = d.getElementById('tw-ss'), c = curCo(), wantSt = $('twp-st').checked, wantSg = $('twp-sg').checked, k = +$('twp-sz').value / 100;
       if (!wantSt && !wantSg) { if (b) b.remove(); return; }
-      var st = img(c.stampImage || c.stamp), sg = img(c.signatureImage || c.signature);
+      var sigs = typeof twSigsOf === 'function' ? twSigsOf(c) : [], who = sigs.filter(function (x) { return x.id === ($('twp-who') || {}).value; })[0] || sigs[0] || { img: c.signatureImage || c.signature, name: c.signName, desig: c.signDesig };
+      var st = img(c.stampImage || c.stamp), sg = img(who.img);
       if (wantSt && !st && (c.stampImage || c.stamp)) w.alert('The stamp is still being prepared — try again in a few seconds.');
       if (!b) {
         b = d.createElement('div'); b.id = 'tw-ss'; b.className = 'tw-ss'; doc.appendChild(b);
         var pos = place(); b.style.left = pos.x + 'px'; b.style.top = pos.y + 'px'; b.__slot = pos.slot; drag(b);
       }
-      b.innerHTML = (wantSt && st ? '<img src="' + E(st) + '" style="height:' + Math.round(95 * k) + 'px;margin-right:6px">' : '') + (wantSg && sg ? '<span style="display:inline-block"><img src="' + E(sg) + '" style="height:' + Math.round(55 * k) + 'px">' + ((c.signName || c.signDesig) && !b.__slot ? '<div class="tw-ss-t">' + E(c.signName || '') + (c.signDesig ? '<br><span style="font-weight:400">' + E(c.signDesig) + '</span>' : '') + '</div>' : '') + '</span>' : '');
+      b.innerHTML = (wantSt && st ? '<img src="' + E(st) + '" style="height:' + Math.round(95 * k) + 'px;margin-right:6px">' : '') + (wantSg && sg ? '<span style="display:inline-block"><img src="' + E(sg) + '" style="height:' + Math.round(55 * k) + 'px">' + ((who.name || who.desig) && !b.__slot ? '<div class="tw-ss-t">' + E(who.name || '') + (who.desig ? '<br><span style="font-weight:400">' + E(who.desig) + '</span>' : '') + '</div>' : '') + '</span>' : '');
       if (b.__slot && !b.__moved) { var fit = function () { var sl = doc.querySelector('.tw-sign-slot'); if (!sl || b.__moved) return; var rs = sl.getBoundingClientRect(), bs = doc.getBoundingClientRect(), bb = b.getBoundingClientRect(); b.style.left = (rs.left - bs.left + Math.max(0, (rs.width - bb.width) / 2)) + 'px'; b.style.top = (rs.top - bs.top + Math.max(0, (rs.height - bb.height) / 2)) + 'px'; }; fit(); [].forEach.call(b.querySelectorAll('img'), function (im) { if (!im.complete) im.onload = fit; }); }
       if (!b.innerHTML) { b.remove(); if ((wantSt && !(c.stampImage || c.stamp)) || (wantSg && !(c.signatureImage || c.signature))) w.alert('No ' + (wantSt && !(c.stampImage || c.stamp) ? 'stamp' : 'signature') + ' for ' + (c.name || 'this company') + ' yet' + (boss() ? ' — add it with ⚙️.' : ' — ask the Master to add it.')); }
     }
@@ -225,13 +226,16 @@
       var x = d.getElementById('tw-dsign'); if (x) x.remove(); if (!$('twp-ds').checked) return;
       var c = curCo(), now = new Date();
       x = d.createElement('div'); x.id = 'tw-dsign'; x.className = 'tw-dsign';
-      x.textContent = '✔ Digitally signed for ' + (c.name || '') + ' by ' + (window.CU ? (CU.name || CU.username) : '') + (c.signDesig ? ' (' + c.signDesig + ')' : '') + ' on ' + now.toLocaleDateString('en-IN') + ' ' + now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) + '. Ref ' + Math.random().toString(36).slice(2, 8).toUpperCase() + '.';
+      var w2 = (typeof twSigsOf === 'function' ? twSigsOf(c) : []).filter(function (x) { return x.id === ($('twp-who') || {}).value; })[0];
+      x.textContent = '✔ Digitally signed for ' + (c.name || '') + ' by ' + (w2 && w2.name ? w2.name : (window.CU ? (CU.name || CU.username) : '')) + ((w2 ? w2.desig : c.signDesig) ? ' (' + (w2 ? w2.desig : c.signDesig) + ')' : '') + ' on ' + now.toLocaleDateString('en-IN') + ' ' + now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) + '. Ref ' + Math.random().toString(36).slice(2, 8).toUpperCase() + '.';
       var f = doc.querySelector('.tw-lh-f'); if (f && f.parentNode === doc) doc.insertBefore(x, f); else doc.appendChild(x);
     }
     function remember() { try { localStorage.setItem('tw_print_opts', JSON.stringify({ st: $('twp-st').checked, sg: $('twp-sg').checked, ds: $('twp-ds').checked, sz: $('twp-sz').value })); } catch (e) {} }
     if (doc.querySelector('.tw-sign-slot')) $('twp-sz').value = 70;
     $('twp-lh').onchange = function () { setLh(this.checked); };
-    $('twp-co').onchange = function () { if ($('twp-lh').checked) setLh(true); block(); dsLine(); };
+    function fillWho() { var sel = $('twp-who'); if (!sel) return; var L = typeof twSigsOf === 'function' ? twSigsOf(curCo()) : []; sel.innerHTML = L.map(function (x) { return '<option value="' + E(x.id) + '">' + E((x.name || 'Signatory') + (x.desig ? ' — ' + x.desig : '')) + '</option>'; }).join(''); sel.style.display = L.length > 1 ? '' : 'none'; }
+    fillWho(); $('twp-who').onchange = function () { block(); };
+    $('twp-co').onchange = function () { fillWho(); if ($('twp-lh').checked) setLh(true); block(); dsLine(); };
     $('twp-st').onchange = $('twp-sg').onchange = $('twp-sz').oninput = function () { var b = d.getElementById('tw-ss'); if (b && this.id === 'twp-sz') b.__moved = b.__moved || false; block(); remember(); };
     $('twp-ds').onchange = function () { dsLine(); remember(); };
     if (allowed) { try { var po = JSON.parse(localStorage.getItem('tw_print_opts') || '{}'); if (po.sz && !doc.querySelector('.tw-sign-slot')) $('twp-sz').value = po.sz; if (po.st) $('twp-st').checked = true; if (po.sg) $('twp-sg').checked = true; if (po.ds) $('twp-ds').checked = true; if (po.st || po.sg) setTimeout(block, 300); if (po.ds) dsLine(); } catch (e) {} }
