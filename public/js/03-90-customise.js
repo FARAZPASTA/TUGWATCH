@@ -20,7 +20,7 @@
   function jget(k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }
   function jset(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 
-  var LOOK = ['theme', 'accent', 'size', 'density', 'corners', 'font', 'motion'];
+  var LOOK = ['style', 'theme', 'accent', 'size', 'density', 'corners', 'font', 'motion'];
   var ACCENTS = [['#1877f2', 'Blue'], ['#0e7490', 'Ocean'], ['#0f766e', 'Teal'], ['#15803d', 'Green'], ['#7c3aed', 'Violet'], ['#c2410c', 'Orange'], ['#be123c', 'Ruby'], ['#334155', 'Slate']];
   var FONTS = { def: '', system: "system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif", serif: "Georgia,'Times New Roman',serif" };
 
@@ -68,11 +68,17 @@
 
   /* ───────────── menu ───────────── */
   function navItems() { return [].slice.call(document.querySelectorAll('#sidebar .nav-item[data-page]:not(.tw-fav-clone)')); }
-  function labelOf(n) { if (!n.dataset.twOrig) n.dataset.twOrig = [].filter.call(n.childNodes, function (x) { return x.nodeType === 3; }).map(function (x) { return x.textContent; }).join('').replace(/\s+/g, ' ').trim() || n.textContent.replace(/\d+\s*$/, '').replace(/\s+/g, ' ').trim(); return n.dataset.twOrig; }
+  function holder(n) {
+    var t = [].filter.call(n.childNodes, function (x) { return x.nodeType === 3 && x.textContent.trim(); })[0]; if (t) return t;
+    var sp = [].filter.call(n.children, function (x) { return x.tagName === 'SPAN' && !x.classList.contains('nav-badge') && !/^nb-/.test(x.id || '') && x.textContent.trim(); })[0];
+    return sp || null;
+  }
+  function labelOf(n) { if (!n.dataset.twOrig) { var h = holder(n); n.dataset.twOrig = (h ? h.textContent : n.textContent.replace(/\d+\s*$/, '')).replace(/\s+/g, ' ').trim(); } return n.dataset.twOrig; }
   function setLabel(n, txt) {
-    labelOf(n); var tn = [].filter.call(n.childNodes, function (x) { return x.nodeType === 3 && x.textContent.trim(); });
-    if (!tn.length) { n.insertBefore(document.createTextNode(txt), n.querySelector('span')); return; }
-    if (tn[0].textContent.trim() !== txt) { tn[0].textContent = ' ' + txt; for (var i = 1; i < tn.length; i++) tn[i].textContent = ''; }
+    var orig = labelOf(n); if (txt === orig && !n.dataset.twRen) return;
+    var h = holder(n); if (!h) return;
+    if (h.textContent.replace(/\s+/g, ' ').trim() !== txt) h.textContent = (h.nodeType === 3 ? ' ' : '') + txt;
+    if (txt === orig) delete n.dataset.twRen; else n.dataset.twRen = '1';
   }
   function applyMenu(p) {
     var items = navItems(); if (!items.length) return;
@@ -101,14 +107,14 @@
     var after = sec;
     favs.forEach(function (pg) {
       var o = items.filter(function (n) { return n.getAttribute('data-page') === pg; })[0];
-      var c = o.cloneNode(true); c.classList.add('tw-fav-clone'); c.classList.remove('tw-c-hide', 'active'); c.removeAttribute('id'); c.setAttribute('data-page', pg); c.style.display = '';
+      var c = o.cloneNode(true); c.classList.add('tw-fav-clone'); c.classList.remove('tw-c-hide', 'active', 'on'); c.removeAttribute('id'); c.setAttribute('data-page', pg); c.style.display = '';
       [].forEach.call(c.querySelectorAll('[id]'), function (x) { x.removeAttribute('id'); });
       c.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); o.click(); setTimeout(markActive, 50); }, true);
       after.parentNode.insertBefore(c, after.nextSibling); after = c;
     });
     markActive();
   }
-  function markActive() { var on = document.querySelector('.page.on'), pg = on ? on.id.replace(/^p-/, '') : ''; [].forEach.call(document.querySelectorAll('.tw-fav-clone'), function (c) { c.classList.toggle('active', c.getAttribute('data-page') === pg); }); }
+  function markActive() { var on = document.querySelector('.page.on'), pg = on ? on.id.replace(/^p-/, '') : ''; [].forEach.call(document.querySelectorAll('.tw-fav-clone'), function (c) { c.classList.toggle('on', c.getAttribute('data-page') === pg); }); }
 
   /* ───────────── dashboard ───────────── */
   function dashBlocks() {
@@ -128,7 +134,7 @@
     [].forEach.call(d.querySelectorAll(':scope > button, #dash-edit-btn'), function (x) { x.style.order = 999; });
   }
 
-  function applyAll() { var p = prefs(); try { applyLook(p); } catch (e) {} try { applyMenu(p); } catch (e) {} try { applyDash(p); } catch (e) {} }
+  function applyAll() { var p = prefs(); try { if (window.twX27Apply) twX27Apply(); } catch (e) {} try { applyLook(p); } catch (e) {} try { applyMenu(p); } catch (e) {} try { applyDash(p); } catch (e) {} }
   window.twUiApply = applyAll;
 
   /* early: last look before sign-in (no flash) */
@@ -190,7 +196,8 @@
     var b = $i('cz-body'); if (!b) return; var p = prefs();
     if (TAB === 'look') {
       var acc = p.accent || '';
-      b.innerHTML = row('Theme', seg('theme', [['light', '☀️ Light'], ['dark', '🌙 Dark'], ['auto', '🖥 Auto']], p.theme || (document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light')), 'Auto follows your phone / computer')
+      b.innerHTML = row('Style', seg('style', [['', '✨ 2027'], ['classic', 'Classic']], p.style || ''), 'The new look, or the old one')
+        + row('Theme', seg('theme', [['light', '☀️ Light'], ['dark', '🌙 Dark'], ['auto', '🖥 Auto']], p.theme || (document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light')), 'Auto follows your phone / computer')
         + row('Accent colour', '<div class="tw-cz-sw">' + ACCENTS.map(function (a) { return '<button class="' + (acc.toLowerCase() === a[0] ? 'on' : '') + '" data-acc="' + a[0] + '" title="' + a[1] + '" style="background:' + a[0] + '"></button>'; }).join('') + '<label class="tw-cz-cust" title="Any colour"><input type="color" id="cz-acc" value="' + E(acc || '#1877f2') + '">🎨</label>' + (acc ? '<button class="btn btn-ghost btn-sm" data-acc="">Default</button>' : '') + '</div>', 'Buttons, links and highlights')
         + row('Text size', seg('size', [['0.9', 'A−'], ['1', 'A'], ['1.1', 'A+'], ['1.2', 'A++'], ['1.3', 'A+++']], p.size || 1), 'Bigger is easier on the phone and on the boat')
         + row('Spacing', seg('density', [['compact', 'Compact'], ['', 'Normal'], ['roomy', 'Roomy']], p.density || ''), 'Compact fits more rows on screen')

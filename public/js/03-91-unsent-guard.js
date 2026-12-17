@@ -31,6 +31,31 @@
       }, function () { window.__twMoving = false; });
     });
   };
+  /* Company Vehicles: vehicles the Activity Log says were added, but which are not in the list */
+  function missingVehicles() {
+    var have = {}; (DB.vehicles || []).filter(Boolean).forEach(function (v) { have[String(v.regNo || '').toUpperCase().replace(/\s+/g, '')] = 1; });
+    var out = {}, del = {};
+    [].concat(DB.activityLog || [], DB.log || []).filter(Boolean).forEach(function (e) {
+      var m = /Vehicle (added|updated|deleted|removed)\s*:?\s*(.+)$/i.exec(String(e.msg || '')); if (!m) return;
+      var reg = m[2].trim().toUpperCase().replace(/\s+/g, ''), at = e.ts || e.time || e.at || e.date || '';
+      if (/deleted|removed/i.test(m[1])) { del[reg] = 1; return; }
+      if (have[reg]) return;
+      if (!out[reg] || String(at) > String(out[reg].at)) out[reg] = { reg: m[2].trim(), by: e.by || '', at: at };
+    });
+    return Object.keys(out).filter(function (k) { return !del[k]; }).map(function (k) { return out[k]; });
+  }
+  window.twMissingVehicles = missingVehicles;
+  setInterval(function () {
+    var p = $i('p-vehicles'); if (!p || !p.classList.contains('on') || !window.CU) return;
+    var L = missingVehicles(), box = $i('tw-vmiss');
+    if (!L.length) { if (box) box.remove(); return; }
+    var who = {}; L.forEach(function (x) { if (x.by) who[x.by] = 1; });
+    var html = '<div style="font-weight:800;font-size:14px;margin-bottom:4px">⚠️ ' + L.length + ' vehicle' + (L.length > 1 ? 's were' : ' was') + ' added on another device but never reached the cloud</div>'
+      + '<div style="font-size:12.5px;margin-bottom:8px">They are most likely still saved on the device of <b>' + E(Object.keys(who).join(', ') || 'the person who added them') + '</b>. Ask them to open TugWatch (version 9.72.1 or newer) on that same phone / computer and browser, online, and press <b>Send now</b> on the red bar. Do not clear that browser or log out there.</div>'
+      + '<div style="display:flex;gap:6px;flex-wrap:wrap">' + L.map(function (x) { return '<span class="chip chip-warn" title="' + E((x.by ? 'by ' + x.by : '') + (x.at ? ' · ' + x.at : '')) + '">🚗 ' + E(x.reg) + (x.by ? ' · ' + E(x.by) : '') + '</span>'; }).join('') + '</div>';
+    if (!box) { box = document.createElement('div'); box.id = 'tw-vmiss'; box.className = 'data-card'; box.style.cssText = 'padding:14px 16px;border-left:4px solid #d97706;background:#fffbeb;color:#78350f;margin-bottom:12px'; var hd = p.querySelector('.page-hdr') || p.firstElementChild; if (hd && hd.nextSibling) p.insertBefore(box, hd.nextSibling); else p.insertBefore(box, p.firstChild); }
+    if (box.dataset.sig !== html) { box.dataset.sig = html; box.innerHTML = html; }
+  }, 2000);
   setInterval(function () {
     if (!window.CU) return;
     var big = stuck(), b = $i('tw-unsent');
