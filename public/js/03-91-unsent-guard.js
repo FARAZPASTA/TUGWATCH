@@ -31,31 +31,67 @@
       }, function () { window.__twMoving = false; });
     });
   };
-  /* Company Vehicles: vehicles the Activity Log says were added, but which are not in the list */
-  function missingVehicles() {
-    var have = {}; (DB.vehicles || []).filter(Boolean).forEach(function (v) { have[String(v.regNo || '').toUpperCase().replace(/\s+/g, '')] = 1; });
-    var out = {}, del = {};
-    [].concat(DB.activityLog || [], DB.log || []).filter(Boolean).forEach(function (e) {
-      var m = /Vehicle (added|updated|deleted|removed)\s*:?\s*(.+)$/i.exec(String(e.msg || '')); if (!m) return;
-      var reg = m[2].trim().toUpperCase().replace(/\s+/g, ''), at = e.ts || e.time || e.at || e.date || '';
-      if (/deleted|removed/i.test(m[1])) { del[reg] = 1; return; }
-      if (have[reg]) return;
-      if (!out[reg] || String(at) > String(out[reg].at)) out[reg] = { reg: m[2].trim(), by: e.by || '', at: at };
+  /* Every list: entries the Activity Log says were added, which are not in the list (added on a device that never sent them) */
+  var RULES = [
+    { re: /^Vehicle (?:added|updated)\s*:\s*(.+)$/i, cols: ['vehicles'], page: 'vehicles', what: 'vehicle', ic: '🚗' },
+    { re: /^Crew added:\s*(.+?)\s*\(/i, cols: ['crew', 'exCrew'], page: 'crew', what: 'crew member', ic: '👤' },
+    { re: /^Ex-crew record added:\s*(.+)$/i, cols: ['exCrew', 'crew'], page: 'ex-crew', what: 'ex-crew record', ic: '👤' },
+    { re: /^Vendor saved:\s*(.+)$/i, cols: ['vendors'], page: 'vendors', what: 'vendor', ic: '🏪' },
+    { re: /^Staff saved:\s*(.+)$/i, cols: ['officeStaff', 'prevOfficeStaff'], page: 'office-staff', what: 'office staff', ic: '🧑‍💼' },
+    { re: /^Contact saved:\s*(.+?)\s*\(/i, cols: ['contactsDir'], page: 'contacts-dir', what: 'contact', ic: '📇' },
+    { re: /^NOK added:\s*(.+?)\s*\(/i, cols: ['crewNOK'], page: 'nok', what: 'next-of-kin', ic: '👪' },
+    { re: /^Work Order created:\s*"(.+?)"/i, cols: ['workOrders'], page: 'workorders', what: 'work order', ic: '🛠' },
+    { re: /^Invoice saved:\s*(\S+)/i, cols: ['invoices'], page: 'invoices', what: 'invoice', ic: '🧾' },
+    { re: /^Quotation saved:\s*(\S+)/i, cols: ['quotations'], page: 'quotations', what: 'quotation', ic: '📑' },
+    { re: /^PO created:\s*(\S+)/i, cols: ['purchaseOrders', 'vesselPOs'], page: 'po-module', what: 'purchase order', ic: '🛒' }
+  ];
+  function norm(x) { return String(x || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
+  var cache = { at: 0, v: [] };
+  function missingAll() {
+    if (Date.now() - cache.at < 4000) return cache.v;
+    var logs = [].concat(DB.activityLog || [], DB.log || []).filter(Boolean), seen = {}, gone = {}, out = [];
+    logs.forEach(function (e) { var m = String(e.msg || ''); if (/deleted|removed|archived|signed off|moved to/i.test(m)) gone[norm(m)] = 1; });
+    var goneTxt = Object.keys(gone).join('|');
+    RULES.forEach(function (R) {
+      var hay = null;
+      logs.forEach(function (e) {
+        var m = R.re.exec(String(e.msg || '')); if (!m) return; var key = norm(m[1]); if (key.length < 3 || seen[R.page + key]) return; seen[R.page + key] = 1;
+        if (goneTxt.indexOf(key) >= 0) return;
+        if (hay === null) hay = norm(R.cols.map(function (c) { try { return JSON.stringify(DB[c] || []); } catch (x) { return ''; } }).join('|'));
+        if (hay.indexOf(key) >= 0) return;
+        out.push({ page: R.page, what: R.what, ic: R.ic, t: m[1].trim(), by: e.by || '', at: e.ts || e.time || e.at || '' });
+      });
     });
-    return Object.keys(out).filter(function (k) { return !del[k]; }).map(function (k) { return out[k]; });
+    cache = { at: Date.now(), v: out }; return out;
   }
-  window.twMissingVehicles = missingVehicles;
-  setInterval(function () {
-    var p = $i('p-vehicles'); if (!p || !p.classList.contains('on') || !window.CU) return;
-    var L = missingVehicles(), box = $i('tw-vmiss');
-    if (!L.length) { if (box) box.remove(); return; }
+  window.twMissingAll = missingAll;
+  window.twMissingVehicles = function () { return missingAll().filter(function (x) { return x.page === 'vehicles'; }).map(function (x) { return { reg: x.t, by: x.by, at: x.at }; }); };
+  function box(host, L, id, before) {
+    var b = $i(id);
+    if (!L.length) { if (b) b.remove(); return; }
     var who = {}; L.forEach(function (x) { if (x.by) who[x.by] = 1; });
-    var html = '<div style="font-weight:800;font-size:14px;margin-bottom:4px">⚠️ ' + L.length + ' vehicle' + (L.length > 1 ? 's were' : ' was') + ' added on another device but never reached the cloud</div>'
-      + '<div style="font-size:12.5px;margin-bottom:8px">They are most likely still saved on the device of <b>' + E(Object.keys(who).join(', ') || 'the person who added them') + '</b>. Ask them to open TugWatch (version 9.72.1 or newer) on that same phone / computer and browser, online, and press <b>Send now</b> on the red bar. Do not clear that browser or log out there.</div>'
-      + '<div style="display:flex;gap:6px;flex-wrap:wrap">' + L.map(function (x) { return '<span class="chip chip-warn" title="' + E((x.by ? 'by ' + x.by : '') + (x.at ? ' · ' + x.at : '')) + '">🚗 ' + E(x.reg) + (x.by ? ' · ' + E(x.by) : '') + '</span>'; }).join('') + '</div>';
-    if (!box) { box = document.createElement('div'); box.id = 'tw-vmiss'; box.className = 'data-card'; box.style.cssText = 'padding:14px 16px;border-left:4px solid #d97706;background:#fffbeb;color:#78350f;margin-bottom:12px'; var hd = p.querySelector('.page-hdr') || p.firstElementChild; if (hd && hd.nextSibling) p.insertBefore(box, hd.nextSibling); else p.insertBefore(box, p.firstChild); }
-    if (box.dataset.sig !== html) { box.dataset.sig = html; box.innerHTML = html; }
-  }, 2000);
+    var html = '<div style="font-weight:800;font-size:14px;margin-bottom:4px">⚠️ ' + L.length + ' ' + (L.length > 1 ? 'entries were' : 'entry was') + ' added on another device but ' + (L.length > 1 ? 'are' : 'is') + ' not in this list</div>'
+      + '<div style="font-size:12.5px;margin-bottom:8px">According to the Activity Log. Most likely still saved only on the device of <b>' + E(Object.keys(who).join(', ') || 'the person who added them') + '</b>. Ask them to open TugWatch on that same phone / computer and browser, online, and press <b>Send now</b> on the red bar. Do not clear that browser or log out there.</div>'
+      + '<div style="display:flex;gap:6px;flex-wrap:wrap">' + L.slice(0, 40).map(function (x) { return '<span class="chip chip-warn" title="' + E((x.by ? 'by ' + x.by : '') + (x.at ? ' · ' + x.at : '')) + '">' + x.ic + ' ' + E(x.t) + (x.by ? ' · ' + E(x.by) : '') + '</span>'; }).join('') + (L.length > 40 ? ' …' : '') + '</div>';
+    if (!b) { b = document.createElement('div'); b.id = id; b.className = 'data-card'; b.style.cssText = 'padding:14px 16px;border-left:4px solid #d97706;background:#fffbeb;color:#78350f;margin-bottom:12px'; host.insertBefore(b, before); }
+    if (b.dataset.sig !== html) { b.dataset.sig = html; b.innerHTML = html; }
+  }
+  setInterval(function () {
+    var p = document.querySelector('.page.on'); if (!p || !window.CU) return;
+    var pg = p.id.replace(/^p-/, ''), all = missingAll();
+    if (pg === 'dashboard') {
+      var by = {}; all.forEach(function (x) { by[x.page] = by[x.page] || { n: 0, what: x.what, ic: x.ic }; by[x.page].n++; });
+      var d = $i('tw-miss-dash'), keys = Object.keys(by);
+      if (!keys.length) { if (d) d.remove(); return; }
+      var html = '<div style="font-weight:800;margin-bottom:6px">⚠️ Entries in the Activity Log that are missing from their lists</div><div style="display:flex;gap:6px;flex-wrap:wrap">' + keys.map(function (k) { var t = ''; try { t = PAGE_TITLES[k] || k; } catch (x) { t = k; } return '<button class="btn btn-outline btn-sm tw-ro-ok" onclick="showPage(\'' + k + '\')">' + by[k].ic + ' ' + by[k].n + ' in ' + E(t) + ' →</button>'; }).join('') + '</div>';
+      if (!d) { d = document.createElement('div'); d.id = 'tw-miss-dash'; d.className = 'data-card'; d.style.cssText = 'padding:14px 16px;border-left:4px solid #d97706;margin-bottom:14px'; var h = $i('x27-hero'); p.insertBefore(d, h ? h.nextSibling : p.firstChild); }
+      if (d.dataset.sig !== html) { d.dataset.sig = html; d.innerHTML = html; }
+      return;
+    }
+    var L = all.filter(function (x) { return x.page === pg; }), hd = p.querySelector('.page-hdr') || p.firstElementChild;
+    var old = $i('tw-vmiss'); if (old) old.remove();
+    box(p, L, 'tw-miss', hd && hd.parentNode === p ? hd.nextSibling : p.firstChild);
+  }, 2500);
   setInterval(function () {
     if (!window.CU) return;
     var big = stuck(), b = $i('tw-unsent');
