@@ -38,7 +38,6 @@ function generateWhatsAppExpiryAlertText(targetCertId) {
     if (c.file || c.fileData) singleText += "📁 *Document Attachment:* Available in TugWatch Vault\n";
     singleText += "──────────────────────────────────────\n";
     singleText += "⚓ *Action Required:* Kindly schedule surveyor attendance / endorsement / renewal inspection with IRS / MMD / Class surveyor.\n\n";
-    singleText += "📲 Sent via TugWatch Marine Fleet OS (https://tugwatch.saarvin.in)";
     return singleText;
   }
 
@@ -108,7 +107,6 @@ function generateWhatsAppExpiryAlertText(targetCertId) {
   }
 
   bText += "══════════════════════════════════════\n";
-  bText += "📲 *Dispatched via:* TugWatch Fleet OS (https://tugwatch.saarvin.in)";
   return bText;
 }
 
@@ -536,16 +534,20 @@ window.navigate = navigate;
       var type = (target.type || 'text').toLowerCase();
       var selectableTypes = ['text', 'number', 'search', 'tel', 'email', 'url', 'password'];
       if (selectableTypes.indexOf(type) !== -1) {
+        var v0 = target.value;
         setTimeout(function() {
-          if (document.activeElement === target && typeof target.select === 'function') {
+          /* skip if the person has already started typing (else the next letter replaces the first) */
+          if (document.activeElement === target && typeof target.select === 'function' && target.value === v0 && !target.hasAttribute('data-noselect')) {
             try { target.select(); } catch(err){}
           }
         }, 30);
       }
     } else if (tag === 'textarea') {
       if (target.value && target.value.length < 500) {
+        var v0 = target.value;
         setTimeout(function() {
-          if (document.activeElement === target && typeof target.select === 'function') {
+          /* skip if the person has already started typing (else the next letter replaces the first) */
+          if (document.activeElement === target && typeof target.select === 'function' && target.value === v0 && !target.hasAttribute('data-noselect')) {
             try { target.select(); } catch(err){}
           }
         }, 30);
@@ -569,8 +571,9 @@ window.navigate = navigate;
     if (target && target.tagName && target.tagName.toLowerCase() === 'input') {
       if (target._justFocused) {
         target._justFocused = false;
+        var v1 = target.value;
         setTimeout(function() {
-          if (typeof target.select === 'function') {
+          if (typeof target.select === 'function' && target.value === v1 && document.activeElement === target && !target.hasAttribute('data-noselect')) {
             try { target.select(); } catch(err){}
           }
         }, 20);

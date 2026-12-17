@@ -137,7 +137,7 @@ function getCrewContactActions(mob, name) {
   if (cleanMob.length === 10) cleanMob = '91' + cleanMob;
   return '<div style="display:flex;gap:6px;margin-top:6px">' +
     '<a href="tel:' + mob + '" class="btn btn-sm btn-outline" style="font-size:10px;padding:3px 8px;color:var(--ok);border-color:var(--ok)">📞 Call</a>' +
-    '<a href="https://wa.me/' + cleanMob + '?text=' + encodeURIComponent('Hello ' + (name||'Captain') + ', message from TugWatch Operations Center.') + '" target="_blank" class="btn btn-sm btn-outline" style="font-size:10px;padding:3px 8px;color:#25D366;border-color:#25D366">💬 WhatsApp</a>' +
+    '<a href="https://wa.me/' + cleanMob + '?text=' + encodeURIComponent('Hello ' + (name||'Captain') + ', message from the Operations Center.') + '" target="_blank" class="btn btn-sm btn-outline" style="font-size:10px;padding:3px 8px;color:#25D366;border-color:#25D366">💬 WhatsApp</a>' +
   '</div>';
 }
 
@@ -823,7 +823,7 @@ window.openManualJSONInputModal = openManualJSONInputModal;
    Web: tells PCs left open for days that a new version is live (reload).
    Android/iOS app: tells the phone a newer app build is available.
 ══════════════════════════════════════════════════════════════ */
-var TW_APP_VERSION = '9.69.0';
+var TW_APP_VERSION = '9.70.0';
 window.TW_APP_VERSION = TW_APP_VERSION;
 function twIsNativeApp() { try { return !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()); } catch(e) { return false; } }
 function twVerNum(v) { return String(v || '0').split('.').map(function(x){ return parseInt(x, 10) || 0; }).reduce(function(a, n){ return a * 1000 + n; }, 0); }
@@ -1519,7 +1519,7 @@ function generateDailyWhatsAppText() {
   }
 
   lines.push('━━━━━━━━━━━━━━━━━━━━━━━━━━');
-  lines.push('✅ *Status:* Verified & Transmitted via TugWatch Fleet OS');
+  lines.push('✅ *Status:* Verified & Transmitted');
 
   previewEl.value = lines.join('\n');
 }
@@ -1667,7 +1667,6 @@ function runPeriodAggregation() {
   lines.push('• Total Operational Trips: *' + totTrips + ' movements*');
   if (totRecv > 0) lines.push('• Total Bunkered Diesel Received: *+' + fmt(totRecv) + ' Litres*');
   lines.push('━━━━━━━━━━━━━━━━━━━━━━━━━━');
-  lines.push('✅ *Certified:* Verified by TugWatch Fleet Management OS');
 
   if ($('pq-whatsapp-preview')) $('pq-whatsapp-preview').value = lines.join('\n');
 }

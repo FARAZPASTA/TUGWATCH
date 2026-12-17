@@ -260,7 +260,7 @@ function viewDocumentInline(url, title, type) {
 function shareDocCurrentWA() {
   if (!window._currentPreviewDoc) return;
   var doc = window._currentPreviewDoc;
-  var text = '📄 *Document from TugWatch*: ' + (doc.title || 'Document') + '\n🔗 ' + (doc.url.startsWith('data:') ? '[Attached Cloud File]' : doc.url);
+  var text = '📄 *Document*: ' + (doc.title || 'Document') + '\n🔗 ' + (doc.url.startsWith('data:') ? '[Attached Cloud File]' : doc.url);
   var waUrl = 'https://api.whatsapp.com/send?text=' + encodeURIComponent(text);
   window.open(waUrl, '_blank');
 }
@@ -337,7 +337,7 @@ function formatUSD(el) {
 /* [removed dead duplicate: shareViaWhatsApp — later definition is the active one] */
 
 function shareViaEmail(subject, body, link) {
-  var fullBody = body + '\n\n' + (link ? 'Document Link: ' + link + '\n\n' : '') + '— Generated automatically from TugWatch Fleet Management.';
+  var fullBody = body + '\n\n' + (link ? 'Document Link: ' + link + '\n\n' : '');
   var mailUrl = 'mailto:?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(fullBody);
   window.location.href = mailUrl;
 }

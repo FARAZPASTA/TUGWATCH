@@ -79,7 +79,7 @@
     var lastSec = '';
     box.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;border-left:3px solid var(--accent);padding-left:6px"><div style="font-size:11.5px;font-weight:800;color:var(--accent);text-transform:uppercase;letter-spacing:.5px">🔑 Access — what ' + E(U || 'this user') + ' can do</div><span class="chip chip-accent" style="font-size:9.5px;font-weight:800">' + n + ' / ' + mods.length + ' sections</span></div>'
       + '<div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:6px"><button type="button" class="btn btn-outline btn-sm" onclick="twAccX(\'preset\',\'view\')">👁 View all</button><button type="button" class="btn btn-outline btn-sm" onclick="twAccX(\'preset\',\'work\')">✍️ View + Add + Edit all</button><button type="button" class="btn btn-outline btn-sm" onclick="twAccX(\'preset\',\'full\')">⚡ Full</button><button type="button" class="btn btn-ghost btn-sm" style="color:var(--err)" onclick="twAccX(\'preset\',\'none\')">✕ None</button>'
-      + '<input class="fi" style="flex:1;min-width:160px;font-size:12px" placeholder="🔍 Find a section…" value="' + E(M.q) + '" oninput="twAccX(\'q\',this.value)"></div>'
+      + '<input class="fi" data-nocaps autocomplete="off" style="flex:1;min-width:160px;font-size:12px" placeholder="🔍 Find a section…" value="' + E(M.q) + '" oninput="twAccX(\'q\',this.value)"></div>'
       + '<div class="tw-accx-scroll" style="max-height:42vh;overflow:auto;border:1px solid var(--b2);border-radius:8px;background:var(--bg2)"><table style="width:100%;border-collapse:collapse;font-size:12px"><tr><th ' + th + ' style="text-align:left;padding:5px 8px;position:sticky;top:0;background:var(--bg2,#f8fafc);font-size:10px;color:var(--t3)">Section</th>'
       + ACTS.map(function (a) { return '<th ' + th + '><a href="#" onclick="event.preventDefault();twAccX(\'col\',\'' + a[0] + '\')" title="Tick / untick the whole column" style="color:inherit">' + a[1] + '</a></th>'; }).join('') + '<th ' + th + '>All</th></tr>'
       + shown.map(function (m) {
@@ -90,7 +90,7 @@
             + '<td style="text-align:center"><input type="checkbox" ' + (all ? 'checked ' : '') + 'onchange="twAccX(\'row\',\'' + m.page + '\',null,this.checked)"></td></tr>';
         }).join('') + '</table></div>'
       + '<div style="margin-top:8px;font-size:12px"><div style="font-weight:800;font-size:11px;color:var(--t3);margin-bottom:4px">SENSITIVE INFORMATION</div>'
-      + (typeof TW_ACC_SENSITIVE !== 'undefined' ? TW_ACC_SENSITIVE : []).map(function (s) { return '<label style="display:flex;gap:6px;align-items:center;margin:3px 0"><input type="checkbox" ' + (M.data.sens[s[0]] !== false ? 'checked ' : '') + 'onchange="twAccX(\'sens\',\'' + s[0] + '\',null,this.checked)">' + E(s[1]) + '</label>'; }).join('')
+      + (typeof TW_ACC_SENSITIVE !== 'undefined' ? TW_ACC_SENSITIVE : []).map(function (s) { return '<label style="display:flex;gap:6px;align-items:center;margin:3px 0"><input type="checkbox" ' + ((s[0] === 'stamp' ? M.data.sens[s[0]] === true : M.data.sens[s[0]] !== false) ? 'checked ' : '') + 'onchange="twAccX(\'sens\',\'' + s[0] + '\',null,this.checked)">' + E(s[1]) + '</label>'; }).join('')
       + (role === 'admin' ? '<label style="display:flex;gap:6px;align-items:center;margin:3px 0"><input type="checkbox" ' + (M.data.approve ? 'checked ' : '') + 'onchange="twAccX(\'approve\',null,null,this.checked)">✅ Can approve requests (Approval Panel)</label>' : '')
       + '</div><div style="font-size:11px;color:var(--t3);margin-top:6px">Ticking Add, Edit, Delete, Upload or Open files also ticks View. Saved with the user and sent to the cloud at once.</div>';
     keep.forEach(function (k) { var el = k[0](); if (el) el.scrollTop = k[1]; });
@@ -98,7 +98,19 @@
   window.twAccX = function (k, p, a, on) {
     if (!M) return; var P = M.data.pages, mods = twAccModules();
     if (k !== 'q') M.touched = true;
-    if (k === 'q') { M.q = p; build(); var i = document.querySelector('#tw-accx input.fi'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } return; }
+    if (k === 'q') {
+      /* filter the rows that are already there — rebuilding the table took the cursor out of the box after one letter */
+      M.q = p; var sc = document.querySelector('#tw-accx .tw-accx-scroll'); if (!sc) { build(); return; }
+      var ql = String(p || '').toLowerCase().trim(), sec = null, secs = [];
+      [].forEach.call(sc.querySelectorAll('tr'), function (tr) {
+        if (tr.querySelector('th')) return;
+        if (tr.cells.length === 1) { sec = { tr: tr, any: false }; secs.push(sec); return; }
+        var show = !ql || ((tr.cells[0].textContent || '') + ' ' + (sec ? sec.tr.textContent : '')).toLowerCase().indexOf(ql) >= 0;
+        tr.style.display = show ? '' : 'none'; if (show && sec) sec.any = true;
+      });
+      secs.forEach(function (x) { x.tr.style.display = x.any ? '' : 'none'; });
+      return;
+    }
     if (k === 'tick') { var r = P[p] = P[p] || {}; if (on) { r[a] = 1; if (a !== 'v' && !(p === 'trip-register' && a === 'a')) r.v = 1; } else { delete r[a]; if (a === 'v') ACTS.forEach(function (x) { if (!(p === 'trip-register' && x[0] === 'a')) delete r[x[0]]; }); } }
     if (k === 'row') { P[p] = {}; if (on) ACTS.forEach(function (x) { P[p][x[0]] = 1; }); }
     if (k === 'col') { var allOn = mods.every(function (m) { return (P[m.page] || {})[p]; }); mods.forEach(function (m) { var r = P[m.page] = P[m.page] || {}; if (allOn) delete r[p]; else { r[p] = 1; r.v = 1; } }); }

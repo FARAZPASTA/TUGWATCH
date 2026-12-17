@@ -48,7 +48,6 @@ function generateCompanyShareText(coId) {
     text += '━━━━━━━━━━━━━━━━━━━━━━━━━\n';
   }
 
-  text += '_Generated via TugWatch Fleet Operations OS_';
   return text;
 }
 
@@ -151,8 +150,7 @@ function printCompanyBankMandate(coId) {
 
   <div style="display:flex;justify-content:space-between;align-items:flex-end;margin-top:50px;page-break-inside:avoid">
     <div style="font-size:8.5pt;color:#94a3b8">
-      Electronic Verification: Confirmed &amp; Authorised Record<br>
-      System: TugWatch Fleet Operations OS
+      Electronic Verification: Confirmed &amp; Authorised Record
     </div>
     <div style="text-align:center;width:200px">
       <div style="height:55px;border-bottom:1.5px dashed #94a3b8;display:flex;align-items:center;justify-content:center;margin-bottom:6px">
@@ -778,7 +776,6 @@ function generateCompanyLetterheadFooter(co) {
         ${bankStr}
       </div>
       <div style="text-align:right;flex-shrink:0">
-        Generated via <strong>TugWatch Fleet OS</strong> · Page 1 of 1
       </div>
     </div>`;
 }

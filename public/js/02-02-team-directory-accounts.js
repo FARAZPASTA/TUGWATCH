@@ -1014,7 +1014,6 @@ function generateWhatsAppFleetBriefingText() {
   var totalActiveCrew = crew.filter(function(cr){ return cr.status !== 'Signed Off'; }).length;
   text += "👥 *CREW COMPLEMENT:* " + totalActiveCrew + " Active Crew Registered in Fleet\n";
   text += "══════════════════════════════════════\n";
-  text += "📲 *Dispatched via:* TugWatch Fleet OS (https://tugwatch.saarvin.in)";
 
   return text;
 }

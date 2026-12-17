@@ -91,7 +91,7 @@
         + '<div style="position:relative;border:1px solid var(--b2);border-radius:6px;overflow:hidden;background:#fff;' + (page ? 'aspect-ratio:210/297' : 'min-height:60px') + '">' + (src ? '<img src="' + E(src) + '" style="width:100%;display:block' + (page ? ';height:100%;object-fit:fill' : '') + '">' : '<div style="padding:30px;text-align:center;color:var(--t3)">' + (clean(co.letterheadImage || co.letterhead || co.letterheadPage) ? '⏳ Preparing the letterhead… (if this stays, run ALLOW_FILE_VIEWING once)' : 'No letterhead yet') + '</div>')
         + (page && src ? '<div id="lhs-tl" style="position:absolute;left:0;right:0;top:' + (st.top / 297 * 100) + '%;border-top:2px dashed #dc2626"></div><div id="lhs-bl" style="position:absolute;left:0;right:0;bottom:' + (st.bot / 297 * 100) + '%;border-top:2px dashed #dc2626"></div>' : '') + '</div></div>'
         + '<div style="display:flex;flex-direction:column;gap:8px">' + slot('🔏 Stamp / seal', 'stampImage', 'PNG with see-through background looks best') + slot('✍️ Signature', 'signatureImage', 'Sign on white paper, photo, crop')
-        + '<div class="fg" style="margin:0"><label class="fl">Signatory name</label><input class="fi" id="lhs-sn" value="' + E(co.signName || '') + '" placeholder="e.g. Faraz …"></div><div class="fg" style="margin:0"><label class="fl">Designation</label><input class="fi" id="lhs-sd" value="' + E(co.signDesig || '') + '" placeholder="e.g. Director / Authorized Signatory"></div></div></div>'
+        + '<div class="fg" style="margin:0"><label class="fl">Signatory name</label><input class="fi" id="lhs-sn" value="' + E(co.signName || '') + '" placeholder="e.g. Faraz …"></div><div class="fg" style="margin:0"><label class="fl">Designation</label><input class="fi" id="lhs-sd" value="' + E(co.signDesig || '') + '" placeholder="e.g. Director / Authorized Signatory"></div><label style="display:flex;gap:6px;align-items:center;font-size:12.5px"><input type="checkbox" id="lhs-bank"' + (co.lhShowBank ? ' checked' : '') + '> Show bank details at the bottom of letters</label></div></div>'
         + '<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px"><span id="lhs-msg" style="flex:1;font-size:12.5px;color:var(--t3)"></span><button class="btn btn-ghost" id="lhs-close">Close</button><button class="btn btn-primary" id="lhs-save">💾 Save</button></div></div>';
       $i('lhs-co').onchange = function () { o.remove(); twLhSettings(this.value); };
       $i('lhs-kind').onchange = function () { st.kind = this.value; draw(); };
@@ -114,7 +114,7 @@
       [].forEach.call(o.querySelectorAll('[data-x]'), function (x) { x.onclick = function () { if (!confirm('Remove this picture?')) return; delete co[x.getAttribute('data-x')]; saveDB(); draw(); }; });
       $i('lhs-close').onclick = function () { o.remove(); };
       $i('lhs-save').onclick = function () {
-        co.lhKind = st.kind; co.lhTopMm = st.top; co.lhBottomMm = st.bot; co.signName = ($i('lhs-sn').value || '').trim(); co.signDesig = ($i('lhs-sd').value || '').trim();
+        co.lhKind = st.kind; co.lhTopMm = st.top; co.lhBottomMm = st.bot; co.signName = ($i('lhs-sn').value || '').trim(); co.signDesig = ($i('lhs-sd').value || '').trim(); co.lhShowBank = !!($i('lhs-bank') && $i('lhs-bank').checked);
         saveDB(); try { audit('Letterhead settings saved for ' + co.name, 'var(--accent)'); } catch (e) {}
         toast('✅ Saved', 'var(--ok)'); o.remove();
       };
@@ -225,7 +225,7 @@
       var x = d.getElementById('tw-dsign'); if (x) x.remove(); if (!$('twp-ds').checked) return;
       var c = curCo(), now = new Date();
       x = d.createElement('div'); x.id = 'tw-dsign'; x.className = 'tw-dsign';
-      x.textContent = '✔ Digitally signed for ' + (c.name || '') + ' by ' + (window.CU ? (CU.name || CU.username) : '') + (c.signDesig ? ' (' + c.signDesig + ')' : '') + ' on ' + now.toLocaleDateString('en-IN') + ' ' + now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) + ' via TugWatch. Ref ' + Math.random().toString(36).slice(2, 8).toUpperCase() + '.';
+      x.textContent = '✔ Digitally signed for ' + (c.name || '') + ' by ' + (window.CU ? (CU.name || CU.username) : '') + (c.signDesig ? ' (' + c.signDesig + ')' : '') + ' on ' + now.toLocaleDateString('en-IN') + ' ' + now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) + '. Ref ' + Math.random().toString(36).slice(2, 8).toUpperCase() + '.';
       var f = doc.querySelector('.tw-lh-f'); if (f && f.parentNode === doc) doc.insertBefore(x, f); else doc.appendChild(x);
     }
     function remember() { try { localStorage.setItem('tw_print_opts', JSON.stringify({ st: $('twp-st').checked, sg: $('twp-sg').checked, ds: $('twp-ds').checked, sz: $('twp-sz').value })); } catch (e) {} }
