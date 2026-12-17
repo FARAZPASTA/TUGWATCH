@@ -2333,6 +2333,18 @@ function saveVehicle() {
     if (!uploads.length) { commit(); return; }
 
     var done = 0;
+    /* 9.72.1: documents go to Storage — photos kept inside the list made it too big to save to the cloud */
+    if (typeof uploadAttachment === 'function' && navigator.onLine && typeof FB_STORAGE !== 'undefined' && FB_STORAGE) {
+      toast('⏳ Uploading ' + uploads.length + ' document(s)…');
+      uploads.forEach(function(u) {
+        uploadAttachment(u.file, 'vehicles/' + regNo.replace(/[^\w-]/g, '_'), function(res) {
+          if (res && res.url) { rec[u.key+'File'] = u.file.name; rec[u.key+'Data'] = res.url; }
+          else toast('⚠ ' + u.file.name + ' could not be uploaded — vehicle saved without it', 'var(--warn)');
+          if (++done >= uploads.length) commit();
+        });
+      });
+      return;
+    }
     uploads.forEach(function(u) {
       var r = new FileReader();
       r.onload = function(e) {
@@ -2398,6 +2410,7 @@ function downloadVehicleDoc(idx, docName) {
   var keyMap = {'Insurance':'ins','PUC':'puc','RC Book':'rc','Fitness':'fit'};
   var k = keyMap[docName];
   if (!k || !v[k+'Data']) { toast('No file stored', 'var(--warn)'); return; }
+  if (typeof twViewFile === 'function') { twViewFile(v[k+'Data'], v[k+'File'] || docName); return; }
   var a = document.createElement('a'); a.href=v[k+'Data']; a.download=v[k+'File'];
   document.body.appendChild(a); a.click(); document.body.removeChild(a);
 }

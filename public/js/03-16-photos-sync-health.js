@@ -97,7 +97,7 @@ setInterval(function () { var c = document.getElementById('tw-sync-chip'); if (c
 /* a section too large to save: move its files to Storage automatically (Master / Admin), then save */
 setInterval(function () {
   try {
-    if (!window.CU || (CU.role !== 'master' && CU.role !== 'admin') || window.__twMoving || !navigator.onLine) return;
+    if (!window.CU || window.__twMoving || !navigator.onLine) return;   /* 9.72.1: staff too — their unsaved lists were stuck on their own device */
     var big = TWSync.tooLarge ? Object.keys(TWSync.tooLarge()) : []; if (!big.length) return;
     var keep = TW_MOVE_SKIP_KEYS; TW_MOVE_SKIP_KEYS = []; var items; try { items = twMoveScan().filter(function (x) { return big.indexOf(x.col) >= 0; }); } finally { TW_MOVE_SKIP_KEYS = keep; } if (!items.length) return;
     twStorageCheck().then(function (ok) {
