@@ -48,7 +48,8 @@
       + f('Challan no.', i('ch-no', o.no || nextNo(o.date, co.id)))
       + f('Sent by', '<select class="fi" id="ch-mode" onchange="twChRedraw()"><option value="vehicle">🚚 Vehicle (driver / veh no / licence)</option><option value="through"' + (via ? ' selected' : '') + '>👤 Through a person (through / mobile / KTTN)</option></select>')
       + f('Sent to *', '<select class="fi" id="ch-dt">' + dests().map(function (d) { return '<option' + (d === o.destType ? ' selected' : '') + '>' + E(d) + '</option>'; }).join('') + '</select>' + (boss() ? '<a href="#" style="font-size:11px" onclick="event.preventDefault();twChDests()">⚙️ change this list</a>' : ''))
-      + f('M/s. (name on the challan)', i('ch-dn', o.destName, 'e.g. Emerald Marine Systems / vessel name'))
+      + f('M/s. (name on the challan)', '<input class="fi" id="ch-dn" list="ch-dn-l" autocomplete="off" value="' + E(o.destName || '') + '" placeholder="pick a saved party or type a new one"><datalist id="ch-dn-l">' + (typeof twPartyList === 'function' ? twPartyList() : []).map(function (p) { return '<option value="' + E(p.name) + '">' + E(p.kind + (p.gst ? ' · ' + p.gst : '')) + '</option>'; }).join('') + '</datalist>')
+      + f('Party GSTIN', '<input class="fi" id="ch-pgst" data-nocaps autocomplete="off" style="text-transform:uppercase" value="' + E(o.destGst || '') + '" placeholder="e.g. 24AAPFA2336N1Z9 (if any)">')
       + f('Place / address', i('ch-to', o.toLoc, 'e.g. Navlakhi Port / Gandhidham'))
       + (via
         ? f('Through', i('ch-thr', o.through, 'person / courier')) + f('MO (mobile)', i('ch-mob', o.mobile)) + f('KTTN name', i('ch-kttn', o.kttn))
@@ -58,7 +59,7 @@
   }
   function readOpts() {
     var g = function (id) { var e = $i(id); return e ? e.value.trim() : ''; };
-    var o = { coId: g('ch-co'), lhId: g('ch-lh'), no: g('ch-no'), mode: g('ch-mode') || 'vehicle', destType: g('ch-dt'), destName: g('ch-dn'), toLoc: g('ch-to'), fromLoc: g('ch-from'), parcels: +g('ch-par') || 1 };
+    var o = { coId: g('ch-co'), lhId: g('ch-lh'), no: g('ch-no'), mode: g('ch-mode') || 'vehicle', destType: g('ch-dt'), destName: g('ch-dn'), destGst: g('ch-pgst').toUpperCase().replace(/\s+/g, ''), toLoc: g('ch-to'), fromLoc: g('ch-from'), parcels: +g('ch-par') || 1 };
     if (o.mode === 'through') { o.through = g('ch-thr'); o.mobile = g('ch-mob'); o.kttn = g('ch-kttn'); } else { o.driver = g('ch-drv'); o.vehicle = g('ch-veh'); o.licence = g('ch-lic'); }
     return o;
   }
@@ -68,11 +69,12 @@
   function makeChallan(o, recs) {
     var r0 = recs[0] || {};
     var name = o.destName || (o.destType === 'Vessel' && r0.vessel ? vn(r0.vessel) : '');
-    var ch = meta({ id: uidX(), docType: 'Outward Challan', type: 'Outward Challan', no: o.no || nextNo(r0.date, o.coId), date: r0.date || todayS(), clientName: name || o.destType || '', destType: o.destType || '',
+    var ch = meta({ id: uidX(), docType: 'Outward Challan', type: 'Outward Challan', no: o.no || nextNo(r0.date, o.coId), date: r0.date || todayS(), clientName: name || o.destType || '', clientGst: o.destGst || '', destType: o.destType || '',
       items: recs.map(function (m) { return { desc: m.item + (m.cat ? ' (' + m.cat + ')' : ''), qty: +m.qty || 0, unit: m.unit || '', rate: 0, amount: 0 }; }), subtotal: 0, gstRate: 0, gstAmt: 0, total: 0, received: 0, status: 'Sent',
       coId: o.coId, lhId: o.lhId, mode: o.mode || 'vehicle', vehicle: o.vehicle || '', driver: o.driver || '', licence: o.licence || '', through: o.through || '', mobile: o.mobile || '', kttn: o.kttn || '', parcels: o.parcels || 1,
       fromLoc: o.fromLoc || r0.supplier || '', toLoc: o.toLoc || '', vessel: r0.vessel || '', rcvby: r0.rcvby || '', matBatch: r0.batch || '', matIds: recs.map(function (m) { return m.id; }), notes: r0.rem || '' });
     DB.invoices = DB.invoices || []; DB.invoices.push(ch);
+    try { if (typeof twPartyRemember === 'function') twPartyRemember(name, o.destGst, o.toLoc); } catch (e) {}
     recs.forEach(function (m) { m.challanNo = ch.no; m.challanId = ch.id; });
     saveDB(); try { audit('Delivery challan ' + ch.no + ' made for ' + (ch.clientName || ch.destType) + ' (' + recs.length + ' item(s))', 'var(--ok)'); } catch (e) {}
     try { renderInvoices(); } catch (e) {}
@@ -97,7 +99,7 @@
       + '<table><colgroup><col style="width:11%"><col style="width:59%"><col style="width:30%"></colgroup>'
       + '<tr><td rowspan="4" style="vertical-align:top;text-align:center">M/s.</td><td style="font-size:15px;font-weight:800">' + E(String(ch.clientName || ch.destType || '').toUpperCase()) + '</td>'
       + '<td rowspan="2" style="background:#a6a6a6;text-align:center;color:#7030a0;font-style:italic;font-size:16px;font-weight:800">DELIVERY CHALLAN</td></tr>'
-      + '<tr><td>' + E(String(ch.toLoc || '').toUpperCase()) + '</td></tr>'
+      + '<tr><td>' + E(String(ch.toLoc || '').toUpperCase()) + (ch.clientGst ? '<span style="float:right">GSTIN: ' + E(ch.clientGst) + '</span>' : '') + '</td></tr>'
       + (via
         ? '<tr><td>THROGH :- ' + E(ch.through || '') + '</td><td>Challan No. ' + E(ch.no) + '</td></tr><tr><td><span style="display:inline-block;width:45%">MO :- ' + E(ch.mobile || '') + '</span>KTTN NAME :- ' + E(ch.kttn || '') + '</td><td>DATE :- ' + E(dt) + '</td></tr>'
         : '<tr><td>Driver Name :- ' + E(ch.driver || '') + '</td><td>Challan No. ' + E(ch.no) + '</td></tr><tr><td><span style="display:inline-block;width:45%">Veh No. :- ' + E(ch.vehicle || '') + '</span>LICENCE NO :- ' + E(ch.licence || '') + '</td><td>Date :- ' + E(dt) + '</td></tr>')

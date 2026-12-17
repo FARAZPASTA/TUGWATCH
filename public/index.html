@@ -122,7 +122,7 @@ window.addEventListener('unhandledrejection', function(e) {
         <svg viewBox="0 0 24 24" style="width:46px;height:46px;stroke:#fff;fill:none;stroke-width:2.2;filter:drop-shadow(0 2px 8px rgba(0,0,0,0.3))"><path d="M3 17h18M3 17l2-6h14l2 6M3 17v3h18v-3M8 11V7a4 4 0 018 0v4"/></svg>
       </div>
     </div>
-    <div class="splash-wordmark"><h1>TugWatch</h1><p>v9.75.0</p></div>
+    <div class="splash-wordmark"><h1>TugWatch</h1><p>v9.76.0</p></div>
     <div class="splash-dots"><span></span><span></span><span></span></div>
   </div>
 </div>
@@ -169,7 +169,7 @@ window.addEventListener('unhandledrejection', function(e) {
           <span class="login-tagline" style="font-size:12px;color:var(--t2)">Marine Fleet Operations OS</span>
           <span style="display:inline-block;width:3px;height:3px;border-radius:50%;background:#94a3b8"></span>
           <span class="login-ver-badge" style="display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:12px;font-size:10px;font-weight:800;letter-spacing:0.5px;background:rgba(2,132,199,0.1);color:#0284c7">
-            v9.75.0
+            v9.76.0
           </span>
         </div>
       </div>
@@ -233,7 +233,7 @@ window.addEventListener('unhandledrejection', function(e) {
 <aside id="sidebar">
   <div class="logo-wrap">
     <div class="logo-mark"><svg viewBox="0 0 24 24" style="width:18px;height:18px;stroke:#fff;fill:none;stroke-width:2.2"><path d="M3 17h18M3 17l2-6h14l2 6M3 17v3h18v-3M8 11V7a4 4 0 018 0v4"/></svg></div>
-    <div><div class="logo-name">TugWatch</div><div class="logo-ver">v9.75.0</div></div>
+    <div><div class="logo-name">TugWatch</div><div class="logo-ver">v9.76.0</div></div>
   </div>
   <nav>
     <div class="nav-item master-only" id="master-settings-btn" data-page="godpanel" style="display:none;background:linear-gradient(90deg,rgba(220,38,38,.12),transparent);border:1px solid rgba(220,38,38,.25);margin:8px 0 6px;border-radius:8px">
@@ -4606,7 +4606,7 @@ window.addEventListener('unhandledrejection', function(e) {
 
   <!-- Basic Info -->
   <div style="font-size:10px;font-weight:700;color:var(--accent);text-transform:uppercase;letter-spacing:.7px;margin:0 0 10px;border-left:3px solid var(--accent);padding-left:8px">Company Details</div>
-  <div class="fr2"><div class="fg"><label class="fl">Company Name <span class="req">*</span></label><input class="fi" id="co-name" placeholder="e.g. ACE Marine Pvt. Ltd."/></div><div class="fg"><label class="fl">Relationship Type <span class="req">*</span></label><select class="fi" id="co-tag"><option value="">— Select type —</option><optgroup label="Group &amp; Sister Entities"><option value="Sister Company">Sister Company / Group Entity</option><option value="Parent Company">Parent / Holding Company</option><option value="Own Enterprise">Own Enterprise / Main Company</option></optgroup><optgroup label="Business Relationship"><option value="Client">Client</option><option value="Supplier">Supplier</option><option value="Agent">Agent</option><option value="Insurance">Insurance Company</option><option value="Surveyor">Surveyor / Inspector</option><option value="Contractor">Contractor</option><option value="Bank">Bank / Financial Institution</option><option value="Port Authority">Port Authority / MMD</option><option value="Other">Other</option></optgroup></select></div></div>
+  <div class="fr2"><div class="fg"><label class="fl">Company Name <span class="req">*</span></label><input class="fi" id="co-name" placeholder="e.g. ACE Marine Pvt. Ltd."/></div><div class="fg"><label class="fl">Type</label><select class="fi" id="co-tag"><option value="Our company">Our company</option><option value="Client">Client / outside party</option><option value="Supplier">Supplier</option><option value="Agent">Agent</option><option value="Other">Other</option></select></div></div>
   <div class="fr2"><div class="fg"><label class="fl">Legal Entity Type <span class="req">*</span></label><select class="fi" id="co-entity"><option value="">— Select entity —</option><option value="Pvt Ltd">Private Limited (Pvt. Ltd.)</option><option value="Ltd">Public Limited (Ltd.)</option><option value="LLP">Limited Liability Partnership (LLP)</option><option value="Partnership">Partnership Firm</option><option value="Proprietorship">Sole Proprietorship</option><option value="OPC">One Person Company (OPC)</option><option value="Trust">Trust / Society</option><option value="Govt">Government / PSU</option><option value="Foreign">Foreign Company</option><option value="Other">Other</option></select></div><div class="fg"><label class="fl">Trade Name (if different)</label><input class="fi" id="co-tradename" placeholder="Operating / brand name"/></div></div>
   <div class="fg"><label class="fl">Registered Address <span class="req">*</span></label><textarea class="fi" id="co-addr" rows="2" placeholder="Full registered address"></textarea></div>
   <div class="fr3"><div class="fg"><label class="fl">Email</label><input class="fi" id="co-email" type="email" placeholder="contact@company.com"/></div><div class="fg"><label class="fl">Phone</label><input class="fi" id="co-phone" placeholder="+91 XXXXX XXXXX"/></div><div class="fg"><label class="fl">Website</label><input class="fi" id="co-web" placeholder="www.company.com"/></div></div>
@@ -5981,7 +5981,7 @@ window.addEventListener('unhandledrejection', function(e) {
   <div class="modal-title">💳 <span id="pa-modal-title">New Payment Advice</span></div>
   <input type="hidden" id="pa-edit-id"/>
   <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
-    <div class="fg" style="grid-column:span 2"><label class="fl">Issuing Company / Sister Entity <span class="req">*</span></label>
+    <div class="fg" style="grid-column:span 2"><label class="fl">Issuing Company <span class="req">*</span></label>
       <select class="fi" id="pa-company"></select>
     </div>
     <div class="fg"><label class="fl">Payment Advice No. <span class="req">*</span></label>
@@ -6226,7 +6226,7 @@ window.addEventListener('unhandledrejection', function(e) {
 <div id="fb-sync-indicator" style="display:none !important;position:fixed;top:16px;right:16px;background:#0B2545;color:#fff;padding:6px 14px;border-radius:20px;font-size:11px;font-weight:600;z-index:9999;opacity:0;transition:opacity .5s;pointer-events:none">
   ☁️ Syncing to cloud...
 </div>
-<script src="js/app-core.min.js?v=9.75.0"></script>
+<script src="js/app-core.min.js?v=9.76.0"></script>
 
 <script>
 /* ══════════════════════════════════════════════════════════════
@@ -6309,7 +6309,7 @@ window.addEventListener('unhandledrejection', function(e) {
   </div>
 </div>
 
-<script src="js/app-main.min.js?v=9.75.0"></script>
+<script src="js/app-main.min.js?v=9.76.0"></script>
 
 <!-- MOBILE SPEED-DIAL RADIAL FAB CONTAINER -->
 <div id="fab-container">

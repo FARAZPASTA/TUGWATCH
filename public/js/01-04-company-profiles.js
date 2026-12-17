@@ -4,7 +4,7 @@
 function fillCompanySelects() {
   var opts = '<option value="">— Select Company —</option>';
   (DB.companies||[]).forEach(function(c) {
-    var label = c.name + (c.entity ? ' (' + c.entity + ')' : '') + (c.tag ? ' — ' + c.tag : '');
+    var label = c.name + (c.entity ? ' (' + c.entity + ')' : '');
     opts += '<option value="' + c.id + '">' + label + '</option>';
   });
   // v-company: all users including staff can select when adding vessel
@@ -235,7 +235,7 @@ function renderCompanies() {
             <div style="flex:1;min-width:0">
               <div style="font-size:14.5px;font-weight:700;color:var(--t1);line-height:1.3;word-break:break-word">${co.name}</div>
               <div style="font-size:10px;color:var(--t3);margin-top:4px;display:flex;gap:5px;flex-wrap:wrap;align-items:center">
-                ${co.tag ? '<span style="background:var(--accent-dim);color:var(--accent);padding:2px 8px;border-radius:10px;font-size:9.5px;font-weight:600">' + co.tag + '</span>' : ''}
+                ${co.tag && !/^(Our company|Sister Company|Parent Company|Own Enterprise)$/.test(co.tag) ? '<span style="background:var(--accent-dim);color:var(--accent);padding:2px 8px;border-radius:10px;font-size:9.5px;font-weight:600">' + co.tag + '</span>' : ''}
                 ${co.entity ? '<span style="background:#f0fdf4;color:#15803d;border:1px solid #bbf7d0;padding:2px 8px;border-radius:10px;font-size:9.5px;font-weight:600">' + co.entity + '</span>' : ''}
                 ${co.tradename ? '<span style="color:var(--t3);font-size:9.5px">aka ' + co.tradename + '</span>' : ''}
                 <span style="color:var(--t4);font-size:9px">${docBadge}</span>
@@ -792,7 +792,7 @@ function openPrintCrewListModal(vesselId) {
     var companies = DB.companies || [];
     var activeCo = getActiveOrFirstCompany();
     coSel.innerHTML = companies.map(function(c) {
-      return '<option value="' + c.id + '"' + (c.id === activeCo.id ? ' selected' : '') + '>' + c.name + ' (' + (c.tag||c.entity||'Main') + ')</option>';
+      return '<option value="' + c.id + '"' + (c.id === activeCo.id ? ' selected' : '') + '>' + c.name + '</option>';
     }).join('');
     if (!companies.length) {
       coSel.innerHTML = '<option value="default">SAARVIN / ACE MARINE (Default)</option>';
@@ -990,7 +990,7 @@ function openOfficialLetterModal(templateType, targetId) {
     var companies = DB.companies || [];
     var activeCo = getActiveOrFirstCompany();
     coSel.innerHTML = companies.map(function(c) {
-      return '<option value="' + c.id + '"' + (c.id === activeCo.id ? ' selected' : '') + '>' + c.name + ' (' + (c.tag||c.entity||'Main') + ')</option>';
+      return '<option value="' + c.id + '"' + (c.id === activeCo.id ? ' selected' : '') + '>' + c.name + '</option>';
     }).join('');
     if (!companies.length) {
       coSel.innerHTML = '<option value="default">SAARVIN / ACE MARINE (Default)</option>';
@@ -1295,7 +1295,7 @@ function openCompanyVault(coId) {
   var html = '<div style="padding:20px">';
   html += '<div style="font-size:13px;font-weight:700;color:var(--t1);margin-bottom:2px">📂 ' + co.name + '</div>';
   html += '<div style="display:flex;gap:6px;margin-bottom:4px;flex-wrap:wrap">';
-  if (co.tag) html += '<span style="background:var(--accent-dim);color:var(--accent);padding:1px 7px;border-radius:10px;font-size:9px;font-weight:600">' + co.tag + '</span>';
+  if (co.tag && !/^(Our company|Sister Company|Parent Company|Own Enterprise)$/.test(co.tag)) html += '<span style="background:var(--accent-dim);color:var(--accent);padding:1px 7px;border-radius:10px;font-size:9px;font-weight:600">' + co.tag + '</span>';
   if (co.entity) html += '<span style="background:#f0fdf4;color:#15803d;border:1px solid #bbf7d0;padding:1px 7px;border-radius:10px;font-size:9px;font-weight:600">' + co.entity + '</span>';
   html += '</div>';
   html += '<div style="font-size:9px;color:var(--t3);margin-bottom:16px">Access logged · Viewed by ' + CU.name + ' at ' + new Date().toLocaleString('en-IN') + '</div>';
@@ -1694,7 +1694,7 @@ function openCompanyEdit(id) {
   setVal('co-web', co.web||'');
   setVal('co-gst', co.gst||'');
   setVal('co-pan', co.pan||'');
-  setVal('co-tag', co.tag||'Client');
+  setVal('co-tag', /^(Sister Company|Parent Company|Own Enterprise|)$/.test(co.tag||'') ? 'Our company' : co.tag);
   setVal('co-entity', co.entity||'Pvt Ltd');
   setVal('co-msme', co.msme||'');
   setVal('co-cin', co.cin||'');
@@ -1911,7 +1911,7 @@ function saveCompany() {
     return; 
   }
 
-  var tag    = getCoField('co-tag') || 'Client';
+  var tag    = getCoField('co-tag') || 'Our company';
   var entity = getCoField('co-entity') || 'Pvt Ltd';
   var rawGst = getCoField('co-gst');
   var rawPan = getCoField('co-pan');

@@ -156,7 +156,7 @@
     if (!/TugWatch|tw-lh-|Challan|Invoice|Letter|Report|Certificate|Crew|Vessel|Quotation|Order|List|Print/i.test((d.title || '') + d.body.innerHTML.slice(0, 4000)) && d.body.innerText.length < 20) return;
     var hasLh = !!d.querySelector('.tw-lh-h');
     var coId = (d.querySelector('.tw-lh-h') || {}).getAttribute ? d.querySelector('.tw-lh-h').getAttribute('data-co') : '';
-    var co = coById(coId) || active(); if (!co) co = {};
+    var co = coById(coId) || (typeof twGuessDocCo === 'function' ? twGuessDocCo(d) : null) || active(); if (!co) co = {};
     var allowed = canStamp();
     var css = d.createElement('style');
     css.textContent = '#tw-pbar{position:sticky;top:0;z-index:99999;display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:#0f172a;color:#fff;padding:8px 12px;font:13px/1.3 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;box-shadow:0 2px 10px rgba(0,0,0,.25)}'
@@ -176,7 +176,7 @@
       + '<label class="' + (allowed ? '' : 'dis') + '" title="Adds a line: digitally signed by … on …"><input type="checkbox" id="twp-ds"' + (allowed ? '' : ' disabled') + '> Digitally-signed line</label>'
       + (boss() ? '<button id="twp-set" title="Letterhead, stamp & signature settings">⚙️</button>' : '')
       + '<span style="flex:1"></span><label title="Show this bar before printing"><input type="checkbox" id="twp-ask"' + (ask() ? ' checked' : '') + '> Ask first</label>'
-      + '<button class="g" id="twp-pdf">💾 Save as PDF</button><button class="p" id="twp-print">🖨 Print</button>';
+      + '<button class="g" id="twp-xls" title="Tables of this document as an Excel file">📊 Excel</button><button class="g" id="twp-pdf">💾 Save as PDF</button><button class="p" id="twp-print">🖨 Print</button>';
     d.body.insertBefore(bar, d.body.firstChild);
     /* the document goes into its own frame; stamp & signature are placed inside it, so they print exactly where they are dropped */
     var doc = d.createElement('div'); doc.id = 'tw-doc'; doc.style.position = 'relative';
@@ -213,7 +213,12 @@
       var re = /authori[sz]ed\s+signatory|for\s+and\s+on\s+behalf|yours\s+(faithfully|sincerely|truly)|signature|issued\s+by/i, best = null;
       [].forEach.call(doc.querySelectorAll('td,div,p,span,b'), function (el) { if (el.closest('#tw-ss') || el.children.length > 3) return; if (re.test(el.textContent || '') && (el.textContent || '').length < 80) best = el; });
       var br = doc.getBoundingClientRect();
-      if (best) { var r = best.getBoundingClientRect(); return { x: Math.max(4, r.left - br.left + Math.min(10, r.width / 4)), y: Math.max(40, r.top - br.top - 105) }; }
+      if (best) {
+        var row = best; while (row.parentElement && row.parentElement !== doc && /flex|grid/.test(getComputedStyle(row.parentElement).display)) row = row.parentElement;
+        if (row.tagName === 'TD' || row.tagName === 'TH') { row.classList.add('tw-sign-slot'); if (row.offsetHeight < 80) row.style.height = '90px'; var rt = row.getBoundingClientRect(); return { x: rt.left - br.left + 6, y: rt.top - br.top + 2, slot: true }; }
+        var sp = d.createElement('div'); sp.className = 'tw-sign-slot tw-sign-made'; sp.style.cssText = 'height:100px;width:300px;max-width:100%;margin-top:6px';
+        row.parentNode.insertBefore(sp, row); var rs2 = sp.getBoundingClientRect(); return { x: rs2.left - br.left + 6, y: rs2.top - br.top + 2, slot: true };
+      }
       return { x: Math.max(4, doc.clientWidth - 300), y: Math.max(20, doc.scrollHeight - 240) };
     }
     function drag(el) {
@@ -235,7 +240,9 @@
     $('twp-lh').onchange = function () { setLh(this.checked); };
     function fillWho() { var sel = $('twp-who'); if (!sel) return; var L = typeof twSigsOf === 'function' ? twSigsOf(curCo()) : []; sel.innerHTML = L.map(function (x) { return '<option value="' + E(x.id) + '">' + E((x.name || 'Signatory') + (x.desig ? ' — ' + x.desig : '')) + '</option>'; }).join(''); sel.style.display = L.length > 1 ? '' : 'none'; }
     fillWho(); $('twp-who').onchange = function () { block(); };
-    $('twp-co').onchange = function () { fillWho(); if ($('twp-lh').checked) setLh(true); block(); dsLine(); };
+    var prevCo = co;
+    $('twp-co').onchange = function () { var nc = curCo(); try { if (typeof twSwapCoText === 'function') twSwapCoText(doc, prevCo, nc); } catch (e) {} prevCo = nc; fillWho(); if ($('twp-lh').checked) setLh(true); var ob = d.getElementById('tw-ss'); if (ob && !ob.__moved) ob.remove(); block(); dsLine(); };
+    if ($('twp-xls')) { if (!doc.querySelector('table')) $('twp-xls').style.display = 'none'; $('twp-xls').onclick = function () { try { window.twDocExcel(d, doc, curCo()); } catch (e) { w.alert('Excel could not be made: ' + (e && e.message)); } }; }
     $('twp-st').onchange = $('twp-sg').onchange = $('twp-sz').oninput = function () { var b = d.getElementById('tw-ss'); if (b && this.id === 'twp-sz') b.__moved = b.__moved || false; block(); remember(); };
     $('twp-ds').onchange = function () { dsLine(); remember(); };
     if (allowed) { try { var po = JSON.parse(localStorage.getItem('tw_print_opts') || '{}'); if (po.sz && !doc.querySelector('.tw-sign-slot')) $('twp-sz').value = po.sz; if (po.st) $('twp-st').checked = true; if (po.sg) $('twp-sg').checked = true; if (po.ds) $('twp-ds').checked = true; if (po.st || po.sg) setTimeout(block, 300); if (po.ds) dsLine(); } catch (e) {} }

@@ -89,7 +89,7 @@
     m.insertBefore(hd, title); row.appendChild(ic); row.appendChild(tx); tx.appendChild(title); if (sub) tx.appendChild(sub); hd.appendChild(row); if (cls) hd.appendChild(cls);
     var pg = document.createElement('div'); pg.className = 'x-prog'; pg.style.display = 'none'; pg.innerHTML = '<span class="x-t"></span><div class="x-bar"><i></i></div>'; hd.appendChild(pg);
     var ft = m.querySelector(':scope>.modal-footer');
-    if (ft && !ft.querySelector('.x-hint') && ft.querySelector('.btn-primary')) { var h = document.createElement('span'); h.className = 'x-hint'; h.innerHTML = '<kbd>' + (/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl') + '</kbd> + <kbd>Enter</kbd> to save'; ft.insertBefore(h, ft.firstChild); }
+    if (ft && !ft.querySelector('.x-hint') && ft.querySelector('.btn-primary') && m.querySelector('input.fi,select.fi,textarea.fi')) { var h = document.createElement('span'); h.className = 'x-hint'; h.innerHTML = '<kbd>' + (/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl') + '</kbd> + <kbd>Enter</kbd> to save'; ft.insertBefore(h, ft.firstChild); }
   }
   function reqFields(m) {
     return [].filter.call(m.querySelectorAll('.fg'), function (g) { var l = g.querySelector(':scope>.fl'); return l && l.querySelector('.req') && g.offsetParent !== null; }).map(function (g) { return { g: g, f: g.querySelector('input:not([type=checkbox]):not([type=radio]),select,textarea') }; }).filter(function (x) { return x.f; });
