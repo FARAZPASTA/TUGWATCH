@@ -31,11 +31,28 @@
     var w = String((co && co.name) || 'TW').toUpperCase().replace(/\b(PVT|PRIVATE|LTD|LIMITED|LLP|M\/S|THE|AND|CO)\b/g, ' ').split(/[^A-Z0-9]+/).filter(Boolean);
     return (w.map(function (x) { return x[0]; }).join('') || 'CH').slice(0, 4);
   }
+  /* 9.77: numbering per company and financial year (April–March): AM/26-27/001 — restarts each April.
+     Old numbers (AM / 002) of the same company in the same year are counted, so the series continues. */
+  function fyOf(date) { var d = String(date || todayS()), y = +d.slice(0, 4), m = +d.slice(5, 7); if (!y) { var t = new Date(); y = t.getFullYear(); m = t.getMonth() + 1; } var s0 = m >= 4 ? y : y - 1; return { start: s0, label: String(s0).slice(2) + '-' + String(s0 + 1).slice(2) }; }
+  window.twFyOf = fyOf;
+  function isCh(i) { return i && (i.docType === 'Outward Challan' || i.type === 'Outward Challan'); }
+  function chOfCo(co) { var p = prefixOf(co); return (DB.invoices || []).filter(function (i) { return isCh(i) && (i.coId ? i.coId === co.id : String(i.no || '').toUpperCase().replace(/\s/g, '').indexOf(p.toUpperCase().replace(/\s/g, '') + '/') === 0); }); }
   function nextNo(date, coId) {
-    var p = prefixOf(coById(coId)), esc = p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), re = new RegExp('^' + esc + '\\s*/\\s*(\\d+)$');
-    var n = (DB.invoices || []).filter(function (i) { return i && (i.docType === 'Outward Challan' || i.type === 'Outward Challan'); }).map(function (i) { var m = String(i.no || '').match(re); return m ? +m[1] : 0; });
-    return p + ' / ' + String((n.length ? Math.max.apply(null, n) : 0) + 1).padStart(3, '0');
+    var co = coById(coId) || {}, p = prefixOf(co), fy = fyOf(date);
+    var n = chOfCo(co).filter(function (i) { return fyOf(i.date).start === fy.start; }).map(function (i) { var m = String(i.no || '').match(/(\d+)\s*$/); return m ? +m[1] : 0; });
+    var seq = String((n.length ? Math.max.apply(null, n) : 0) + 1).padStart(3, '0');
+    return co.challanNoStyle === 'plain' ? p + ' / ' + seq : p + '/' + fy.label + '/' + seq;
   }
+  window.twChNextNo = nextNo;
+  window.twChNumbering = function (coId) {
+    var co = coById(coId); if (!co || !boss()) return;
+    var p = window.prompt('Challan number prefix for ' + co.name + ':', prefixOf(co)); if (p == null) return; p = p.trim().toUpperCase().replace(/\s*\/\s*$/, '');
+    var fyStyle = confirm('Number by financial year?\n\nOK  →  ' + (p || 'CH') + '/' + fyOf().label + '/001  (restarts every 1 April)\nCancel  →  ' + (p || 'CH') + ' / 001  (one running series)');
+    co.challanPrefix = p; co.challanNoStyle = fyStyle ? '' : 'plain'; saveDB();
+    try { audit('Challan numbering for ' + co.name + ': ' + nextNo(todayS(), co.id).replace(/\d+$/, '###'), 'var(--accent)'); } catch (e) {}
+    var el = $i('ch-no'); if (el && ($i('ch-co') || {}).value === co.id) el.value = nextNo(todayS(), co.id);
+    toast('Next challan: ' + nextNo(todayS(), co.id), 'var(--ok)');
+  };
 
   /* ───────────── options (used by the form and on its own) ───────────── */
   function optsHtml(o) {
@@ -45,7 +62,7 @@
     return '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px">'
       + f('Company (letterhead) *', '<select class="fi" id="ch-co" onchange="twChRedraw()">' + cos().map(function (c) { return '<option value="' + E(c.id) + '"' + (c.id === co.id ? ' selected' : '') + '>' + E(c.name) + '</option>'; }).join('') + '</select>')
       + f('Letterhead', '<select class="fi" id="ch-lh"><option value="">Automatic (company letterhead)</option>' + L.filter(function (x) { return x.id !== 'main'; }).map(function (x) { return '<option value="' + E(x.id) + '"' + (x.id === o.lhId ? ' selected' : '') + '>' + E(x.name) + '</option>'; }).join('') + '</select>' + (boss() ? '<a href="#" style="font-size:11px" onclick="event.preventDefault();twChLetterheads(document.getElementById(\'ch-co\').value)">＋ add / manage letterheads</a>' : ''))
-      + f('Challan no.', i('ch-no', o.no || nextNo(o.date, co.id)))
+      + f('Challan no.' + (boss() ? ' <a href="#" style="font-size:11px;font-weight:500" onclick="event.preventDefault();twChNumbering(\'' + E(co.id) + '\')">⚙️ numbering</a>' : ''), i('ch-no', o.no || nextNo(o.date, co.id)))
       + f('Sent by', '<select class="fi" id="ch-mode" onchange="twChRedraw()"><option value="vehicle">🚚 Vehicle (driver / veh no / licence)</option><option value="through"' + (via ? ' selected' : '') + '>👤 Through a person (through / mobile / KTTN)</option></select>')
       + f('Sent to *', '<select class="fi" id="ch-dt">' + dests().map(function (d) { return '<option' + (d === o.destType ? ' selected' : '') + '>' + E(d) + '</option>'; }).join('') + '</select>' + (boss() ? '<a href="#" style="font-size:11px" onclick="event.preventDefault();twChDests()">⚙️ change this list</a>' : ''))
       + f('M/s. (name on the challan)', '<input class="fi" id="ch-dn" list="ch-dn-l" autocomplete="off" value="' + E(o.destName || '') + '" placeholder="pick a saved party or type a new one"><datalist id="ch-dn-l">' + (typeof twPartyList === 'function' ? twPartyList() : []).map(function (p) { return '<option value="' + E(p.name) + '">' + E(p.kind + (p.gst ? ' · ' + p.gst : '')) + '</option>'; }).join('') + '</datalist>')
@@ -69,6 +86,8 @@
   function makeChallan(o, recs) {
     var r0 = recs[0] || {};
     var name = o.destName || (o.destType === 'Vessel' && r0.vessel ? vn(r0.vessel) : '');
+    if (o.no) { var nn = String(o.no).toUpperCase().replace(/\s/g, ''), dupe = chOfCo(coById(o.coId) || {}).filter(function (i) { return String(i.no || '').toUpperCase().replace(/\s/g, '') === nn; })[0];
+      if (dupe && !confirm('Challan no. ' + o.no + ' is already used (' + (dupe.clientName || '') + ', ' + (dupe.date || '') + ').\n\nOK = use the next free number (' + nextNo(r0.date, o.coId) + ')\nCancel = keep ' + o.no + ' anyway')) {} else if (dupe) o.no = nextNo(r0.date, o.coId); }
     var ch = meta({ id: uidX(), docType: 'Outward Challan', type: 'Outward Challan', no: o.no || nextNo(r0.date, o.coId), date: r0.date || todayS(), clientName: name || o.destType || '', clientGst: o.destGst || '', destType: o.destType || '',
       items: recs.map(function (m) { return { desc: m.item + (m.cat ? ' (' + m.cat + ')' : ''), qty: +m.qty || 0, unit: m.unit || '', rate: 0, amount: 0 }; }), subtotal: 0, gstRate: 0, gstAmt: 0, total: 0, received: 0, status: 'Sent',
       coId: o.coId, lhId: o.lhId, mode: o.mode || 'vehicle', vehicle: o.vehicle || '', driver: o.driver || '', licence: o.licence || '', through: o.through || '', mobile: o.mobile || '', kttn: o.kttn || '', parcels: o.parcels || 1,
