@@ -237,3 +237,47 @@
     + '#tw-vp .vp-t{width:100%;border-collapse:collapse;font-size:13px}#tw-vp .vp-t td{padding:7px 4px;border-bottom:1px solid var(--b1)}#tw-vp .vp-hist{font-size:12.5px;padding:5px 0;border-bottom:1px dashed var(--b1)}#tw-vp .vp-hist span{color:var(--t3);margin-right:8px;font-size:11.5px}';
   (document.head || document.documentElement).appendChild(st);
 })();
+
+/* ═══════════════════════════════════════════════════════════════════════
+   9.78 — files that "could not be shown" / letterhead PDFs that would not load
+   1. A download that fails is retried straight from the server (bypassing a
+      copy the browser kept from before file viewing was switched on).
+   2. Once a PDF letterhead has been read, the Master's TugWatch stores the
+      picture of it as the letterhead (PDF kept as letterheadPdf) — so every
+      device and every print uses the picture, no PDF reading needed again.
+═══════════════════════════════════════════════════════════════════════ */
+(function () {
+  'use strict';
+  if (typeof window.twDocBlob === 'function') {
+    var o = window.twDocBlob;
+    window.twDocBlob = function (src, onProg) {
+      return o.apply(this, arguments).catch(function (err) {
+        var u = String(src).split('#')[0]; if (!/^https?:/i.test(u)) throw err;
+        return fetch(u, { cache: 'reload', mode: 'cors', credentials: 'omit' }).catch(function () { return fetch(u + (u.indexOf('?') >= 0 ? '&' : '?') + 'twcb=' + Date.now(), { cache: 'no-store', mode: 'cors', credentials: 'omit' }); })
+          .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.blob(); })
+          .catch(function () { var bk = (u.match(/\/b\/([^\/]+)\/o\//) || [])[1] || ''; try { window.__twCorsBuckets = window.__twCorsBuckets || {}; if (bk) window.__twCorsBuckets[bk] = 1; } catch (x) {} throw new Error((err && err.message || 'NetworkError') + (bk ? ' — file storage "' + bk + '"' : '')); });
+      });
+    };
+    try { twDocBlob = window.twDocBlob; } catch (e) {}
+  }
+  function isPdf(u) { return /\.pdf($|\?|#)|application%2Fpdf|%2Epdf/i.test(String(u || '')) || /\.pdf/i.test(decodeURIComponent(String(u || '').split('?')[0])); }
+  var doing = {};
+  setInterval(function () {
+    if (!window.CU || CU.role !== 'master' || typeof twImgOf !== 'function' || typeof uploadAttachment !== 'function') return;
+    (DB.companies || []).filter(Boolean).forEach(function (co) {
+      var u = co.letterheadImage || co.letterhead; if (!u || !isPdf(u) || doing[co.id]) return;
+      var img = twImgOf(u); if (!img || img === u || String(img).slice(0, 5) !== 'data:') return;
+      doing[co.id] = 1;
+      fetch(img).then(function (r) { return r.blob(); }).then(function (b) {
+        var f = new File([b], String(co.name || 'company').replace(/[^\w]+/g, '_') + '_letterhead.' + (/webp/.test(b.type) ? 'webp' : 'jpg'), { type: b.type });
+        uploadAttachment(f, 'companies/' + co.id, function (r) {
+          if (!r || !r.url) { doing[co.id] = 0; return; }
+          var c = (DB.companies || []).filter(function (x) { return x && x.id === co.id; })[0]; if (!c) return;
+          c.letterheadPdf = c.letterheadPdf || u; if (c.letterheadImage === u) c.letterheadImage = r.url; if (c.letterhead === u) c.letterhead = r.url;
+          saveDB(); try { audit('Letterhead of ' + c.name + ' stored as a picture (PDF kept) — prints everywhere now', 'var(--ok)'); } catch (e) {}
+          toast('✅ ' + c.name + ' letterhead is now ready for every print', 'var(--ok)');
+        });
+      }).catch(function () { doing[co.id] = 0; });
+    });
+  }, 15000);
+})();

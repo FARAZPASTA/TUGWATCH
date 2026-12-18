@@ -3,12 +3,10 @@
    • Libraries & fonts: cached after first use.
    • Cloud-stored files (PDFs/photos) you have opened: kept for offline viewing.
    • Database & sign-in traffic is never cached (handled by Firebase's own offline layer). */
-var VERSION = 'tw-v9.77.0';
+var VERSION = 'tw-v9.80.0';
 var APP_CACHE = VERSION + '-app';
 var FILE_CACHE = 'tw-files-v1';
-var PRECACHE = ['./', './index.html', './manifest.json', './css/tugwatch.css', './js/app-core.min.js?v=9.77.0', './js/app-main.min.js?v=9.77.0', './js/app-core.min.js?v=9.77.0', './js/app-main.min.js?v=9.77.0', './js/app-core.min.js?v=9.77.0', './js/app-main.min.js?v=9.77.0', './js/app-core.min.js?v=9.77.0', './js/app-main.min.js?v=9.77.0', './js/app-core.min.js?v=9.77.0', './js/app-main.min.js?v=9.77.0', './js/app-core.min.js?v=9.77.0', './js/app-main.min.js?v=9.77.0', './js/app-core.min.js?v=9.77.0', './js/app-main.min.js?v=9.77.0', './js/app-core.min.js?v=9.77.0', './js/app-main.min.js?v=9.77.0', './js/app-core.min.js?v=9.77.0', './js/app-main.min.js?v=9.77.0', './js/app-core.min.js?v=9.77.0', './js/app-main.min.js?v=9.77.0', './js/app-core.min.js?v=9.77.0', './js/app-main.min.js?v=9.77.0', './js/app-core.min.js?v=9.77.0', './js/app-main.min.js?v=9.77.0', './js/app-core.min.js?v=9.77.0', './js/app-main.min.js?v=9.77.0', './js/app-core.min.js?v=9.77.0', './js/app-main.min.js?v=9.77.0', './js/app-core.min.js?v=9.77.0', './js/app-main.min.js?v=9.77.0', './js/app-core.min.js?v=9.77.0', './js/app-main.min.js?v=9.77.0', './js/app-core.min.js?v=9.77.0', './js/app-main.min.js?v=9.77.0', './js/app-core.min.js?v=9.77.0', './js/app-main.min.js?v=9.77.0', './js/app-core.min.js?v=9.77.0', './js/app-main.min.js?v=9.77.0', './js/app-core.min.js?v=9.77.0', './js/app-main.min.js?v=9.77.0', './js/app-core.min.js?v=9.77.0', './js/app-main.min.js?v=9.77.0', './js/app-core.min.js?v=9.77.0', './js/app-main.min.js?v=9.77.0', './js/app-core.min.js?v=9.77.0', './js/app-main.min.js?v=9.77.0', './js/app-core.min.js?v=9.77.0', './js/app-main.min.js?v=9.77.0', './js/app-core.min.js?v=9.77.0', './js/app-main.min.js?v=9.77.0', './js/app-core.min.js?v=9.77.0', './js/app-main.min.js?v=9.77.0', './js/app-core.min.js?v=9.77.0', './js/app-main.min.js?v=9.77.0', './js/app-core.min.js?v=9.77.0', './js/app-main.min.js?v=9.77.0', './js/app-core.min.js?v=9.77.0', './js/app-main.min.js?v=9.77.0', './js/app-core.min.js?v=9.77.0', './js/app-main.min.js?v=9.77.0', './js/app-core.min.js?v=9.77.0', './js/app-main.min.js?v=9.77.0', './js/app-core.min.js?v=9.77.0', './js/app-main.min.js?v=9.77.0', './js/app-core.min.js?v=9.77.0', './js/app-main.min.js?v=9.77.0', './js/app-core.min.js?v=9.77.0', './js/app-main.min.js?v=9.77.0', './js/app-core.min.js?v=9.77.0', './js/app-main.min.js?v=9.77.0', './js/app-core.min.js?v=9.77.0', './js/app-main.min.js?v=9.77.0',
-  './vendor/firebase-app-compat.js', './vendor/firebase-auth-compat.js', './vendor/firebase-database-compat.js',
-  './vendor/firebase-storage-compat.js', './vendor/jszip.min.js', './vendor/xlsx.full.min.js', './vendor/localforage.min.js', './vendor/pdf.min.js', './vendor/pdf.worker.min.js'];
+var PRECACHE = ['./', './index.html', './manifest.json', './css/tugwatch.css', './js/app-core.min.js?v=9.80.0', './js/app-main.min.js?v=9.80.0', './js/app-core.min.js?v=9.80.0', './js/app-main.min.js?v=9.80.0', './js/app-core.min.js?v=9.80.0', './js/app-main.min.js?v=9.80.0', './vendor/firebase-app-compat.js', './vendor/firebase-auth-compat.js', './vendor/firebase-database-compat.js', './vendor/firebase-storage-compat.js', './vendor/jszip.min.js', './vendor/xlsx.full.min.js', './vendor/localforage.min.js', './vendor/pdf.min.js', './vendor/pdf.worker.min.js'];
 
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(APP_CACHE).then(function (c) {
@@ -32,9 +30,9 @@ function networkFirst(req, fallbackUrl) {
 function cacheFirst(req, cacheName, limit) {
   return caches.open(cacheName).then(function (c) {
     return c.match(req, { ignoreSearch: cacheName === APP_CACHE }).then(function (hit) {
-      if (hit) return hit;
+      if (hit && !(hit.type === 'opaque' && req.mode === 'cors')) return hit;   /* 9.79: a locked (opaque) copy can't be read by the app — fetch a proper one */
       return fetch(req).then(function (res) {
-        if (res && (res.ok || res.type === 'opaque')) {
+        if (res && (res.ok || (res.type === 'opaque' && req.mode !== 'cors'))) {
           c.put(req, res.clone());
           if (limit) c.keys().then(function (ks) { if (ks.length > limit) c.delete(ks[0]); });
         }
@@ -61,4 +59,33 @@ self.addEventListener('fetch', function (e) {
   // the app itself (pages, js, css): newest when online, cached when offline
   if (req.mode === 'navigate') { e.respondWith(networkFirst(req, './index.html')); return; }
   e.respondWith(networkFirst(req));
+});
+
+/* ═══ 9.79 — phone app ═══ */
+/* 🔔 notifications */
+self.addEventListener('push', function (e) {
+  var d = {}; try { d = e.data ? e.data.json() : {}; } catch (x) { d = { body: e.data ? e.data.text() : '' }; }
+  e.waitUntil(self.registration.showNotification(d.title || 'TugWatch', { body: d.body || '', icon: '/icons/icon-192.png', badge: '/icons/icon-192.png', tag: d.tag || undefined, renotify: !!d.tag, data: { url: d.url || '/' }, vibrate: [80, 40, 80] }));
+});
+self.addEventListener('notificationclick', function (e) {
+  e.notification.close();
+  var url = new URL((e.notification.data && e.notification.data.url) || '/', self.location.origin).href;
+  e.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (list) {
+    for (var i = 0; i < list.length; i++) { var c = list[i]; if (c.url.indexOf(self.location.origin) === 0 && 'focus' in c) { c.navigate(url).catch(function () {}); return c.focus(); } }
+    return clients.openWindow(url);
+  }));
+});
+/* 📤 Share to TugWatch: the phone posts the shared files here; they wait in a cache until TugWatch opens */
+self.addEventListener('fetch', function (e) {
+  var u = new URL(e.request.url);
+  if (e.request.method !== 'POST' || u.origin !== self.location.origin || u.pathname !== '/share-target') return;
+  e.respondWith((async function () {
+    try {
+      var fd = await e.request.formData(), files = fd.getAll('files').filter(function (f) { return f && f.size; });
+      await caches.delete('tw-share'); var c = await caches.open('tw-share');
+      for (var i = 0; i < files.length; i++) await c.put('/__share/f' + i, new Response(files[i], { headers: { 'Content-Type': files[i].type || 'application/octet-stream' } }));
+      await c.put('/__share/meta', new Response(JSON.stringify({ title: fd.get('title') || '', text: fd.get('text') || '', url: fd.get('url') || '', files: files.map(function (f) { return { name: f.name, type: f.type }; }), at: Date.now() }), { headers: { 'Content-Type': 'application/json' } }));
+    } catch (x) {}
+    return Response.redirect('/?share=1', 303);
+  })());
 });

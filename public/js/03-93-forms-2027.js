@@ -29,6 +29,16 @@
     X + '.x-prog .x-bar{flex:1;height:6px;border-radius:9px;background:color-mix(in oklab,var(--t1) 7%,transparent);overflow:hidden}',
     X + '.x-prog .x-bar i{display:block;height:100%;width:0;border-radius:9px;background:var(--x-grad);transition:width .35s cubic-bezier(.2,.8,.2,1)}',
     X + '.x-prog.done{color:var(--ok)}' + X + '.x-prog.done .x-bar i{background:linear-gradient(90deg,#16a34a,#22c55e)}',
+    /* header-box variant + forms that scroll inside themselves */
+    X + '.overlay .modal>.x-mhd2{display:flex!important;align-items:center;gap:12px;flex-wrap:wrap;border-bottom:1px solid var(--x-line,#eee)!important}',
+    X + '.x-mhd2>div:nth-child(2){flex:1;min-width:0}' + X + '.x-mhd2 .x-prog{flex-basis:100%}' + X + '.x-mhd2 .modal-close{position:static!important}',
+    X + '.x-mhd2 #edit-sub,' + X + '.x-mhd2 .modal-title+div{font-size:12.5px!important;color:var(--t3)!important;margin-top:2px}',
+    X + '.overlay .modal.x-self>.x-mhd{top:0!important}' + X + '.overlay .modal.x-self>.modal-footer{bottom:0!important}',
+    X + '#edit-body{padding:4px 0 0!important}',
+    X + '.modal-footer.x-ft2{justify-content:flex-start!important;gap:8px!important}' + X + '.modal-footer.x-ft2 .tw-scan-btn{margin-right:0!important}',
+    '@media(max-width:600px){' + X + '.modal-footer.x-ft2{flex-wrap:nowrap!important}' + X + '.modal-footer.x-ft2 #edit-delete-btn{font-size:0!important;padding:10px 12px!important}' + X + '.modal-footer.x-ft2 #edit-delete-btn svg{width:16px!important;height:16px!important}' + X + '.modal-footer .tw-scan-btn .t{display:none}' + X + '.modal-footer .tw-scan-btn{padding:10px 12px!important}' + X + '.x-mhd .modal-sub,' + X + '.x-mhd2 #edit-sub{display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}}',
+    X + '.modal .x-card{border:1px solid var(--x-line-2,#e5e7eb);border-radius:18px;padding:14px 16px 2px;margin:0 0 14px;background:linear-gradient(180deg,color-mix(in oklab,var(--accent) 3%,var(--s1)),var(--s1))}',
+    X + '.modal .x-card>.x-sec:first-child{margin:0 0 12px!important}',
     /* footer */
     X + '.overlay .modal>.modal-footer{position:sticky;bottom:-24px;z-index:5;margin:18px -24px 0!important;padding:14px 24px 18px!important;border-top:1px solid var(--x-line,#e5e7eb)!important;background:var(--s1,#fff);box-shadow:0 -10px 20px -14px rgba(16,24,40,.18);border-radius:0 0 24px 24px;align-items:center}',
     X + '.modal-footer .x-hint{margin-right:auto;font-size:11px;color:var(--t3)}' + X + '.modal-footer .x-hint kbd{font:700 10.5px var(--fm);border:1px solid var(--x-line-2,#ddd);border-bottom-width:2px;border-radius:5px;padding:0 5px}',
@@ -79,6 +89,15 @@
   function on() { return document.body && document.body.classList.contains('tw-x27'); }
 
   function enhance(m) {
+    var mh = m.querySelector(':scope>.modal-hdr');
+    if (mh && mh.querySelector('.modal-title') && !mh.classList.contains('x-mhd')) {
+      mh.classList.add('x-mhd', 'x-mhd2'); var t2 = mh.querySelector('.modal-title');
+      var ic2 = document.createElement('div'); ic2.className = 'x-ic'; ic2.textContent = iconFor(t2.textContent); mh.insertBefore(ic2, mh.firstChild);
+      var pg2 = document.createElement('div'); pg2.className = 'x-prog'; pg2.style.display = 'none'; pg2.innerHTML = '<span class="x-t"></span><div class="x-bar"><i></i></div>'; mh.appendChild(pg2);
+      var kids = [].slice.call(m.children).reverse(), fb = kids.filter(function (c) { return c.tagName === 'DIV' && c.querySelector('.btn-primary') && !c.querySelector('.fg,input.fi,select.fi'); })[0];
+      if (fb && !fb.classList.contains('modal-footer')) fb.classList.add('modal-footer', 'x-ft2');
+    }
+    var cs = getComputedStyle(m); m.classList.toggle('x-self', /auto|scroll/.test(cs.overflowY));
     if (m.querySelector(':scope>.x-mhd')) return; var title = m.querySelector(':scope>.modal-title'); if (!title) return;
     m.__x27 = true;
     var hd = document.createElement('div'); hd.className = 'x-mhd';
@@ -105,7 +124,27 @@
     pg.querySelector('i').style.width = Math.round(n / L.length * 100) + '%';
   }
   function tagSections(m) {
+    [].forEach.call(m.querySelectorAll('div'), function (c) {
+      if (c.classList.contains('x-sec') || c.closest('.x-mhd,.modal-footer,.tw-voice,#tw-cl-pill') || c.querySelector('input,select,textarea,button,.fg') || c.children.length > 1) return;
+      var t = (c.textContent || '').trim(); if (!t || t.length > 50) return;
+      var st = getComputedStyle(c), nx = c.nextElementSibling;
+      if (st.textTransform === 'uppercase' && parseFloat(st.fontSize) <= 12.5 && +st.fontWeight >= 600 && nx && (nx.matches('.fg,.fr2,.fr3,.form-group') || nx.querySelector('.fg'))) c.classList.add('x-sec');
+    });
+    groupCards(m);
     [].forEach.call(m.children, function (c) { if (c.tagName === 'DIV' && !c.classList.contains('x-sec') && /border-left:\s*3px/i.test(c.getAttribute('style') || '') && !c.querySelector('input,select,textarea,.fg') && (c.textContent || '').trim().length < 60) c.classList.add('x-sec'); });
+  }
+  function groupCards(m) {
+    var parents = []; [].forEach.call(m.querySelectorAll('.x-sec'), function (s) { var P = s.parentElement; if (P && parents.indexOf(P) < 0 && !P.classList.contains('x-card')) parents.push(P); });
+    parents.forEach(function (P) {
+      var kids = [].slice.call(P.children); if (kids.filter(function (k) { return k.classList.contains('x-sec'); }).length < 2) return;
+      var cur = null;
+      kids.forEach(function (k) {
+        if (k.matches('.modal-footer,.x-mhd,.modal-hdr,.modal-close,.modal-title,.modal-sub,.x-prog,script,style,input[type=hidden]')) { cur = null; return; }
+        if (k.classList.contains('x-sec')) { cur = document.createElement('div'); cur.className = 'x-card'; P.insertBefore(cur, k); cur.appendChild(k); return; }
+        if (!cur) { if (!(k.matches('.fg,.fr2,.fr3') || k.querySelector(':scope>.fg'))) return; cur = document.createElement('div'); cur.className = 'x-card'; P.insertBefore(cur, k); }
+        cur.appendChild(k);
+      });
+    });
   }
   function entrance(m) {
     tagSections(m);
@@ -118,6 +157,7 @@
     var now = new Set();
     document.querySelectorAll('.overlay.on>.modal').forEach(function (m) {
       now.add(m); enhance(m);
+      var ti = m.querySelector('.x-mhd .modal-title'), ic = m.querySelector('.x-mhd .x-ic'); if (ti && ic) { var want = iconFor(ti.textContent); if (ic.textContent !== want) ic.textContent = want; }
       if (!openSet.has(m)) { entrance(m); setTimeout(function () { progress(m); }, 60); }
     });
     openSet = now;
@@ -133,4 +173,71 @@
   }, true);
   /* textareas grow with what you type */
   document.addEventListener('input', function (e) { var t = e.target; if (t && t.tagName === 'TEXTAREA' && t.closest('.modal') && on()) { t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight + 2, 360) + 'px'; } }, true);
+})();
+
+/* ═══════════════════════════════════════════════════════════════════════
+   9.80 — "Other": every drop-down that has an "Other" / "Others" choice
+   gets a box to write what it is. The words typed become the saved value
+   (so every list, report and Excel shows "Pilot boat", not "Other").
+   When the record is opened again, the written value shows as chosen and
+   in the box, ready to change.
+═══════════════════════════════════════════════════════════════════════ */
+(function () {
+  'use strict';
+  function isOtherOpt(o) { return o && !o.hasAttribute('data-twc') && /^\W*\s*(other|others|any other|other\s*\(.*\))\s*$/i.test((o.textContent || '').replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/gu, '').trim()); }
+  function otherOf(sel) { return [].filter.call(sel.options || [], isOtherOpt)[0]; }
+  /* a value that is not in the list (e.g. "Pilot boat" saved earlier) → show it as the chosen item */
+  var D = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value');
+  if (D && D.set && !HTMLSelectElement.prototype.__twOther) {
+    Object.defineProperty(HTMLSelectElement.prototype, 'value', {
+      configurable: true, enumerable: D.enumerable, get: D.get,
+      set: function (v) {
+        D.set.call(this, v);
+        try {
+          if (v != null && v !== '' && D.get.call(this) !== String(v) && !this.multiple) {
+            var oth = otherOf(this); if (!oth) return;
+            var c = this.querySelector('option[data-twc]'); if (!c) { c = document.createElement('option'); c.setAttribute('data-twc', '1'); oth.parentNode.insertBefore(c, oth.nextSibling); }
+            c.value = String(v); c.textContent = String(v); D.set.call(this, v); sync(this);
+          }
+        } catch (e) {}
+      }
+    });
+    HTMLSelectElement.prototype.__twOther = true;
+  }
+  function box(sel) {
+    var b = sel.nextElementSibling && sel.nextElementSibling.classList && sel.nextElementSibling.classList.contains('tw-oth') ? sel.nextElementSibling : null;
+    if (!b) {
+      b = document.createElement('input'); b.type = 'text'; b.className = 'fi tw-oth'; b.setAttribute('data-nocaps', '');
+      var lab = sel.closest('.fg') && sel.closest('.fg').querySelector('.fl');
+      b.placeholder = '✏️ Write the other ' + (lab ? lab.textContent.replace(/[*:]/g, '').replace(/\(.*\)/, '').trim().toLowerCase() : 'one') + '…';
+      sel.parentNode.insertBefore(b, sel.nextSibling);
+      b.addEventListener('input', function () {
+        var t = b.value.trim(), oth = otherOf(sel), c = sel.querySelector('option[data-twc]');
+        if (!t) { if (c) c.remove(); if (oth) D.set.call(sel, oth.value); }
+        else { if (!c) { c = document.createElement('option'); c.setAttribute('data-twc', '1'); oth.parentNode.insertBefore(c, oth.nextSibling); } c.value = t; c.textContent = t; D.set.call(sel, t); }
+        sel.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+    }
+    return b;
+  }
+  function sync(sel) {
+    if (!otherOf(sel)) return;
+    var o = sel.options[sel.selectedIndex];
+    if (o && !o.hasAttribute('data-twc') && !isOtherOpt(o)) {   /* an earlier "other" value kept as a plain item in an icon list */
+      var EM = /^[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/u, opts = [].slice.call(sel.options), withIc = opts.filter(function (x) { return EM.test((x.textContent || '').trim()); }).length;
+      var grouped = sel.querySelector('optgroup') && o.parentNode === sel;
+      if (o.value && (grouped || (opts.length > 4 && withIc / opts.length > 0.7 && !EM.test((o.textContent || '').trim())))) o.setAttribute('data-twc', '1');
+    }
+    var show = o && (isOtherOpt(o) || o.hasAttribute('data-twc'));
+    var b = (show || (sel.nextElementSibling && sel.nextElementSibling.classList && sel.nextElementSibling.classList.contains('tw-oth'))) ? box(sel) : null;
+    if (!b) return;
+    b.style.display = show ? '' : 'none';
+    if (show && o.hasAttribute('data-twc') && document.activeElement !== b) b.value = o.value;
+    if (show && isOtherOpt(o) && document.activeElement !== b && !b.dataset.keep) b.value = '';
+    if (!show) { var c = sel.querySelector('option[data-twc]'); if (c) c.remove(); }
+  }
+  document.addEventListener('change', function (e) { var s = e.target; if (s && s.tagName === 'SELECT' && !s.multiple) { sync(s); if (s.options[s.selectedIndex] && isOtherOpt(s.options[s.selectedIndex])) { var b = box(s); setTimeout(function () { b.focus(); }, 30); } } }, true);
+  /* forms already showing an earlier "Other" value */
+  setInterval(function () { document.querySelectorAll('.overlay.on select, .modal select').forEach(function (s) { if (!s.multiple && s.offsetParent !== null && otherOf(s)) sync(s); }); }, 1200);
+  var st = document.createElement('style'); st.textContent = '.tw-oth{margin-top:8px;border-style:dashed!important;border-color:color-mix(in oklab,var(--accent) 45%,var(--b2))!important;background:color-mix(in oklab,var(--accent) 4%,var(--s1))!important}'; (document.head || document.documentElement).appendChild(st);
 })();

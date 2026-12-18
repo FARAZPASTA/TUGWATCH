@@ -81,7 +81,10 @@
       pdf = p; st.textContent = p.numPages + ' page' + (p.numPages > 1 ? 's' : ''); draw();
     }).catch(function (e) {
       st.textContent = '';
-      body.innerHTML = '<div style="color:#e5e7eb;padding:40px">This file could not be shown here (' + esc(e && e.message || 'error') + ').<br><br>Use <b>⬇ Download</b> to open it.</div>';
+      var bk = (String(src).match(/\/b\/([^\/]+)\/o\//) || [])[1] || '';
+      body.innerHTML = '<iframe src="' + esc(String(src).split('#')[0]) + '" style="width:100%;height:100%;min-height:70vh;border:0;background:#fff;border-radius:8px"></iframe>'
+        + '<div style="color:#cbd5e1;font-size:11.5px;padding:6px 2px">Shown directly (the in-app reader could not open it' + (bk ? ' — file storage "' + esc(bk) + '" does not allow it yet' : '') + '). If nothing shows, use <b>⬇ Download</b>.</div>';
+      try { window.__twCorsBuckets = window.__twCorsBuckets || {}; if (bk) window.__twCorsBuckets[bk] = 1; } catch (x) {}
     });
     try { audit('Viewed file: ' + name, 'var(--t3)'); } catch (e) {}
   }
