@@ -57,6 +57,18 @@ function twVesselMigrate(v) {
 function twFmtAmtHint(el, cur) { var h = el.parentNode.querySelector('.tw-amt-h'); if (!h) { h = document.createElement('div'); h.className = 'tw-amt-h'; h.style.cssText = 'font-size:11px;color:var(--accent);margin-top:2px;font-weight:700'; el.parentNode.appendChild(h); } h.textContent = el.value ? twAmt(el.value, cur) : ''; }
 TW_VESSEL_EXTRA_HTML = null;
 twVesselExtraHtml = window.twVesselExtraHtml = function (r) { return ''; };   // replaced by section-aware insertion below
+/* 9.82: each number box gets its own example (it used to say "350 KG" everywhere) */
+var TW_NUM_HINT = { lwl: '24.5', scandraft: '3.2', engineKw: '1200', engineCount: '2', propDiaMm: '1800', shaThk: '160', dgcount: '2', gensetKw: '60',
+  ecoSpeed: '10', fuelHr: '180', range: '1500', endurance: '10', anchorCount: '2', anchorWt: '350', chainDia: '28', chainLen: '220', fifiPump: '1200',
+  tankFuel: '60000', tankFw: '20000', crewCapacity: '8', solarQty: '12', solarWp: '550', solarKw: '6.6', inverterKw: '5', batteryQty: '8' };
+function twNumHint(k, label) {
+  var v = TW_NUM_HINT[k]; if (!v) return 'Number';
+  var u = (String(label || '').match(/\(([^)]+)\)\s*$/) || [])[1] || '';
+  u = u.replace(/\s*each$/i, '').replace(/^no\.?$/i, '');
+  return 'e.g. ' + v + (u ? ' ' + u : '');
+}
+window.twNumHint = twNumHint;
+
 (function () {
   if (typeof openEdit !== 'function') return;
   var orig = openEdit;
@@ -83,7 +95,7 @@ twVesselExtraHtml = window.twVesselExtraHtml = function (r) { return ''; };   //
           else if (t === 'cat' && catOpts.length) input = '<select class="fi" id="edx-' + k + '"><option value="">—</option>' + catOpts.concat(v && catOpts.indexOf(v) < 0 ? [v] : []).map(function (o) { return '<option' + (o === v ? ' selected' : '') + '>' + twEsc(o) + '</option>'; }).join('') + '</select>';
           else if (t === 'cur') input = '<select class="fi" id="edx-' + k + '">' + ['INR', 'USD', 'EUR', 'GBP'].map(function (c) { return '<option' + ((v || (k === 'piCurrency' ? 'USD' : 'INR')) === c ? ' selected' : '') + '>' + c + '</option>'; }).join('') + '</select>';
           else if (t === 'amount') input = '<input class="fi" id="edx-' + k + '" inputmode="numeric" value="' + twEsc(v) + '" oninput="this.value=this.value.replace(/[^0-9.]/g,\'\');twFmtAmtHint(this,(document.getElementById(\'edx-' + (k.indexOf('pi') === 0 ? 'piCurrency' : 'hmCurrency') + '\')||{}).value)"><div class="tw-amt-h" style="font-size:11px;color:var(--accent);margin-top:2px;font-weight:700">' + (v ? twAmt(v, r[k.indexOf('pi') === 0 ? 'piCurrency' : 'hmCurrency'] || (k.indexOf('pi') === 0 ? 'USD' : 'INR')) : '') + '</div>';
-          else input = '<input class="fi" id="edx-' + k + '"' + (t === 'number' ? ' inputmode="decimal" placeholder="e.g. 350 or 350 KG"' : '') + ' type="' + (t === 'date' || t === 'url' ? t : 'text') + '" value="' + twEsc(v) + '"' + (t === 'url' ? ' data-nocaps' : '') + (t === 'number' ? ' step="any"' : '') + '>';
+          else input = '<input class="fi" id="edx-' + k + '"' + (t === 'number' ? ' inputmode="decimal" placeholder="' + twEsc(twNumHint(k, f[1])) + '"' : '') + ' type="' + (t === 'date' || t === 'url' ? t : 'text') + '" value="' + twEsc(v) + '"' + (t === 'url' ? ' data-nocaps' : '') + (t === 'number' ? ' step="any"' : '') + '>';
           return '<div class="fg"><label class="fl">' + twEsc(f[1]) + '</label>' + input + '</div>';
         });
         if (!cells.length) return;
