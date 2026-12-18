@@ -6,11 +6,12 @@
     "public": "public",
     "ignore": [
       "firebase.json",
-      "**/.*",
       "**/node_modules/**",
       "**/*.apk",
       "mobile.html",
-      "app.js"
+      "app.js",
+      "**/.DS_Store",
+      "**/.git/**"
     ],
     "headers": [
       {
@@ -59,6 +60,19 @@
           {
             "key": "Cache-Control",
             "value": "public, max-age=604800"
+          }
+        ]
+      },
+      {
+        "source": "/.well-known/assetlinks.json",
+        "headers": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Access-Control-Allow-Origin",
+            "value": "*"
           }
         ]
       }

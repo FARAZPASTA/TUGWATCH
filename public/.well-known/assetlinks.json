@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "in.saarvin.tugwatch.twa",
+      "sha256_cert_fingerprints": [
+        "F8:76:18:48:83:1C:11:E8:03:35:84:D8:94:29:71:73:C7:01:6D:5B:AA:28:2B:39:B3:32:5B:F3:E5:08:48:97"
+      ]
+    }
+  }
+]
