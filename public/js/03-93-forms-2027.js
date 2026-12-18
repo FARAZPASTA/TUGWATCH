@@ -49,6 +49,15 @@
     X + '.modal .fr2,' + X + '.modal .fr3{gap:12px!important}',
     X + '.modal .fl{font-size:12px!important;font-weight:650!important;color:var(--t2)!important;margin-bottom:6px!important;transition:color .15s;display:flex!important;align-items:center;gap:4px}',
     X + '.modal .fg:focus-within>.fl{color:var(--accent)!important}',
+    /* 9.81: labels with a "Not on this vessel" tick: tick on its own line, label keeps its width */
+    X + '.modal .fl{flex-wrap:wrap}' + X + '.modal .fl .tw-na{flex-basis:100%;margin:4px 0 0!important;font-size:11.5px!important}',
+    X + '.modal .fg{min-width:0}' + X + '.modal .fi{min-width:0;text-overflow:ellipsis}',
+    /* rows of 3-4 fields flow to fit; Make / Model / Sr No groups get a full row each */
+    X + '.modal .fr4,' + X + '.modal .fr4[style]{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))!important}',
+    X + '.modal .fr3:not(.fg>.fr3){grid-template-columns:repeat(auto-fit,minmax(190px,1fr))!important}',
+    X + '.modal .fr2:has(>.fg>.fr3){grid-template-columns:1fr!important}',
+    X + '.modal .fg>.fr3{grid-template-columns:1.2fr 1fr 1fr!important;gap:8px!important}',
+    '@media(max-width:600px){' + X + '.modal .fg>.fr3{grid-template-columns:1fr 1fr!important}' + X + '.modal .fg>.fr3>:first-child{grid-column:1/-1}}',
     X + '.modal .req{color:var(--err);font-weight:800}',
     X + '.modal .fg.x-ok>.fl::after{content:"✓";margin-left:auto;width:16px;height:16px;border-radius:50%;background:#dcfce7;color:#15803d;font-size:10px;font-weight:900;display:inline-flex;align-items:center;justify-content:center;animation:xpop .28s cubic-bezier(.2,1.6,.4,1)}',
     '@keyframes xpop{from{transform:scale(0)}to{transform:scale(1)}}',
@@ -126,7 +135,7 @@
   function tagSections(m) {
     [].forEach.call(m.querySelectorAll('div'), function (c) {
       if (c.classList.contains('x-sec') || c.closest('.x-mhd,.modal-footer,.tw-voice,#tw-cl-pill') || c.querySelector('input,select,textarea,button,.fg') || c.children.length > 1) return;
-      var t = (c.textContent || '').trim(); if (!t || t.length > 50) return;
+      var t = (c.textContent || '').trim(); if (!t || t.length > 90) return;
       var st = getComputedStyle(c), nx = c.nextElementSibling;
       if (st.textTransform === 'uppercase' && parseFloat(st.fontSize) <= 12.5 && +st.fontWeight >= 600 && nx && (nx.matches('.fg,.fr2,.fr3,.form-group') || nx.querySelector('.fg'))) c.classList.add('x-sec');
     });
