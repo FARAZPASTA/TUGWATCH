@@ -240,8 +240,63 @@ exports.mailCompose = onCall({ ...BIG, timeoutSeconds: 300 }, async (req) => {
   await admin.database().ref('tugwatch_meta/mails').push({ at: Date.now(), by: who, to: to.join(', '), subject: String(d.subject || '').slice(0, 200), files: attachments.length, links: links.length, bytes: total });
   return { sent: true, to: to.length, attached: attachments.length, linked: links.length, bytes: total };
 });
+
+/* ═══ 9.79 — phone notifications (Web Push) ═══
+   Keys are made by the cloud the first time (private key in tugwatch_server — closed to every app user; public key in
+   tugwatch_meta/pushKey). Each phone / computer that switches notifications on stores its subscription under
+   tugwatch_meta/push/<USER>/<id> = { sub, role, dev, at }. "notify" (called by TugWatch after a chat message, a task,
+   an approval request…) sends to the people named; dead subscriptions are removed. */
+const webpush = require('web-push');
+async function vapid() {
+  const db = admin.database(), ref = db.ref('tugwatch_server/vapid');
+  let v = (await ref.once('value')).val();
+  if (!v || !v.publicKey) { v = webpush.generateVAPIDKeys(); await ref.set(v); }
+  await db.ref('tugwatch_meta/pushKey').set(v.publicKey);
+  return v;
+}
+async function pushTo(target, payload, exceptUser) {
+  const db = admin.database(), v = await vapid();
+  webpush.setVapidDetails('mailto:noreply@saarvin.in', v.publicKey, v.privateKey);
+  const all = (await db.ref('tugwatch_meta/push').once('value')).val() || {};
+  const U = (x) => String(x || '').toUpperCase().replace(/[.#$\/\[\]]/g, '_');
+  const want = (user, s) => {
+    if (U(user) === U(exceptUser)) return false;
+    if (target === 'ALL') return true;
+    if (target === 'BOSSES') return s && (s.role === 'master' || s.role === 'admin');
+    return Array.isArray(target) && target.map(U).indexOf(U(user)) >= 0;
+  };
+  const body = JSON.stringify({ title: String(payload.title || 'TugWatch').slice(0, 80), body: String(payload.body || '').slice(0, 220), url: String(payload.url || '/').slice(0, 200), tag: String(payload.tag || '').slice(0, 60) });
+  let sent = 0, gone = 0; const jobs = [];
+  Object.keys(all).forEach((user) => Object.keys(all[user] || {}).forEach((id) => {
+    const s = all[user][id]; if (!s || !s.sub || !s.sub.endpoint || !want(user, s)) return;
+    jobs.push(webpush.sendNotification(s.sub, body, { TTL: 86400, urgency: payload.urgent ? 'high' : 'normal' })
+      .then(() => { sent++; })
+      .catch((e) => { if (e && (e.statusCode === 404 || e.statusCode === 410)) { gone++; return db.ref('tugwatch_meta/push/' + user + '/' + id).remove(); } }));
+  }));
+  await Promise.all(jobs);
+  return { sent, gone };
+}
+exports.pushKey = onCall({ region: 'asia-south1', timeoutSeconds: 30, memory: '256MiB' }, async (req) => {
+  if (!req.auth) throw new HttpsError('unauthenticated', 'Please sign in again.');
+  const r = (await admin.database().ref('tugwatch_roles/' + req.auth.uid).once('value')).val(); if (!r || !r.role) throw new HttpsError('permission-denied', 'No access.');
+  return { key: (await vapid()).publicKey };
+});
+exports.notify = onCall({ region: 'asia-south1', timeoutSeconds: 60, memory: '256MiB' }, async (req) => {
+  if (!req.auth) throw new HttpsError('unauthenticated', 'Please sign in again.');
+  const r = (await admin.database().ref('tugwatch_roles/' + req.auth.uid).once('value')).val(); if (!r || !r.role) throw new HttpsError('permission-denied', 'No access.');
+  const d = req.data || {}; let to = d.to;
+  if (to !== 'ALL' && to !== 'BOSSES') to = (Array.isArray(to) ? to : [to]).filter(Boolean).slice(0, 60);
+  if (d.test) return await pushTo([d.me], { title: 'TugWatch', body: '🔔 Notifications are working on this device.', url: '/', tag: 'test' }, null);
+  return await pushTo(to, d, d.me);
+});
 exports.dailyDigest = onSchedule({ ...OPTS, schedule: '0 8 * * *', timeZone: 'Asia/Kolkata' }, async () => {
   try { await send(false); } catch (e) { await admin.database().ref('tugwatch_meta/digest').update({ error: String(e.message || e), at: Date.now(), ok: false }); throw e; }
+  finally {
+    /* 9.79: the same morning summary as a phone notification to Master / Admin */
+    try { const D = await load(), cfg = (D.masterConfig && D.masterConfig.digest) || {}, r = build(D, Math.min(120, Math.max(1, +cfg.days || 30)));
+      const parts = []; if (r.expired.length) parts.push(r.expired.length + ' expired'); const wk = r.soon.filter((i) => i.n <= 7).length; if (wk) parts.push(wk + ' due this week'); if ((r.apps || []).length) parts.push(r.apps.length + ' waiting for approval');
+      if (parts.length && cfg.push !== false) await pushTo('BOSSES', { title: '☀️ TugWatch — today', body: parts.join(' · '), url: '/?go=alerts', tag: 'digest', urgent: r.expired.length > 0 });
+    } catch (e) { /* notification is a bonus — the e-mail already went */ } }
 });
 exports.digestNow = onCall(BIG, async (req) => {
   if (!req.auth) throw new HttpsError('unauthenticated', 'Please sign in again.');
@@ -251,13 +306,17 @@ exports.digestNow = onCall(BIG, async (req) => {
   try {
     if (kind === 'monthly') return await sendMonthly(true, req.data.to, req.data.month);
     if (kind === 'weekly') return await sendWeekly(true, req.data.to);
+    if (kind === 'backup') { if (r.role !== 'master') throw new Error('Only the Master can e-mail a backup.'); return await runBackup(true, req.data.to); }
     return await send(true, req.data && req.data.to);
   } catch (e) { throw new HttpsError('failed-precondition', String(e.message || e)); }
 });
 /* nightlyBackup — every night at 02:30 India time: a full copy of the TugWatch data is saved as a compressed file in
    file storage (backups/auto/YYYY-MM-DD.json.gz). The last 30 nights are kept; older ones are deleted. The list (with a
-   download link) is written to tugwatch_backups_meta/auto, which only Master / Admin can read. */
-exports.nightlyBackup = onSchedule({ region: 'asia-south1', schedule: '30 2 * * *', timeZone: 'Asia/Kolkata', timeoutSeconds: 300, memory: '1GiB' }, async () => {
+   download link) is written to tugwatch_backups_meta/auto, which only Master / Admin can read.
+   9.78: the same file is also e-mailed (attached when under 18 MB, otherwise as a download link) to the backup
+   addresses — or the daily-alerts addresses — unless "Email the nightly backup" is switched off. A small Google
+   Apps Script in the owner's Google account can then save every one of these e-mails to Google Drive. */
+async function runBackup(force, onlyTo) {
   const zlib = require('zlib'), crypto = require('crypto');
   const db = admin.database(), day = todayIST();
   const data = (await db.ref('tugwatch').once('value')).val() || {};
@@ -272,5 +331,19 @@ exports.nightlyBackup = onSchedule({ region: 'asia-south1', schedule: '30 2 * * 
   const days = Object.keys(list).sort(), old = days.slice(0, Math.max(0, days.length - 30));
   for (const d of old) { try { await bucket.file(list[d].path).delete({ ignoreNotFound: true }); } catch (e) {} delete list[d]; }
   await metaRef.set({ list, last: list[day], ok: true });
+  /* e-mail it */
+  const cfg = ((data.masterConfig || {}).digest) || {};
+  if (!force && cfg.backupMail === false) return { sent: false, why: 'turned off', bytes: gz.length };
+  const from = String(cfg.from || '').trim();
+  const to = onlyTo ? [onlyTo] : (arr(cfg.backupEmails).length ? arr(cfg.backupEmails) : arr(cfg.emails)).map((e) => String(e).trim()).filter((e) => /@/.test(e));
+  if (!from || !to.length) { await metaRef.update({ mail: { error: 'Sender or recipients not set', at: Date.now() } }); if (force) throw new Error('Set the sender and recipients in Master Control › Daily alerts email first.'); return { sent: false }; }
+  const mb = (gz.length / 1048576).toFixed(1), attach = gz.length < 18 * 1048576, fname = 'TugWatch_backup_' + day + '.json.gz';
+  const html = `<div style="font-family:system-ui,Segoe UI,Arial,sans-serif;max-width:640px;color:#0f172a"><div style="background:#0B2545;color:#fff;padding:14px 18px;border-radius:10px 10px 0 0"><b style="font-size:16px">TugWatch backup — ${day}</b></div><div style="border:1px solid #e2e8f0;border-top:0;padding:16px 18px;border-radius:0 0 10px 10px;font-size:14px;line-height:1.6">A full copy of all TugWatch data (${Object.keys(data).length} sections, ${mb} MB compressed).<br>${attach ? 'The file is attached.' : 'The file is too big to attach — <a href="' + url + '">download it here</a> (link works for 30 days).'}<br><br><b>Keep this e-mail.</b> To restore: TugWatch › Backup › Restore, and choose this file.<br><span style="color:#64748b;font-size:12px">Files and photos stay in file storage; this backup holds every record and the links to them.</span><div style="display:none">TWBACKUPURL:${url}</div></div></div>`;
+  await mailer(cfg).sendMail({ from: `TugWatch <${from}>`, to: to.join(', '), subject: `TugWatch backup ${day}`, html, attachments: attach ? [{ filename: fname, content: gz, contentType: 'application/gzip' }] : [] });
+  await metaRef.update({ mail: { at: Date.now(), ok: true, to: to.length, attached: attach, bytes: gz.length, test: !!force } });
+  return { sent: true, to: to.length, attached: attach, bytes: gz.length };
+}
+exports.nightlyBackup = onSchedule({ region: 'asia-south1', schedule: '30 2 * * *', timeZone: 'Asia/Kolkata', timeoutSeconds: 300, memory: '1GiB', secrets: [GMAIL_PASS] }, async () => {
+  try { await runBackup(false); } catch (e) { await admin.database().ref('tugwatch_backups_meta/auto').update({ mail: { error: String(e.message || e), at: Date.now(), ok: false } }); throw e; }
 });
 exports._build = build; exports._html = html; exports._pack = TWPack; /* used by the local test only */
