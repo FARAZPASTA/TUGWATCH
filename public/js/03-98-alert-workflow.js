@@ -119,6 +119,7 @@
     var applied = st === 'applied' || st === 'issued';
     var step1 = applied
       ? '<div class="tw-rn-sum">📨 Applied on <b>' + fd(r.appliedOn) + '</b>' + (r.appliedTo ? ' to <b>' + E(r.appliedTo) + '</b>' : '') + (r.ref ? ' · receipt / ref <b>' + E(r.ref) + '</b>' : '') + (r.by ? ' · by ' + E(r.by) : '') + '</div>'
+        + '<div class="tw-rn-sum">👤 Follow-up: <b>' + E(personName(r.owner) || '—') + '</b>' + (r.chaseOn ? ' · ⏰ chase on <b>' + fd(r.chaseOn) + '</b>' + (r.chaseOn <= td() ? ' <b style="color:#dc2626">(due)</b>' : '') : '') + (r.fee ? ' · fee ₹' + E(r.fee) : '') + '</div>'
         + (ack ? '<div class="tw-rn-ack">🧾 Receiving copy: <a href="#" onclick="twViewFile(\'' + E(ack.url) + '\',\'' + E(ack.name || 'Receiving copy') + '\');return false">' + E(ack.name || 'open') + '</a></div>'
           + '<div class="tw-rn-share"><span>📤 Share it:</span><button class="btn btn-sm btn-outline" onclick="twRenShare(\'wa\')">WhatsApp</button><button class="btn btn-sm btn-outline" onclick="twRenShare(\'mail\')">E-mail</button><button class="btn btn-sm btn-outline" onclick="twRenShare(\'sys\')">More…</button><button class="btn btn-sm btn-outline" onclick="twRenShare(\'copy\')">Copy link</button></div>'
           : '<div class="tw-rn-warn">No receiving copy yet. <label class="btn btn-sm btn-outline" style="cursor:pointer">📎 Add it<input type="file" accept="image/*,.pdf" capture="environment" style="display:none" onchange="twRenAddAck(this)"></label></div>')
@@ -127,8 +128,12 @@
         + '<div class="fg"><label class="fl">Applied to (office / authority)</label><input class="fi" id="rn-to" data-nocaps placeholder="e.g. Maritime Board / MMD / RTO" value="' + E(r.appliedTo || (s.col === 'certs' ? o.auth || '' : '')) + '"></div></div>'
         + '<div class="fg"><label class="fl">Receipt / application No.</label><input class="fi" id="rn-ref" data-nocaps value="' + E(r.ref || '') + '"></div>'
         + '<div class="fg"><label class="fl">Receiving copy (acknowledgement / receipt) — photo or PDF</label><input class="fi" type="file" id="rn-ack" accept="image/*,.pdf"></div>'
+        + '<div class="fr2"><div class="fg"><label class="fl">Who follows it up?</label><select class="fi" id="rn-own">' + peopleOpts(r.owner || meU()) + '</select></div>'
+        + '<div class="fg"><label class="fl">Chase if nothing comes in</label><select class="fi" id="rn-chase">' + [[3, '3 days'], [7, '7 days'], [15, '15 days'], [30, '30 days'], [0, 'don’t chase']].map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === (r.chaseDays == null ? 7 : r.chaseDays) ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select></div></div>'
+        + '<div class="fg"><label class="fl">Fee paid (₹, optional — used in the 12-month plan)</label><input class="fi" id="rn-fee" inputmode="decimal" placeholder="e.g. 12500" value="' + E(r.fee || '') + '"></div>'
         + '<button class="btn btn-primary tw-ro-ok" onclick="twRenSaveApplied()">📨 Save as applied</button>';
-    var step2 = '<div class="fg"><label class="fl">New ' + E(s.label) + ' (photo or PDF) *</label><input class="fi" type="file" id="rn-file" multiple accept="image/*,.pdf"></div>'
+    var step2 = '<div class="fg"><label class="fl">New ' + E(s.label) + ' (photo or PDF) *</label><input class="fi" type="file" id="rn-file" multiple accept="image/*,.pdf" onchange="twRenRead()"></div>'
+      + '<div id="rn-read" class="tw-rn-read">📷 Choose the new document — the dates and number are read from it for you.</div>'
       + '<div class="fr2"><div class="fg"><label class="fl">Issued on</label><input class="fi" type="date" id="rn-iss" value="' + (r.newIssue || td()) + '"></div>'
       + '<div class="fg"><label class="fl">New expiry date *</label><input class="fi" type="date" id="rn-exp" value="' + (r.newExpiry || sug) + '"></div></div>'
       + '<div class="fg"><label class="fl">New number (optional)</label><input class="fi" id="rn-no" data-nocaps value="' + E(r.newNo || '') + '"></div>'
@@ -139,6 +144,7 @@
       + '<div class="modal-sub">' + E(s.who || vn(s.vessel)) + ' · expires ' + fd(exp) + (days != null ? (days < 0 ? ' · <b style="color:#dc2626">expired ' + (-days) + ' days ago</b>' : ' · <b style="color:' + (days <= 30 ? '#b45309' : '#16a34a') + '">' + days + ' days left</b>') : '') + '</div>'
       + '<div class="modal-body" style="padding:0">'
       + box(1, 'Applied for renewal', applied, !applied, step1)
+      + checklistBox(s, r)
       + box(2, 'New one received', false, applied, applied ? step2 : '<div style="font-size:12.5px;color:var(--t3)">After applying, come back here when the new one arrives.</div>')
       + '</div><div class="modal-footer">' + (st && isBoss() ? '<button class="btn btn-ghost" onclick="twRenReset()">↺ Start again</button>' : '') + '<button class="btn btn-outline" onclick="document.getElementById(\'tw-rnw\').remove()">Close</button></div></div>';
     document.body.appendChild(m);
@@ -149,10 +155,86 @@
     var out = [], k = 0; (function next() { if (k >= files.length) return cb(out); uploadAttachment(files[k++], folder, function (u) { if (u) out.push({ name: u.name, url: u.url || u.data, type: u.type }); next(); }); })();
   }
   function after(msg) { sync([CUR.col]); try { renderAlertsCentre(); } catch (e) {} try { twRenewRefresh(); } catch (e) {} if (msg) toast(msg, 'var(--ok)'); }
+  function meU() { return window.CU ? String(CU.username || '').toUpperCase() : ''; }
+  function peopleAll() {
+    var seen = {}, out = [];
+    if (window.CU && CU.role === 'master') { seen[meU()] = 1; out.push([meU(), CU.name || meU()]); }
+    var mu = String(DB.masterUsername || 'FARAZ').toUpperCase(); if (!seen[mu]) { seen[mu] = 1; out.push([mu, DB.masterName || mu]); }
+    ['accounts', 'dynamicAdmins', 'users'].forEach(function (c) { (DB[c] || []).forEach(function (a) { if (!a || !a.username || a.disabled) return; var k = String(a.username).toUpperCase(); if (seen[k]) return; seen[k] = 1; out.push([k, a.name || a.username]); }); });
+    return out;
+  }
+  function personName(u) { var p = peopleAll().filter(function (x) { return x[0] === String(u || '').toUpperCase(); })[0]; return p ? p[1] : u; }
+  function peopleOpts(sel) { return peopleAll().map(function (p) { return '<option value="' + E(p[0]) + '"' + (p[0] === sel ? ' selected' : '') + '>' + E(p[1]) + '</option>'; }).join(''); }
+  window.twRenPersonName = personName;
+
+  /* papers needed: your own list → a matching Document Cycle template → a standard list */
+  var STOP = { CERTIFICATE: 1, CERT: 1, LICENCE: 1, LICENSE: 1, RENEWAL: 1, OF: 1, THE: 1, AND: 1, FOR: 1, COVER: 1, EXPIRES: 1, ENDS: 1 };
+  function keyOf(label) { return normT(label).replace(/\s+/g, '_').slice(0, 60); }
+  function checklistFor(s) {
+    var own = ((DB.masterConfig || {}).renewalChecklists || {})[keyOf(s.label)];
+    if (Array.isArray(own) && own.length) return { src: 'your list', items: own };
+    var words = normT(s.label).split(' ').filter(function (w) { return w.length > 1 && !STOP[w]; }), acro = normT(s.label).split(' ').filter(function (w) { return w.length > 1; }).map(function (w) { return w[0]; }).join('');
+    var tpls = [];
+    try { Object.keys(CYCLE_TEMPLATES_BUILTIN).forEach(function (k) { tpls.push(Object.assign({ key: k }, CYCLE_TEMPLATES_BUILTIN[k])); }); } catch (e) {}
+    (DB.customCycleTemplates || []).forEach(function (t) { if (t && t.steps) tpls.unshift(t); });
+    var hit = tpls.filter(function (t) { var n = ' ' + normT(t.name) + ' '; return (words.length && words.every(function (w) { return n.indexOf(' ' + w + ' ') >= 0 || n.indexOf(w) >= 0; })) || (acro.length >= 3 && n.indexOf(' ' + acro + ' ') >= 0); })[0];
+    if (!hit && /INSURANCE|H&M|P&I/.test(normT(s.label))) hit = tpls.filter(function (t) { return t.key === 'insurance'; })[0];
+    if (!hit && /SURVEY/.test(normT(s.label))) hit = tpls.filter(function (t) { return t.key === 'survey'; })[0];
+    if (!hit && /REGISTR/.test(normT(s.label))) hit = tpls.filter(function (t) { return t.key === 'registry'; })[0];
+    if (hit) { var it = []; (hit.steps || []).forEach(function (st) { (st.docs || []).forEach(function (d) { if (d && it.indexOf(d) < 0) it.push(d); }); }); if (it.length) return { src: 'Document Cycle “' + hit.name + '”', items: it }; }
+    var std = s.col === 'vehicles' ? ['Current ' + s.label + ' copy', 'RC copy', 'Insurance copy', 'Fee receipt']
+      : s.col === 'crew' ? ['Current ' + s.label + ' copy', 'Passport-size photo', 'Application form', 'Fee receipt']
+      : ['Application letter on company letterhead', 'Current ' + s.label + ' copy', 'Registry certificate', 'Survey certificate (valid)', 'P&I / H&M insurance', 'Crew list', 'Fee challan / receipt'];
+    return { src: 'standard list', items: std };
+  }
+  function checklistBox(s, r) {
+    var c = checklistFor(s), ch = r.check || {}, n = c.items.filter(function (x) { return ch[x]; }).length;
+    return '<div class="tw-rn-step tw-rn-ck"><div class="h"><span class="n">📋</span><b>Papers needed</b><span class="tw-rn-ckn">' + n + ' / ' + c.items.length + ' ready</span></div>'
+      + '<div class="tw-rn-src">From ' + E(c.src) + (isBoss() ? ' · <a href="#" onclick="twRenEditList();return false">✏️ Edit this list</a>' : '') + '</div>'
+      + '<div class="tw-rn-cl">' + c.items.map(function (x, i) { return '<label><input type="checkbox" data-i="' + i + '"' + (ch[x] ? ' checked' : '') + ' onchange="twRenTick(this)"> ' + E(x) + '</label>'; }).join('') + '</div></div>';
+  }
+  window.twRenTick = function (cb) {
+    var s = CUR, o = objOf(s); if (!o) return; var c = checklistFor(s), item = c.items[+cb.getAttribute('data-i')];
+    var r = stOf(s, o) || {}; r = Object.assign({}, r); r.check = Object.assign({}, r.check || {}); if (cb.checked) r.check[item] = 1; else delete r.check[item];
+    setSt(s, o, r); sync([s.col]);
+    var n = c.items.filter(function (x) { return r.check[x]; }).length, el = document.querySelector('#tw-rnw .tw-rn-ckn'); if (el) el.textContent = n + ' / ' + c.items.length + ' ready';
+  };
+  window.twRenEditList = function () {
+    var s = CUR, c = checklistFor(s), old = $i('tw-rn-el'); if (old) old.remove();
+    var m = document.createElement('div'); m.id = 'tw-rn-el'; m.className = 'overlay on'; m.style.zIndex = 10075;
+    m.innerHTML = '<div class="modal" style="max-width:460px"><div class="modal-title">📋 Papers for “' + E(s.label) + '”</div><div class="modal-sub">One paper per line. Used for every ' + E(s.label) + ' renewal.</div>'
+      + '<textarea class="fi" id="rn-el-t" rows="10" data-nocaps>' + E(c.items.join('\n')) + '</textarea>'
+      + '<div class="modal-footer"><button class="btn btn-ghost" id="rn-el-reset">Use the default</button><button class="btn btn-ghost" onclick="document.getElementById(\'tw-rn-el\').remove()">Cancel</button><button class="btn btn-primary" id="rn-el-ok">Save list</button></div></div>';
+    document.body.appendChild(m);
+    var put = function (v) { DB.masterConfig = DB.masterConfig || {}; var L = DB.masterConfig.renewalChecklists = DB.masterConfig.renewalChecklists || {}; if (v) L[keyOf(s.label)] = v; else delete L[keyOf(s.label)]; sync(['masterConfig']); m.remove(); twRenOpen(s); };
+    $i('rn-el-ok').onclick = function () { put($i('rn-el-t').value.split('\n').map(function (x) { return x.trim(); }).filter(Boolean)); };
+    $i('rn-el-reset').onclick = function () { put(null); };
+  };
+  /* read the new document: expiry, issue date, number */
+  window.twRenRead = function () {
+    var inp = $i('rn-file'), f = inp && inp.files && inp.files[0], box = $i('rn-read'); if (!f || !box) return;
+    if (typeof twOcrFile !== 'function') { box.textContent = 'Type the dates below.'; return; }
+    box.className = 'tw-rn-read busy'; box.textContent = '📷 Reading the document…';
+    twOcrFile(f, function (m) { if (m.status === 'recognizing text') box.textContent = '📷 Reading the document… ' + Math.round(m.progress * 100) + '%'; }).then(function (txt) {
+      var X = typeof twScanExtract === 'function' ? twScanExtract(txt) : { F: {} }, F = X.F || {}, got = [];
+      var v = function (x) { return x && typeof x === 'object' ? (x.v || x.value || x.date || '') : x; };
+      var exp = (F.expiry || []).map(v).filter(Boolean).sort().pop(), iss = (F.issue || []).map(v).filter(Boolean)[0], no = (F.docno || []).map(v).filter(Boolean)[0];
+      if (exp && exp > td()) { $i('rn-exp').value = exp; got.push('expiry ' + fd(exp)); hl('rn-exp'); }
+      if (iss) { $i('rn-iss').value = iss; got.push('issued ' + fd(iss)); hl('rn-iss'); }
+      if (no && $i('rn-no') && !$i('rn-no').value) { $i('rn-no').value = no; got.push('No. ' + no); hl('rn-no'); }
+      box.className = 'tw-rn-read ' + (got.length ? 'ok' : 'warn');
+      box.textContent = got.length ? '✅ Read from the document: ' + got.join(', ') + ' — please check before saving.' : '⚠ Could not find the dates in this document — please type them.';
+    }).catch(function (e) { box.className = 'tw-rn-read warn'; box.textContent = '⚠ Could not read it (' + ((e && e.message) || 'error') + ') — please type the dates.'; });
+    function hl(id) { var e = $i(id); if (e) { e.classList.add('tw-rn-hl'); setTimeout(function () { e.classList.remove('tw-rn-hl'); }, 4000); } }
+  };
+
   window.twRenSaveApplied = function () {
     var s = CUR, o = objOf(s); if (!o) return;
     var g = function (k) { return (($i(k) || {}).value || '').trim(); }, inp = $i('rn-ack'), f = inp && inp.files && inp.files[0];
-    var r = Object.assign({}, stOf(s, o) || {}, { status: 'applied', appliedOn: g('rn-ap') || td(), appliedTo: g('rn-to'), ref: g('rn-ref'), by: me(), at: new Date().toISOString() });
+    var cd = +g('rn-chase'), ap = g('rn-ap') || td();
+    var r = Object.assign({}, stOf(s, o) || {}, { status: 'applied', appliedOn: ap, appliedTo: g('rn-to'), ref: g('rn-ref'), by: me(), at: new Date().toISOString(),
+      owner: g('rn-own') || meU(), chaseDays: cd, chaseOn: cd ? new Date(Date.parse(ap + 'T00:00:00') + cd * 864e5).toISOString().slice(0, 10) : '', fee: g('rn-fee').replace(/[^0-9.]/g, '') });
+    if (r.owner && r.owner !== meU()) try { twNotify(r.owner, '📨 Renewal to follow up: ' + s.label, (s.who || '') + ' — applied ' + fd(ap) + (r.appliedTo ? ' to ' + r.appliedTo : '') + '. You are the follow-up person.', '/', 'ren-' + (o.id || '')); } catch (e) {}
     var fin = function () {
       setSt(s, o, r); log('Renewal applied: ' + s.label + ' — ' + (s.who || vn(s.vessel)) + (r.appliedTo ? ' (to ' + r.appliedTo + ')' : ''));
       note('📨 Renewal applied: ' + s.label + ' — ' + (s.who || vn(s.vessel)));
@@ -312,6 +394,15 @@
           it.sev = it.expDays < 0 ? 'overdue' : 'pending';
           it.what = it.what.replace(/ expires$/, '') + ' — renewal applied' + (r.appliedTo ? ' · ' + r.appliedTo : '');
           it.note = (it.expDays < 0 ? 'EXPIRED ' + fd(it.expDate) : 'expires ' + fd(it.expDate)) + (r.ref ? ' · receipt ' + r.ref : '') + (r.ack ? ' · 🧾 receiving copy saved' : ' · no receiving copy yet');
+          if (r.owner) it.note += ' · 👤 ' + personName(r.owner);
+          if (r.chaseOn && r.chaseOn <= td()) {
+            it.sev = it.expDays < 0 ? 'overdue' : 'urgent'; it.note += ' · ⏰ CHASE — nothing since ' + fd(r.appliedOn); it.chase = true;
+            if (r.chasedOn !== td() && r.owner) {   /* once a day, to the follow-up person */
+              r.chasedOn = td(); try { saveDB(); TWSync.syncNow([s.col]); } catch (e) {}
+              try { twNotify(r.owner, '⏰ Chase: ' + s.label, (s.who || '') + ' — applied ' + fd(r.appliedOn) + (r.appliedTo ? ' to ' + r.appliedTo : '') + ', nothing received yet.', '/', 'chase-' + (s.id || '')); } catch (e) {}
+              try { pushNotification('⏰ Chase renewal: ' + s.label + ' — ' + (s.who || '') + ' (follow-up: ' + personName(r.owner) + ')', 'warn', 'all'); } catch (e) {}
+            }
+          }
         } else if (r && r.status === 'issued') {
           it.ren = r; it.sev = 'urgent'; it.note = '🆕 new one received ' + fd(r.receivedOn || '') + ' — upload it';
         }
@@ -438,6 +529,8 @@
     + '.tal-kn b{display:block;font-size:13px}.tal-kn small{font-size:11px;color:var(--t3)}.tal-kd{text-align:right;white-space:nowrap;font-size:11.5px;color:var(--t3)}.tal-kd .k-days{width:62px!important;min-height:36px!important;padding:6px 8px!important;display:inline-block;margin-right:6px;text-align:center}'
     + '.tal-kt small.muted,.tal-ck small.muted{color:var(--t3)}.tal-rule{display:grid;grid-template-columns:minmax(0,1fr) 74px 46px 34px;gap:8px;align-items:center;margin-bottom:8px}.tal-ck{display:flex;gap:8px;align-items:center;font-size:13px;margin:4px 0}.tal-users{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:2px 12px}'
     + '.tal-sw{position:relative;display:inline-block;width:40px;height:22px}.tal-sw input{opacity:0;width:0;height:0}.tal-sw span{position:absolute;inset:0;background:#cbd5e1;border-radius:22px;transition:.2s;cursor:pointer}.tal-sw span:before{content:"";position:absolute;width:16px;height:16px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.2s;box-shadow:0 1px 3px rgba(0,0,0,.2)}.tal-sw input:checked+span{background:var(--accent,#2563eb)}.tal-sw input:checked+span:before{transform:translateX(18px)}'
+    + '.tw-rn-ck .h{margin-bottom:4px}.tw-rn-ck .n{background:#ede9fe!important}.tw-rn-ckn{margin-left:auto;font-size:12px;font-weight:800;color:#7c3aed;background:#f5f3ff;border-radius:999px;padding:2px 10px}.tw-rn-src{font-size:11.5px;color:var(--t3);margin-bottom:8px}.tw-rn-cl{display:grid;gap:4px}.tw-rn-cl label{display:flex;gap:8px;align-items:flex-start;font-size:13px;padding:5px 8px;border-radius:9px;cursor:pointer}.tw-rn-cl label:hover{background:var(--s2,#f8fafc)}.tw-rn-cl input{margin-top:2px}'
+    + '.tw-rn-read{font-size:12.5px;color:var(--t3);background:var(--s2,#f8fafc);border-radius:10px;padding:8px 10px;margin:-4px 0 10px}.tw-rn-read.busy{color:#1d4ed8;background:#eff6ff}.tw-rn-read.ok{color:#166534;background:#f0fdf4}.tw-rn-read.warn{color:#9a3412;background:#fff7ed}.tw-rn-hl{box-shadow:0 0 0 4px rgba(34,197,94,.35)!important;border-color:#22c55e!important;transition:box-shadow .3s}'
     + '.tw-miss-x{border:0;background:transparent;color:inherit;cursor:pointer;font-weight:800;margin-left:4px;padding:0 2px;opacity:.6}.tw-miss-x:hover{opacity:1}';
   document.head.appendChild(st);
 })();

@@ -238,6 +238,10 @@
     return out;
   }
   function num(s) { var n = parseFloat(String(s).replace(/,/g, '')); return isNaN(n) ? null : n; }
+  /* 9.85: read the text of any file (used by the renewal window) */
+  window.twOcrFile = function (file, prog) {
+    return toCanvasFromFile(file).then(function (c) { return loadOCR(prog).then(function (w) { return w.recognize(c); }); }).then(function (r) { return (r && r.data && r.data.text) || ''; });
+  };
   window.twScanExtract = function (text) {
     var lines = String(text || '').split(/\n+/).map(function (l) { return l.trim(); }).filter(Boolean), F = { expiry: [], issue: [], date: [], amount: [], total: [], gstin: [], pan: [], docno: [], phone: [], email: [], reg: [], ifsc: [] };
     lines.forEach(function (l, i) {
