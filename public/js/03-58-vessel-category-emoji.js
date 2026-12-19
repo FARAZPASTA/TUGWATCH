@@ -10,7 +10,7 @@
   var EMO = [
     [/hopper/i, '🪨'], [/crane/i, '🏗️'], [/jack ?up|pontoon|platform/i, '🏗️'], [/dredg/i, '⛏️'],
     [/tug|ahts/i, '🚢'], [/barge/i, '⛴️'], [/survey/i, '🧭'], [/offshore|supply/i, '🛢️'],
-    [/speed|patrol|pilot|crew boat/i, '🚤'], [/boat|craft|frp/i, '🛶'], [/irs|class/i, '📜'],
+    [/steel boat/i, '⚓'], [/speed|patrol|pilot|crew boat/i, '🚤'], [/boat|craft|frp/i, '🛶'], [/irs|class/i, '📜'],
     [/inland|iwt|river/i, '🏞️'], [/coastal/i, '🌊'], [/specialis/i, '⚙️'], [/other|local/i, '📦']
   ];
   function emo(v) { for (var i = 0; i < EMO.length; i++) if (EMO[i][0].test(v)) return EMO[i][1]; return '🚢'; }
@@ -36,11 +36,11 @@
   }
   function run() {
     var cat = document.getElementById('v-cat');
-    if (cat) { addOpt(cat, 'Hopper Barge', /^barge$/i); decorate(cat); }
-    ['v-type', 'ed-type-vessel'].forEach(function (id) { var t = document.getElementById(id); if (t) { addOpt(t, 'Hopper Barge', /hopper barge|deck barge|cargo barge|barge/i); decorate(t); } });
+    if (cat) { addOpt(cat, 'Hopper Barge', /^barge$/i); addOpt(cat, 'Steel Boat', /barge|pontoon/i); decorate(cat); }
+    ['v-type', 'ed-type-vessel'].forEach(function (id) { var t = document.getElementById(id); if (t) { addOpt(t, 'Hopper Barge', /hopper barge|deck barge|cargo barge|barge/i); addOpt(t, 'Steel Boat', /barge|pontoon/i); decorate(t); } });
     if (window.__twEditVesselId) ['ed-type', 'edx-cat'].forEach(function (id) {
       var t = document.getElementById(id); if (!t) return;
-      addOpt(t, 'Hopper Barge', id === 'edx-cat' ? /^barge$/i : /barge/i); decorate(t);
+      addOpt(t, 'Hopper Barge', id === 'edx-cat' ? /^barge$/i : /barge/i); addOpt(t, 'Steel Boat', /barge|pontoon/i); decorate(t);
     });
   }
   window.twVesselListEmoji = run;

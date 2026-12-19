@@ -1214,7 +1214,7 @@ var CAT_DEFAULTS = {
   nokRelations:     ['Spouse / Wife','Father','Mother','Son','Daughter','Brother','Sister','Other'],
   departments:      ['Operations','Accounts','Technical','HR','Procurement','Management','Safety / QHSE'],
   visaPaymentModes: ['Bank Transfer','Cash','UPI','Cheque','Company Card'],
-  vesselCategories: ['Tug Boat','Barge','Jack Up / Pontoon','Dredger','Survey Vessel','Crane Barge','Supply Vessel','Other'],
+  vesselCategories: ['Tug Boat','Barge','Steel Boat','Jack Up / Pontoon','Dredger','Survey Vessel','Crane Barge','Supply Vessel','Other'],
 };
 
 function getCategories(key) {

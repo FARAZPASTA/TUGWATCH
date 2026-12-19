@@ -1,6 +1,6 @@
 {
-  "version": "9.86.0",
+  "version": "9.88.0",
   "minVersion": "9.81.0",
-  "notes": "Work Files: Mobilisation, Survey, Voyage permission, New registry, Transfer of ownership \u2014 letters and forms written from TugWatch in your own formats, papers from the Vault, one pack; Ports & offices; vessel details for forms",
+  "notes": "Customise everything (menu, lists, forms, columns, words, letter wording); STS ship-to-ship trips in the Trip Register",
   "apk": "https://github.com/FARAZPASTA/TUGWATCH/releases/latest"
 }

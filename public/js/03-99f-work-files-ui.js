@@ -392,6 +392,7 @@
   }
   function isImg(f) { return /^image\//.test(f.type || '') || /\.(png|jpe?g|gif|webp|bmp)(\?|#|$)/i.test(f.name + ' ' + f.url) || /^data:image/.test(f.url); }
   function isPdf(f) { return /pdf/i.test(f.type || '') || /\.pdf(\?|#|$)/i.test(f.name + ' ' + String(f.url).split('?')[0]) || /^data:application\/pdf/.test(f.url); }
+  W.pdfImages = pdfImages; W.isImg = isImg; W.isPdf = isPdf; W.PACK_CSS = PACK_CSS;
   W.buildPack = function (wf, only, cb) {
     var J = W.JOBS[wf.job], x = W.ctx(wf), co = x.c, items = J.items.map(function (it) { return W.paper(wf, it); }).filter(function (p) { return !p.na && (!only || p.letter === only || p.k === only); });
     if (only && !items.length) items = [{ letter: only, title: (W.LETTERS[only] || {}).t || only, files: [] }];

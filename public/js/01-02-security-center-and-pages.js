@@ -1839,6 +1839,7 @@ function onVesselCatChange(cat) {
     'Tug Boat':           ['Harbour Tug','Ocean Tug','Anchor Handling Tug','Salvage Tug','River Tug','Push Tug'],
     'Barge':              ['Cargo Barge','Deck Barge','Split Hopper Barge','Dumb Barge','Self-Propelled Barge'],
     'Jack Up / Pontoon':  ['Jack Up Barge','Pontoon','Spud Pontoon','Self-Elevating Platform','Work Platform'],
+    'Steel Boat':         ['Steel Boat'],
     'Small Craft / Boat': ['Steel Boat','Wooden Boat','Fiber / FRP Boat','Speed Boat','Crew Boat','Survey Boat','Pilot Boat','Patrol Boat'],
     'Specialised Vessel': ['Dredger','Crane Barge','Floating Crane','Survey Vessel'],
     'Offshore Support':   ['Offshore Support Vessel','Supply Vessel','AHTS','Platform Supply'],
