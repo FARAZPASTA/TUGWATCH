@@ -1,6 +1,6 @@
 {
-  "version": "9.85.0",
+  "version": "9.86.0",
   "minVersion": "9.81.0",
-  "notes": "Access Map and one access rule; search panel and phone layout fixed; app PIN; renewal follow-up, chase, papers checklist, reads new document; Ready to sail; 12-month plan; reasons for removing alerts",
+  "notes": "Work Files: Mobilisation, Survey, Voyage permission, New registry, Transfer of ownership \u2014 letters and forms written from TugWatch in your own formats, papers from the Vault, one pack; Ports & offices; vessel details for forms",
   "apk": "https://github.com/FARAZPASTA/TUGWATCH/releases/latest"
 }
