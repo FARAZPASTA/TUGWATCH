@@ -35,8 +35,10 @@
     X + '.x-mhd2 #edit-sub,' + X + '.x-mhd2 .modal-title+div{font-size:12.5px!important;color:var(--t3)!important;margin-top:2px}',
     X + '.overlay .modal.x-self>.x-mhd{top:0!important}' + X + '.overlay .modal.x-self>.modal-footer{bottom:0!important}',
     X + '#edit-body{padding:4px 0 0!important}',
+    /* 9.82: buttons never fall off the edge — the bar wraps to a second line instead */
+    X + '.overlay .modal>.modal-footer{flex-wrap:wrap!important;row-gap:8px!important}' + X + '.overlay .modal>.modal-footer>*{max-width:100%}',
     X + '.modal-footer.x-ft2{justify-content:flex-start!important;gap:8px!important}' + X + '.modal-footer.x-ft2 .tw-scan-btn{margin-right:0!important}',
-    '@media(max-width:600px){' + X + '.modal-footer.x-ft2{flex-wrap:nowrap!important}' + X + '.modal-footer.x-ft2 #edit-delete-btn{font-size:0!important;padding:10px 12px!important}' + X + '.modal-footer.x-ft2 #edit-delete-btn svg{width:16px!important;height:16px!important}' + X + '.modal-footer .tw-scan-btn .t{display:none}' + X + '.modal-footer .tw-scan-btn{padding:10px 12px!important}' + X + '.x-mhd .modal-sub,' + X + '.x-mhd2 #edit-sub{display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}}',
+    '@media(max-width:600px){' + X + '.modal-footer.x-ft2{flex-wrap:wrap!important}' + X + '.modal-footer.x-ft2 #edit-delete-btn{font-size:0!important;padding:10px 12px!important}' + X + '.modal-footer.x-ft2 #edit-delete-btn svg{width:16px!important;height:16px!important}' + X + '.modal-footer .tw-scan-btn .t{display:none}' + X + '.modal-footer .tw-scan-btn{padding:10px 12px!important}' + X + '.x-mhd .modal-sub,' + X + '.x-mhd2 #edit-sub{display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}}',
     X + '.modal .x-card{border:1px solid var(--x-line-2,#e5e7eb);border-radius:18px;padding:14px 16px 2px;margin:0 0 14px;background:linear-gradient(180deg,color-mix(in oklab,var(--accent) 3%,var(--s1)),var(--s1))}',
     X + '.modal .x-card>.x-sec:first-child{margin:0 0 12px!important}',
     /* footer */
@@ -51,7 +53,12 @@
     X + '.modal .fg:focus-within>.fl{color:var(--accent)!important}',
     /* 9.81: labels with a "Not on this vessel" tick: tick on its own line, label keeps its width */
     X + '.modal .fl{flex-wrap:wrap}' + X + '.modal .fl .tw-na{flex-basis:100%;margin:4px 0 0!important;font-size:11.5px!important}',
+    X + '.modal .form-label{display:block;font-size:12.5px;font-weight:700;color:var(--x-ink2,#475467);margin:0 0 6px}' + X + '.modal .form-input{width:100%;box-sizing:border-box;min-height:44px;padding:10px 14px;border:1.5px solid var(--x-line,#e5e7eb);border-radius:14px;background:var(--s1,#fff);font-size:14.5px;font-family:inherit;color:inherit;transition:border-color .15s,box-shadow .15s}' + X + '.modal .form-input:focus{outline:none;border-color:var(--accent,#2563eb);box-shadow:0 0 0 4px rgba(37,99,235,.12)}' + X + '.modal textarea.form-input{min-height:64px}',
     X + '.modal .fg{min-width:0}' + X + '.modal .fi{min-width:0;text-overflow:ellipsis}',
+    /* 9.82: grid cells may shrink; a long dropdown no longer squashes the next column to nothing */
+    '.modal [style*="grid-template-columns"]>*,.modal .fr2>*,.modal .fr3>*,.modal .fr4>*{min-width:0}',
+    '.modal td:has(>input,>select,>button),.modal th{padding:3px 4px!important}.modal td>input.fi,.modal td>select.fi{min-height:40px;padding-left:10px;padding-right:8px}',
+    '.modal [style*="grid-template-columns"]>*>select,.modal [style*="grid-template-columns"]>*>input{max-width:100%;width:100%}',
     /* rows of 3-4 fields flow to fit; Make / Model / Sr No groups get a full row each */
     X + '.modal .fr4,' + X + '.modal .fr4[style]{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))!important}',
     X + '.modal .fr3:not(.fg>.fr3){grid-template-columns:repeat(auto-fit,minmax(190px,1fr))!important}',
@@ -103,7 +110,10 @@
       mh.classList.add('x-mhd', 'x-mhd2'); var t2 = mh.querySelector('.modal-title');
       var ic2 = document.createElement('div'); ic2.className = 'x-ic'; ic2.textContent = iconFor(t2.textContent); mh.insertBefore(ic2, mh.firstChild);
       var pg2 = document.createElement('div'); pg2.className = 'x-prog'; pg2.style.display = 'none'; pg2.innerHTML = '<span class="x-t"></span><div class="x-bar"><i></i></div>'; mh.appendChild(pg2);
-      var kids = [].slice.call(m.children).reverse(), fb = kids.filter(function (c) { return c.tagName === 'DIV' && c.querySelector('.btn-primary') && !c.querySelector('.fg,input.fi,select.fi'); })[0];
+      /* 9.82: a button bar holds buttons, not form boxes — otherwise a whole form body was taken for the footer */
+      var isBar = function (c) { return c && c.tagName === 'DIV' && c.querySelector('.btn-primary') && !c.querySelector('.fg,input:not([type=hidden]):not([type=checkbox]),select,textarea'); };
+      var kids = [].slice.call(m.children).reverse(), fb = kids.filter(isBar)[0];
+      if (!fb) { var body2 = kids.filter(function (c) { return c.tagName === 'DIV' && c !== mh; })[0]; var last = body2 && body2.lastElementChild; if (isBar(last)) fb = last; }
       if (fb && !fb.classList.contains('modal-footer')) fb.classList.add('modal-footer', 'x-ft2');
     }
     var cs = getComputedStyle(m); m.classList.toggle('x-self', /auto|scroll/.test(cs.overflowY));

@@ -52,6 +52,7 @@
     var logs = [].concat(DB.activityLog || [], DB.log || []).filter(Boolean), seen = {}, gone = {}, out = [];
     logs.forEach(function (e) { var m = String(e.msg || ''); if (/deleted|removed|archived|signed off|moved to/i.test(m)) gone[norm(m)] = 1; });
     var goneTxt = Object.keys(gone).join('|');
+    var dis = {}; (DB.alertAcks || []).forEach(function (a) { if (a && String(a.id).indexOf('mentry|') === 0) dis[a.id] = 1; });   /* 9.84: removed by someone allowed to */
     RULES.forEach(function (R) {
       var hay = null;
       logs.forEach(function (e) {
@@ -59,20 +60,38 @@
         if (goneTxt.indexOf(key) >= 0) return;
         if (hay === null) hay = norm(R.cols.map(function (c) { try { return JSON.stringify(DB[c] || []); } catch (x) { return ''; } }).join('|'));
         if (hay.indexOf(key) >= 0) return;
-        out.push({ page: R.page, what: R.what, ic: R.ic, t: m[1].trim(), by: e.by || '', at: e.ts || e.time || e.at || '' });
+        var mk = 'mentry|' + R.page + '|' + key; if (dis[mk]) return;
+        out.push({ page: R.page, what: R.what, ic: R.ic, t: m[1].trim(), by: e.by || '', at: e.ts || e.time || e.at || '', key: mk });
       });
     });
     cache = { at: Date.now(), v: out }; return out;
   }
   window.twMissingAll = missingAll;
+  window.twMissDismiss = function (keys) {
+    if (!(typeof twCanDismissAlerts === 'function' && twCanDismissAlerts())) { uiAlert('Only people allowed by the Master can remove these warnings.'); return; }
+    var all = missingAll(), list = DB.alertAcks = (DB.alertAcks || []).filter(Boolean), n = 0;
+    keys.forEach(function (k) {
+      var x = all.filter(function (y) { return y.key === k; })[0]; if (!x || list.some(function (a) { return a.id === k; })) return;
+      list.push({ id: k, until: 'done', reason: 'removed missing-entry warning', by: CU ? CU.name : '', at: new Date().toISOString(), what: x.what + ': ' + x.t, who: x.by || '' });
+      try { audit('Removed warning: ' + x.what + ' “' + x.t + '” (added by ' + (x.by || '?') + ') was not in the list', 'var(--t3)'); } catch (e) {}
+      n++;
+    });
+    cache.at = 0; try { saveDB(); } catch (e) {} try { TWSync.syncNow(['alertAcks']); } catch (e) {}
+    ['tw-miss', 'tw-miss-dash'].forEach(function (id) { var b = $i(id); if (b) b.dataset.sig = ''; });
+    document.querySelectorAll('.tw-miss-x').forEach(function (b) { var oc = b.getAttribute('onclick') || ''; if (keys.some(function (k) { return oc.indexOf(k) >= 0; })) { var c = b.closest('.chip'); if (c) c.remove(); } });
+    if (n && missingAll().filter(function (x) { return keys.indexOf(x.key) < 0; }).length === 0) { var bb = $i('tw-miss'); if (bb) bb.remove(); }
+    try { toast(n + ' warning' + (n === 1 ? '' : 's') + ' removed', 'var(--ok)'); } catch (e) {}
+  };
   window.twMissingVehicles = function () { return missingAll().filter(function (x) { return x.page === 'vehicles'; }).map(function (x) { return { reg: x.t, by: x.by, at: x.at }; }); };
   function box(host, L, id, before) {
     var b = $i(id);
     if (!L.length) { if (b) b.remove(); return; }
     var who = {}; L.forEach(function (x) { if (x.by) who[x.by] = 1; });
+    var canX = typeof twCanDismissAlerts === 'function' && twCanDismissAlerts();
     var html = '<div style="font-weight:800;font-size:14px;margin-bottom:4px">⚠️ ' + L.length + ' ' + (L.length > 1 ? 'entries were' : 'entry was') + ' added on another device but ' + (L.length > 1 ? 'are' : 'is') + ' not in this list</div>'
       + '<div style="font-size:12.5px;margin-bottom:8px">According to the Activity Log. Most likely still saved only on the device of <b>' + E(Object.keys(who).join(', ') || 'the person who added them') + '</b>. Ask them to open TugWatch on that same phone / computer and browser, online, and press <b>Send now</b> on the red bar. Do not clear that browser or log out there.</div>'
-      + '<div style="display:flex;gap:6px;flex-wrap:wrap">' + L.slice(0, 40).map(function (x) { return '<span class="chip chip-warn" title="' + E((x.by ? 'by ' + x.by : '') + (x.at ? ' · ' + x.at : '')) + '">' + x.ic + ' ' + E(x.t) + (x.by ? ' · ' + E(x.by) : '') + '</span>'; }).join('') + (L.length > 40 ? ' …' : '') + '</div>';
+      + '<div style="display:flex;gap:6px;flex-wrap:wrap">' + L.slice(0, 40).map(function (x) { return '<span class="chip chip-warn" title="' + E((x.by ? 'by ' + x.by : '') + (x.at ? ' · ' + x.at : '')) + '">' + x.ic + ' ' + E(x.t) + (x.by ? ' · ' + E(x.by) : '') + (canX ? '<button class="tw-miss-x" title="Remove this warning" onclick="twMissDismiss([\'' + x.key + '\'])">✕</button>' : '') + '</span>'; }).join('') + (L.length > 40 ? ' …' : '') + '</div>'
+      + (canX ? '<div style="margin-top:10px"><button class="btn btn-outline btn-sm" onclick="twMissDismiss(\'' + L.map(function (x) { return x.key; }).join('~') + '\'.split(\'~\'))">✕ Remove ' + (L.length > 1 ? 'all ' + L.length + ' warnings' : 'this warning') + '</button> <span style="font-size:11.5px;opacity:.8">Only if you are sure the entry is not needed — it is noted in the Activity Log.</span></div>' : '');
     if (!b) { b = document.createElement('div'); b.id = id; b.className = 'data-card'; b.style.cssText = 'padding:14px 16px;border-left:4px solid #d97706;background:#fffbeb;color:#78350f;margin-bottom:12px'; host.insertBefore(b, before); }
     if (b.dataset.sig !== html) { b.dataset.sig = html; b.innerHTML = html; }
   }

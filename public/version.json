@@ -1,6 +1,6 @@
 {
-  "version": "9.82.0",
+  "version": "9.84.0",
   "minVersion": "9.81.0",
-  "notes": "Vessel form: each number box shows its own example instead of \"350 KG\"",
+  "notes": "Alert settings per type and per document, renewal Applied \u2192 receiving copy \u2192 new document from Alerts, Mobilisation register with NDC, who may remove alerts",
   "apk": "https://github.com/FARAZPASTA/TUGWATCH/releases/latest"
 }

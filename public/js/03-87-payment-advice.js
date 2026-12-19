@@ -38,9 +38,9 @@
   /* ───────────── form extras ───────────── */
   var X = { bills: [], paidFrom: '', vEmail: '', vMobile: '', vAddr: '' };
   function billRow(b, i) {
-    return '<tr data-i="' + i + '"><td><input class="fi pab-no" value="' + E(b.no || '') + '" placeholder="Bill / invoice no." style="min-width:110px"></td><td><input class="fi pab-dt" type="date" value="' + E(b.date || '') + '"></td>'
-      + '<td><input class="fi pab-amt" inputmode="decimal" value="' + E(b.amt || '') + '" placeholder="0" style="width:95px"></td><td><input class="fi pab-tds" inputmode="decimal" value="' + E(b.tds || '') + '" placeholder="0" style="width:75px"></td>'
-      + '<td><input class="fi pab-oth" inputmode="decimal" value="' + E(b.oth || '') + '" placeholder="0" style="width:75px"></td><td class="pab-net" style="text-align:right;font-weight:700;white-space:nowrap;padding:0 6px">' + inr(n(b.amt) - n(b.tds) - n(b.oth)) + '</td>'
+    return '<tr data-i="' + i + '"><td><input class="fi pab-no" value="' + E(b.no || '') + '" placeholder="Bill / invoice no." style="min-width:72px"></td><td><input class="fi pab-dt" type="date" value="' + E(b.date || '') + '" style="width:134px;padding-left:8px;padding-right:4px"></td>'
+      + '<td><input class="fi pab-amt" inputmode="decimal" value="' + E(b.amt || '') + '" placeholder="0" style="width:72px"></td><td><input class="fi pab-tds" inputmode="decimal" value="' + E(b.tds || '') + '" placeholder="0" style="width:56px"></td>'
+      + '<td><input class="fi pab-oth" inputmode="decimal" value="' + E(b.oth || '') + '" placeholder="0" style="width:56px"></td><td class="pab-net" style="text-align:right;font-weight:700;white-space:nowrap;padding:0 6px">' + inr(n(b.amt) - n(b.tds) - n(b.oth)) + '</td>'
       + '<td><button type="button" class="btn btn-ghost btn-sm" style="color:var(--err)" data-rm="' + i + '">✕</button></td></tr>';
   }
   function readBills() { return [].map.call(document.querySelectorAll('#pa-x-bills tr[data-i]'), function (r) { return { no: r.querySelector('.pab-no').value.trim(), date: r.querySelector('.pab-dt').value, amt: r.querySelector('.pab-amt').value.trim(), tds: r.querySelector('.pab-tds').value.trim(), oth: r.querySelector('.pab-oth').value.trim() }; }).filter(function (b) { return b.no || n(b.amt); }); }
@@ -60,7 +60,7 @@
     X = { bills: (rec && rec.bills ? rec.bills.slice() : []), paidFrom: rec && rec.paidFrom || '', vEmail: rec && rec.vendorEmail || '', vMobile: rec && rec.vendorMobile || '', vAddr: rec && rec.vendorAddr || '' };
     if (!X.bills.length) X.bills.push({});
     var co = (DB.companies || []).filter(function (c) { return c && c.id === ($i('pa-company') || {}).value; })[0] || (DB.companies || [])[0] || {};
-    fg.insertAdjacentHTML('beforebegin', '<div id="pa-x" style="border:1px dashed var(--b2);border-radius:10px;padding:10px;margin:8px 0">'
+    fg.insertAdjacentHTML('beforebegin', '<div id="pa-x" style="grid-column:1/-1;border:1px dashed var(--b2);border-radius:10px;padding:10px;margin:8px 0">'
       + '<div style="font-weight:800;font-size:12.5px;margin-bottom:6px">🧾 Bills paid <span style="font-weight:400;color:var(--t3)">(shown on the advice — net = amount − TDS − other)</span></div>'
       + '<div style="overflow:auto"><table id="pa-x-bills" style="width:100%;border-collapse:separate;border-spacing:4px"></table></div><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><button type="button" class="btn btn-ghost btn-sm" id="pa-x-add">＋ Add bill</button><span id="pa-x-tot" style="font-size:12.5px"></span></div>'
       + '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;margin-top:8px">'

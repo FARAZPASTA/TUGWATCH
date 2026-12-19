@@ -335,7 +335,7 @@
   /* the button: in every entry form that has date / number / text boxes */
   setInterval(function () {
     document.querySelectorAll('.overlay.on>.modal').forEach(function (m) {
-      if (m.querySelector('.tw-scan-btn') || m.closest('#tw-scan,#tw-vp,#tw-cz,#tw-drv')) return;
+      if (m.querySelector('.tw-scan-btn') || m.closest('#tw-scan,#tw-vp,#tw-cz,#tw-drv') || m.querySelector('input[type=password]')) return;
       var ft = m.querySelector(':scope>.modal-footer'); if (!ft || !ft.querySelector('.btn-primary')) return;
       var ins = [].filter.call(m.querySelectorAll('.fg input,.fg textarea'), function (i) { var l = i.closest('.fg').querySelector('.fl'); return l && kindOf(l.textContent, i); });
       if (ins.length < 2) return;
