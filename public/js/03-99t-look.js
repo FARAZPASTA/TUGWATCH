@@ -178,22 +178,25 @@
     return h;
   }
   function greet() { var h = new Date().getHours(); return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; }
-  var heroSig = '';
+  var heroSig = '', heroAt = 0;
   function buildHome(force) {
     var dash = $i('p-dashboard'); if (!dash || !window.DB || !window.CU) return;
-    var hero = $i('tw-home'), more = $i('tw-dash-more');
+    var hero = $i('tw-home');
     if (!hero) { hero = document.createElement('div'); hero.id = 'tw-home'; dash.insertBefore(hero, dash.firstChild); }
-    if (!more) {
-      more = document.createElement('div'); more.id = 'tw-dash-more';
+    if (!$i('tw-dash-tg')) {
       var tg = document.createElement('button'); tg.id = 'tw-dash-tg'; tg.className = 'tw-dash-tg';
-      tg.onclick = function () { var on = !document.body.classList.contains('tw-dash-full'); document.body.classList.toggle('tw-dash-full', on); ls('tw_dash_full_' + who(), on ? '1' : '0'); tg.innerHTML = on ? '▴ Hide full dashboard' : '📊 Full dashboard ▾'; if (on) countUp(more); };
-      hero.insertAdjacentElement('afterend', tg); tg.insertAdjacentElement('afterend', more);
-      var on = ls('tw_dash_full_' + who()) === '1'; document.body.classList.toggle('tw-dash-full', on); tg.innerHTML = on ? '▴ Hide full dashboard' : '📊 Full dashboard ▾';
+      var paint = function () { var on = document.body.classList.contains('tw-dash-full'); tg.innerHTML = on ? '▴ Hide full dashboard' : '📊 Full dashboard ▾'; };
+      tg.onclick = function () { var on = !document.body.classList.contains('tw-dash-full'); document.body.classList.toggle('tw-dash-full', on); ls('tw_dash_full_' + who(), on ? '1' : '0'); paint(); if (on) setTimeout(function () { countUp(dash); }, 30); };
+      hero.insertAdjacentElement('afterend', tg);
+      document.body.classList.toggle('tw-dash-full', ls('tw_dash_full_' + who()) === '1'); paint();
     }
-    /* everything else on the dashboard lives in the fold */
-    [].slice.call(dash.children).forEach(function (ch) { if (ch !== hero && ch !== more && ch.id !== 'tw-dash-tg') more.appendChild(ch); });
+    /* older versions put the dashboard into a fold: take it back out once */
+    var more = $i('tw-dash-more'); if (more) { while (more.firstChild) dash.appendChild(more.firstChild); more.remove(); }
+    /* the tiles are redrawn at most every 15 s, and only if something changed — no jumping */
+    if (!force && Date.now() - heroAt < 15000) return;
+    heroAt = Date.now();
     var html = heroHtml();
-    if (force || html !== heroSig) { heroSig = html; hero.innerHTML = html; if (curPage() === 'dashboard') countUp(hero); }
+    if (force || html !== heroSig) { var first = !heroSig; heroSig = html; hero.innerHTML = html; if ((force || first) && curPage() === 'dashboard') countUp(hero); }
   }
   window.twBuildHome = buildHome;
 
@@ -222,7 +225,8 @@
     if (!any && blocks.length && !other) [].forEach.call(s.querySelectorAll('.ticker-unit'), function (u) { var d = document.createElement('div'); d.className = 'led-stock-block tw-tk-none'; d.style.cssText = 'display:inline-flex;align-items:center;padding:0 24px;height:100%;color:#00e676;font-weight:800'; d.textContent = '✅ NOTHING URGENT — TAP "ALL" TO SEE EVERYTHING'; u.appendChild(d); });
     var bar = $i('fleet-live-ticker-bar');
     if (bar && !$i('tw-tk-mode')) { var b = document.createElement('button'); b.id = 'tw-tk-mode'; b.className = 'tw-tk-mode'; b.onclick = function (e) { e.stopPropagation(); ls('tw_tick_all_' + who(), urgentOnly() ? '1' : '0'); b.textContent = urgentOnly() ? '🔴 Urgent' : '☰ All'; try { renderLiveTickerBar(); } catch (x) { tickerFilter(); } }; b.textContent = urgentOnly() ? '🔴 Urgent' : '☰ All'; b.title = 'Show only urgent messages, or all'; var lab = bar.firstElementChild; if (lab) lab.insertAdjacentElement('afterend', b); else bar.insertBefore(b, bar.firstChild); }
-    try { if (typeof startTickerLoop === 'function') startTickerLoop(); } catch (e) {}
+    var sig = urgentOnly() + '|' + blocks.map(function (b) { return b.style.display === 'none' ? 0 : 1; }).join('') + '|' + s.querySelectorAll('.tw-tk-none').length;
+    if (sig !== s.dataset.twTk) { s.dataset.twTk = sig; try { if (typeof startTickerLoop === 'function') startTickerLoop(); } catch (e) {} }
   }
   function hookTicker() {
     if (typeof window.renderLiveTickerBar !== 'function' || window.renderLiveTickerBar.__tw) return;
@@ -490,7 +494,7 @@
     '.tw-hero-t::before{content:"";position:absolute;inset:0 auto 0 0;width:5px;background:var(--tc,#94a3b8)}.tw-hero-t.t-red{--tc:#dc2626}.tw-hero-t.t-amb{--tc:#f59e0b}.tw-hero-t.t-ok{--tc:#16a34a}.tw-hero-t.t-blue{--tc:#2563eb}.tw-hero-t.t-fleet{--tc:#0ea5e9}',
     '.tw-hero-i{font-size:20px}.tw-hero-t b{font-size:32px;line-height:1.05;font-weight:800;letter-spacing:-.5px}.tw-hero-l{font-size:13px;font-weight:700}.tw-hero-t small{font-size:11.5px;color:var(--t3);line-height:1.35}',
     '.tw-dash-tg{display:block;margin:12px auto;border:1px dashed var(--b2);background:transparent;color:var(--t2);border-radius:999px;padding:7px 18px;font-size:12.5px;font-weight:700;cursor:pointer}',
-    'body:not(.tw-dash-full) #tw-dash-more{display:none}',
+    '#p-dashboard.on{display:flex!important;flex-direction:column}#p-dashboard>#tw-home{order:-2}#p-dashboard>#tw-dash-tg{order:-1;align-self:center}body:not(.tw-dash-full) #p-dashboard>:not(#tw-home):not(#tw-dash-tg){display:none!important}#p-dashboard>*{flex-shrink:0}',
     /* ticker */
     '.tw-tk-mode{flex:0 0 auto;margin:0 6px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.08);color:#fff;border-radius:999px;padding:3px 10px;font-size:11px;font-weight:800;cursor:pointer;white-space:nowrap}',
     '#ticker-content-stream .led-stock-block{cursor:pointer}',
