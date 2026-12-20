@@ -213,28 +213,68 @@
   window.twCountUp = countUp;
 
   /* ═════════════ U4 · ticker ═════════════ */
+  /* One smooth scroll that never restarts: the position carries on through every refresh,
+     and the messages are repeated until they fill the bar, so there is no gap and no jump. */
   function urgentOnly() { return ls('tw_tick_all_' + who()) !== '1'; }
+  var TK = { pos: 0, last: 0, raf: 0, w: 0 };
+  function tkCfg() { var c = (window.DB && DB.masterConfig) || {}, sec = (c.tickerSpeed && !isNaN(c.tickerSpeed)) ? +c.tickerSpeed : 30; return { px: (60 / Math.max(sec, 5)) * 0.95 * 60 * 0.75, ltr: c.tickerDir === 'ltr' }; }
+  function tkUnit(s) { return s.querySelector('.ticker-unit:not(.tw-tk-clone)'); }
+  function tkFill(s) {
+    [].forEach.call(s.querySelectorAll('.tw-tk-clone'), function (x) { x.remove(); });
+    var u = tkUnit(s); if (!u) { TK.w = 0; return; }
+    var w = u.offsetWidth; TK.w = w; if (!w) return;
+    var bar = (s.parentNode && s.parentNode.offsetWidth) || innerWidth, total = [].reduce.call(s.querySelectorAll('.ticker-unit'), function (a, x) { return a + x.offsetWidth; }, 0), guard = 0;
+    while (total < bar + w + 40 && guard++ < 30) { var c = u.cloneNode(true); c.classList.add('tw-tk-clone'); s.appendChild(c); total += w; }
+  }
+  function tkStep(now) {
+    var s = $i('ticker-content-stream'); if (!s) { TK.raf = 0; return; }
+    var dt = Math.min(0.08, Math.max(0, (now - TK.last) / 1000)); TK.last = now;
+    var bar = s.parentNode && s.parentNode.parentNode;
+    var paused = !!window.tickerIsPaused || (bar && bar.matches && bar.matches(':hover')) || document.hidden;
+    var C = tkCfg();
+    if (!paused && TK.w > 0) { TK.pos += C.px * dt; if (TK.pos >= TK.w) TK.pos -= TK.w * Math.floor(TK.pos / TK.w); }
+    var x = TK.w > 0 ? (C.ltr ? TK.pos - TK.w : -TK.pos) : 0;
+    s.style.transform = 'translate3d(' + x.toFixed(1) + 'px,0,0)';
+    TK.raf = requestAnimationFrame(tkStep);
+  }
+  function tkStart() {
+    var s = $i('ticker-content-stream'); if (!s) return;
+    s.classList.remove('tw-tick', 'tw-tick-paused'); s.style.animation = 'none'; s.style.webkitAnimation = 'none';
+    tkFill(s); if (TK.w) TK.pos = TK.pos % TK.w;
+    try { window._tickerAnimId = -1; } catch (e) {}
+    if (!TK.raf) { TK.last = performance.now(); TK.raf = requestAnimationFrame(tkStep); }
+  }
+  function hookTickerLoop() { if (window.startTickerLoop && window.startTickerLoop.__tw) return; tkStart.__tw = 1; window.startTickerLoop = tkStart; try { startTickerLoop = tkStart; } catch (e) {} }
   function tickerFilter() {
     var s = $i('ticker-content-stream'); if (!s) return;
-    var blocks = [].slice.call(s.querySelectorAll('.led-stock-block'));
+    [].forEach.call(s.querySelectorAll('.tw-tk-clone'), function (x) { x.remove(); });
+    var blocks = [].slice.call(s.querySelectorAll('.led-stock-block:not(.tw-tk-none)'));
     var red = function (b) { return /#ff3344|#dc2626|255, 51, 68/i.test(b.innerHTML); };
     var any = false;
-    blocks.forEach(function (b) { if (b.classList.contains('tw-tk-none')) return; var hide = urgentOnly() && !red(b); b.style.display = hide ? 'none' : ''; if (!hide) any = true; });
+    blocks.forEach(function (b) { var hide = urgentOnly() && !red(b); b.style.display = hide ? 'none' : ''; if (!hide) any = true; });
     [].forEach.call(s.querySelectorAll('.tw-tk-none'), function (x) { x.remove(); });
     var other = [].some.call(s.querySelectorAll('.ticker-unit'), function (u) { var c = u.cloneNode(true); [].forEach.call(c.querySelectorAll('.led-stock-block'), function (x) { x.remove(); }); return c.textContent.trim().length > 3; });
-    if (!any && blocks.length && !other) [].forEach.call(s.querySelectorAll('.ticker-unit'), function (u) { var d = document.createElement('div'); d.className = 'led-stock-block tw-tk-none'; d.style.cssText = 'display:inline-flex;align-items:center;padding:0 24px;height:100%;color:#00e676;font-weight:800'; d.textContent = '✅ NOTHING URGENT — TAP "ALL" TO SEE EVERYTHING'; u.appendChild(d); });
+    if (!any && blocks.length && !other) [].forEach.call(s.querySelectorAll('.ticker-unit'), function (u) { var d = document.createElement('div'); d.className = 'led-stock-block tw-tk-none'; d.style.cssText = 'display:inline-flex;align-items:center;padding:0 40px;height:100%;color:#00e676;font-weight:800'; d.textContent = '✅ NOTHING URGENT — TAP "ALL" TO SEE EVERYTHING'; u.appendChild(d); });
     var bar = $i('fleet-live-ticker-bar');
-    if (bar && !$i('tw-tk-mode')) { var b = document.createElement('button'); b.id = 'tw-tk-mode'; b.className = 'tw-tk-mode'; b.onclick = function (e) { e.stopPropagation(); ls('tw_tick_all_' + who(), urgentOnly() ? '1' : '0'); b.textContent = urgentOnly() ? '🔴 Urgent' : '☰ All'; try { renderLiveTickerBar(); } catch (x) { tickerFilter(); } }; b.textContent = urgentOnly() ? '🔴 Urgent' : '☰ All'; b.title = 'Show only urgent messages, or all'; var lab = bar.firstElementChild; if (lab) lab.insertAdjacentElement('afterend', b); else bar.insertBefore(b, bar.firstChild); }
-    var sig = urgentOnly() + '|' + blocks.map(function (b) { return b.style.display === 'none' ? 0 : 1; }).join('') + '|' + s.querySelectorAll('.tw-tk-none').length;
-    if (sig !== s.dataset.twTk) { s.dataset.twTk = sig; try { if (typeof startTickerLoop === 'function') startTickerLoop(); } catch (e) {} }
+    if (bar && !$i('tw-tk-mode')) { var b = document.createElement('button'); b.id = 'tw-tk-mode'; b.className = 'tw-tk-mode'; b.onclick = function (e) { e.stopPropagation(); ls('tw_tick_all_' + who(), urgentOnly() ? '1' : '0'); b.textContent = urgentOnly() ? '🔴 Urgent' : '☰ All'; var st = $i('ticker-content-stream'); if (st) st.__twHtml = ''; try { renderLiveTickerBar(); } catch (x) { tickerFilter(); } }; b.textContent = urgentOnly() ? '🔴 Urgent' : '☰ All'; b.title = 'Show only urgent messages, or all'; var lab = bar.firstElementChild; if (lab) lab.insertAdjacentElement('afterend', b); else bar.insertBefore(b, bar.firstChild); }
+    tkStart();
   }
   function hookTicker() {
+    hookTickerLoop();
     if (typeof window.renderLiveTickerBar !== 'function' || window.renderLiveTickerBar.__tw) return;
     var o = window.renderLiveTickerBar;
-    var w = function () { var r = o.apply(this, arguments); try { tickerFilter(); } catch (e) {} return r; }; w.__tw = 1;
-    window.renderLiveTickerBar = w; try { renderLiveTickerBar = w; } catch (e) {}
+    var w = function () {
+      var s = $i('ticker-content-stream'), before = s ? s.__twHtml : null;
+      var r = o.apply(this, arguments);
+      s = $i('ticker-content-stream');
+      /* only touch the strip when the messages really changed */
+      if (s && (s.__twHtml !== before || !s.querySelector('.tw-tk-clone, .tw-tk-none') && !TK.raf)) { try { tickerFilter(); } catch (e) {} }
+      return r;
+    };
+    w.__tw = 1; window.renderLiveTickerBar = w; try { renderLiveTickerBar = w; } catch (e) {}
     tickerFilter();
   }
+  window.addEventListener('resize', function () { var s = $i('ticker-content-stream'); if (s) tkFill(s); });
   /* tap a ticker message → the exact record */
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('#ticker-content-stream .led-stock-block'); if (!b) return;
