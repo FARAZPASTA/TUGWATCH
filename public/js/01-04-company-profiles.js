@@ -447,7 +447,7 @@ function previewCompanyLetterhead(coId) {
   var html = '<div style="display:flex;flex-direction:column;gap:16px">';
   
   if (lhData) {
-    var isPdf = lhData.startsWith('data:application/pdf') || lhData.endsWith('.pdf') || lhData.indexOf('JVBERi') !== -1;
+    var isPdf = lhData.startsWith('data:application/pdf') || /\.pdf(\?|#|$)/i.test(lhData) || lhData.indexOf('JVBERi') !== -1;
 
     html += '<div style="background:#f8fafc;border:1.5px solid #cbd5e1;border-radius:10px;padding:16px;text-align:center">' +
       '<div style="font-size:11px;font-weight:700;color:#1e3a8a;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px">' +
@@ -515,7 +515,7 @@ function previewCompanyLetterhead(coId) {
   openModal('m-letterhead-view');
 
   // Trigger PDF rendering inside the modal after opening
-  var isPdfCheck = lhData && (lhData.startsWith('data:application/pdf') || lhData.endsWith('.pdf') || lhData.indexOf('JVBERi') !== -1);
+  var isPdfCheck = lhData && (lhData.startsWith('data:application/pdf') || /\.pdf(\?|#|$)/i.test(lhData) || lhData.indexOf('JVBERi') !== -1);
   if (isPdfCheck) {
     setTimeout(function() {
       var canvas = document.getElementById('lh-modal-canvas');
@@ -534,7 +534,7 @@ function downloadLetterheadExplicitly(coId) {
   var lhData = co.letterheadImage || co.letterhead;
   if (!lhData) { if (typeof toast === 'function') toast('No letterhead attached', 'var(--warn)'); return; }
   
-  var isPdf = lhData.startsWith('data:application/pdf') || lhData.endsWith('.pdf') || lhData.indexOf('JVBERi') !== -1;
+  var isPdf = lhData.startsWith('data:application/pdf') || /\.pdf(\?|#|$)/i.test(lhData) || lhData.indexOf('JVBERi') !== -1;
   var ext = isPdf ? '.pdf' : '.png';
   var filename = (co.name || 'Company').replace(/[^a-zA-Z0-9_-]/g, '_') + '_Official_Letterhead' + ext;
   
@@ -1745,7 +1745,7 @@ function openCompanyEdit(id) {
     var lhImg = modal.querySelector('#co-letterhead-img') || document.getElementById('co-letterhead-img');
     var lhCanvas = modal.querySelector('#co-letterhead-canvas') || document.getElementById('co-letterhead-canvas');
     var lhBtn = modal.querySelector('#co-letterhead-clear-btn') || document.getElementById('co-letterhead-clear-btn');
-    var isPdf = lhData.startsWith('data:application/pdf') || lhData.endsWith('.pdf');
+    var isPdf = lhData.startsWith('data:application/pdf') || /\.pdf(\?|#|$)/i.test(lhData);
     if (isPdf) {
       if (lhImg) lhImg.style.display = 'none';
       if (lhCanvas) {
