@@ -1,6 +1,6 @@
 {
-  "version": "9.92.2",
+  "version": "9.93.0",
   "minVersion": "9.81.0",
-  "notes": "Company card More menu shows in full; unlimited stamps and signatures with Master permission; version number fixed; steady dashboard",
+  "notes": "Tug profile card, compact view, company colours, clearer menu badges, tug chips, phone top bar, print preview, sort any column, act on many rows, row colours by date, drafts, date shortcuts, warn before closing, Back button, record links, copy buttons, Indian numbers, last changed, Undo, tip of the day",
   "apk": "https://github.com/FARAZPASTA/TUGWATCH/releases/latest"
 }
