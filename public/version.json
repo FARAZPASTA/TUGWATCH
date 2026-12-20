@@ -1,5 +1,5 @@
 {
-  "version": "9.96.0",
+  "version": "9.96.1",
   "minVersion": "9.94.0",
   "notes": "Towing calculator (Master & admins), daily tug report that works without signal, port distance table, renewal packs, locked backup on your computer; copies older than 9.94 must reload",
   "apk": "https://github.com/FARAZPASTA/TUGWATCH/releases/latest"
