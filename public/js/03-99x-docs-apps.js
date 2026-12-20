@@ -158,6 +158,7 @@
       + '<datalist id="tw-rt-l">' + portNames().map(function (n) { return '<option value="' + E(n) + '">'; }).join('') + '</datalist>'
       + '<div class="tw-app-wrap"><iframe src="' + E(url) + '" title="' + E(a.label) + '" allow="clipboard-write; geolocation; camera; fullscreen" referrerpolicy="strict-origin-when-cross-origin"></iframe><div class="tw-app-hint">If this stays blank, the site does not allow being shown inside another page — use <b>Open in its own tab ↗</b>.</div></div>';
   }
+  window.twOpenNautiq = function (q) { if (curPageId() !== 'nautiq') go('nautiq'); setTimeout(function () { renderApp('nautiq', q || ''); }, 150); };
   window.twRenderApp = function (id) { var p = $i('p-' + id); if (p) p.innerHTML = ''; renderApp(id); };
   function portNames() { var s = {}; ((DB.portCalls || []).filter(Boolean)).forEach(function (c) { if (c.port) s[String(c.port).toUpperCase()] = 1; }); ((DB.ndcRecords || []).filter(Boolean)).forEach(function (r) { if (r.fromPort) s[String(r.fromPort).toUpperCase()] = 1; if (r.toPort) s[String(r.toPort).toUpperCase()] = 1; }); ['KANDLA', 'MUNDRA', 'TUNA TEKRA', 'NAVLAKHI', 'BEDI', 'SIKKA', 'VADINAR', 'OKHA', 'PORBANDAR', 'PIPAVAV', 'BHAVNAGAR', 'DAHEJ', 'HAZIRA', 'MUMBAI'].forEach(function (p) { s[p] = 1; }); return Object.keys(s).sort(); }
   window.twNautiqRoute = function (from, to) {

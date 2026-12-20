@@ -1,6 +1,6 @@
 {
-  "version": "9.93.1",
+  "version": "9.94.0",
   "minVersion": "9.81.0",
-  "notes": "All stamps and signatures shown in Company documents; locked private folder per company; NautiQ and Cash Vouchers inside TugWatch",
+  "notes": "Routes with the NautiQ engine inside TugWatch: distance, time, ETA, map, route book; NautiQ opens on the same route and sends routes back",
   "apk": "https://github.com/FARAZPASTA/TUGWATCH/releases/latest"
 }
