@@ -48,10 +48,9 @@
     var oRow = twAlRow;
     twAlRow = window.twAlRow = function (it) {
       decorate(it);
-      if (!it.open) return oRow.apply(this, arguments);
-      var pg = it.page; it.page = '__TWOPEN__';
-      var h; try { h = oRow.apply(this, arguments); } finally { it.page = pg; }
-      h = h.split("go('__TWOPEN__')").join(it.open);
+      var h = oRow.apply(this, arguments);
+      if (!it.open) return h;
+      h = h.replace(/<button class="btn btn-outline btn-sm" onclick="[^"]*">Open<\/button>/, '<button class="btn btn-outline btn-sm" onclick="' + it.open + '">Open</button>');
       if (it.okable && !it.ack && !it.done && canOk()) {
         var k = J(it.key), btn = '<button class="btn btn-sm tw-ok-btn" title="The figure is right — accept it with a reason" onclick="twFuelOk(\'' + k + '\')">✓ It’s OK</button>';
         var at = h.indexOf('<button class="btn btn-ghost btn-sm" onclick="twAlSnooze(');
@@ -64,13 +63,14 @@
   var REASONS = {
     lh: ['D.G / engine ran extra hours — figure is right', 'Heavy load (towing, pumping, AC, fire-fighting drill)', 'Hours were noted short — consumption accepted', 'Engine idling / warm-up / standby', 'New or repaired engine — running in'],
     nohrs: ['Running hours not noted — fuel figure is right', 'Fuel used for other work (transfer, cleaning, supply to another craft)', 'Fuel was for the previous day — accepted', 'Sounding correction'],
+    lube: ['Top-up after an oil or filter change', 'Leak found and fixed', 'Heavy running period — figure is right', 'Figures checked — correct'],
     stock: ['Bunker receipt is coming — figure is right', 'Sounding correction / tank re-measured', 'Fuel returned / transferred back', 'Figures checked with the Master — correct']
   };
   window.twFuelOk = function (key) {
     var it = (window.__twAlLast || []).filter(function (x) { return J(x.key) === key; })[0];
     if (!it) { try { it = twAlertItems().filter(function (x) { return J(x.key) === key; })[0]; } catch (e) {} }
     if (!it) return;
-    var w = String(it.what || ''), type = /L\/h|normal/.test(w) ? 'lh' : /no (M\/E|D\.G) running hours|no M\/E fuel/.test(w) ? 'nohrs' : 'stock';
+    var w = String(it.what || ''), type = it.kind === 'Lube oil' ? 'lube' : /L\/h|normal/.test(w) ? 'lh' : /no (M\/E|D\.G) running hours|no M\/E fuel/.test(w) ? 'nohrs' : 'stock';
     var isDG = /D\.G/.test(w), meas = (w.match(/used ([\d.]+) L\/h/) || [])[1], cur = 0;
     try { var n = twFuelNorm(it.vid); cur = isDG ? n.dg : n.me; } catch (e) {}
     var old = $i('tw-fok'); if (old) old.remove();

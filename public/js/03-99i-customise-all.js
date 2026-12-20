@@ -19,7 +19,31 @@
   function E(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
   function isMaster() { return !!(window.CU && (CU.role === 'master' || /^FARAZ$/i.test(CU.username || ''))); }
   function norm(s) { return String(s == null ? '' : s).replace(/[\u00a0\s]+/g, ' ').replace(/\s*\*\s*$/, '').replace(/^[✓✔]\s*/, '').trim(); }
-  function C() {
+  /* 19 · who the changes are for: everyone (cz) or staff only (czStaff, laid over cz for staff) */
+  var TARGET = 'all';
+  function shape(c) {
+    ['text', 'lists', 'forms', 'cols', 'letters'].forEach(function (k) { if (!c[k] || typeof c[k] !== 'object') c[k] = {}; });
+    var m = c.menu = c.menu || {}; ['icon', 'secName', 'layout'].forEach(function (k) { if (!m[k] || typeof m[k] !== 'object') m[k] = {}; });
+    if (!Array.isArray(m.secOrder)) m.secOrder = []; if (!Array.isArray(m.newSecs)) m.newSecs = [];
+    return c;
+  }
+  function CS() { if (!window.DB) return null; DB.masterConfig = DB.masterConfig || {}; return shape(DB.masterConfig.czStaff = DB.masterConfig.czStaff || {}); }
+  function C() { return TARGET === 'staff' ? CS() : C0(); }
+  function staffView() { return (window.CU && !isMaster()) || (ON && TARGET === 'staff'); }
+  var VC = { sig: '', v: null };
+  function uni(a, b) { var o = (a || []).slice(); (b || []).forEach(function (x) { if (o.indexOf(x) < 0) o.push(x); }); return o; }
+  function V() {
+    var base = C0(); if (!base || !staffView()) return base;
+    var s = CS(), sig = JSON.stringify([base, s]); if (VC.sig === sig) return VC.v;
+    var v = JSON.parse(JSON.stringify(base));
+    Object.assign(v.text, s.text); Object.assign(v.letters, s.letters);
+    Object.keys(s.lists).forEach(function (k) { var a = v.lists[k] || {}, b = s.lists[k]; v.lists[k] = { add: uni(a.add, b.add), hide: uni(a.hide, b.hide), ren: Object.assign({}, a.ren, b.ren), order: (b.order && b.order.length ? b.order : a.order) || [] }; });
+    Object.keys(s.forms).forEach(function (k) { var a = v.forms[k] || {}, b = s.forms[k]; v.forms[k] = { hide: uni(a.hide, b.hide), label: Object.assign({}, a.label, b.label), order: (b.order && b.order.length ? b.order : a.order) || [], req: uni(a.req, b.req), def: Object.assign({}, a.def, b.def), extra: (a.extra || []).concat((b.extra || []).filter(function (x) { return !(a.extra || []).some(function (y) { return y.k === x.k; }); })) }; });
+    Object.keys(s.cols).forEach(function (k) { var a = v.cols[k] || {}, b = s.cols[k]; v.cols[k] = { hide: uni(a.hide, b.hide), label: Object.assign({}, a.label, b.label), order: (b.order && b.order.length ? b.order : a.order) || [], x: (b.x && b.x.length ? b.x : a.x) || [] }; });
+    VC.sig = sig; VC.v = v; return v;
+  }
+  window.twCzTarget = function (t) { TARGET = t === 'staff' ? 'staff' : 'all'; VC.sig = ''; schedule(true); var sel = $i('cz-b-tg'); if (sel) sel.value = TARGET; };
+  function C0() {
     if (!window.DB) return null; DB.masterConfig = DB.masterConfig || {};
     var c = DB.masterConfig.cz = DB.masterConfig.cz || {};
     ['text', 'lists', 'forms', 'cols', 'letters'].forEach(function (k) { if (!c[k] || typeof c[k] !== 'object') c[k] = {}; });
@@ -39,7 +63,7 @@
   /* ═════════════ APPLY (runs for everyone) ═════════════ */
   var SKIP = 'script,style,textarea,input,select,option,noscript,.wf-paper,[contenteditable],#cz-ui,.cz-ui,tbody td,#tw-pack,code,pre,.pc-tl-bar';
   function applyText(root) {
-    var map = (C() || {}).text; if (emptyObj(map) && !applyText.had) return; applyText.had = !emptyObj(map);
+    var map = (V() || {}).text; if (emptyObj(map) && !applyText.had) return; applyText.had = !emptyObj(map);
     root = root || document.body; if (!root) return;
     if (root.nodeType === 3) root = root.parentNode; if (!root || root.nodeType !== 1) return;
     if (root.closest && root.closest(SKIP)) return;
@@ -60,7 +84,7 @@
   function itemsOf(sec) { var out = [], x = sec.nextElementSibling; while (x && !x.classList.contains('nav-section')) { if (x.matches('.nav-item[data-page]:not(.tw-fav-clone)')) out.push(x); x = x.nextElementSibling; } return out; }
   function secOfItem(n) { var x = n.previousElementSibling; while (x && !x.classList.contains('nav-section')) x = x.previousElementSibling; return x && x.id !== 'tw-fav-sec' ? x : null; }
   function applyMenu() {
-    var c = C(); if (!c) return; var m = c.menu, nav = document.querySelector('#sidebar nav'); if (!nav) return;
+    var c = C0(); if (!c) return; var m = c.menu, nav = document.querySelector('#sidebar nav'); if (!nav) return;
     m.newSecs.forEach(function (name) { if (!secByOrig(name)) { var s = document.createElement('div'); s.className = 'nav-section cz-new-sec'; s.dataset.czo = name; s.textContent = name; var last = sections().pop(); (last ? last.parentNode : nav).appendChild(s); } });
     sections().forEach(function (s) { var o = secOrig(s), want = m.secName[o] || o; if (s.textContent.trim() !== want) s.textContent = want; });
     if (m.secOrder.length) {
@@ -106,7 +130,7 @@
   }
   function optVal(o) { var v = o.getAttribute('value'); return v === null ? (o.__czT || o.textContent).trim() : v; }
   function applyLists(root) {
-    var c = C(); if (!c || emptyObj(c.lists)) return;
+    var c = V(); if (!c || emptyObj(c.lists)) return;
     [].forEach.call((root || document).querySelectorAll('select'), function (sel) {
       if (sel.closest('#cz-ui')) return;
       var k = selKey(sel), L = c.lists[k]; if (!L) return;
@@ -149,7 +173,7 @@
     var want = txt == null ? tn.__czL : txt + ' '; if (tn.nodeValue !== want) tn.nodeValue = want;
   }
   function applyForms() {
-    var c = C(); if (!c) return;
+    var c = V(); if (!c) return;
     visibleModals().forEach(function (m) {
       var k = formKey(m), F = c.forms[k]; m.dataset.czk = k;
       if (!m.__czOpen) { m.__czOpen = 1; openedModal(m, F); }
@@ -227,7 +251,7 @@
     if (ON) return;
     var b = e.target && e.target.closest && e.target.closest('button,.btn'); if (!b) return;
     var m = b.closest('.modal'); if (!m || !m.dataset.czk || !isSaveBtn(b)) return;
-    var c = C(), F = c && c.forms[m.dataset.czk]; if (!F) return;
+    var c = V(), F = c && c.forms[m.dataset.czk]; if (!F) return;
     var miss = [];
     fieldsOf(m).forEach(function (fg) { var fk = fieldKey(fg); if ((F.req || []).indexOf(fk) < 0 || fg.classList.contains('cz-hid')) return; var i = inputOf(fg); if (i && !String(i.value || '').trim()) { miss.push(norm((labelEl(fg) || {}).textContent || fk)); fg.classList.add('cz-miss'); } });
     var vals = {}; [].forEach.call(m.querySelectorAll('.cz-xf [data-czx]'), function (i) { var k = i.getAttribute('data-czx'), f = (F.extra || []).filter(function (x) { return x.k === k; })[0]; vals[k] = String(i.value || '').trim(); if (f && f.req && !vals[k]) { miss.push(f.label); i.closest('.fg').classList.add('cz-miss'); } });
@@ -262,12 +286,12 @@
     return scope + '|' + cells.map(thOrig).filter(Boolean).slice(0, 3).join(',');
   }
   function applyCols() {
-    var c = C(); if (!c || emptyObj(c.cols)) return;
+    var c = V(); if (!c || emptyObj(c.cols)) return;
     [].forEach.call(document.querySelectorAll('table'), function (t) {
       if (t.closest('#cz-ui,.wf-paper')) return;
       var hr = headRow(t); if (!hr) return;
       var k = tableKey(t), T = c.cols[k]; if (!T) return;
-      if (!hr.__czOrig || hr.__czOrig.some(function (x) { return x.parentNode !== hr; })) hr.__czOrig = [].slice.call(hr.cells);
+      if (!hr.__czOrig || hr.__czOrig.some(function (x) { return x.parentNode !== hr; })) hr.__czOrig = [].filter.call(hr.cells, function (x) { return !x.classList.contains('cz-xc'); });
       var orig = hr.__czOrig, labels = orig.map(thOrig), n = orig.length;
       orig.forEach(function (th) { var o = thOrig(th), want = (T.label || {})[o]; var tn = [].filter.call(th.childNodes, function (x) { return x.nodeType === 3 && x.nodeValue.trim(); })[0]; if (!tn) return; if (tn.__czL === undefined) tn.__czL = tn.nodeValue; var w = want || tn.__czL; if (tn.nodeValue !== w) tn.nodeValue = w; });
       var perm = labels.map(function (l, i) { return i; });
@@ -276,20 +300,62 @@
       var sig = perm.join(',') + '|' + hide.join(',');
       [].forEach.call(t.rows, function (tr) {
         if (tr.__czSig === sig) return;
-        var cells = tr === hr ? orig : (tr.__czCells && tr.__czCells.every(function (x) { return x.parentNode === tr; }) ? tr.__czCells : [].slice.call(tr.cells));
+        var cells = tr === hr ? orig : (tr.__czCells && tr.__czCells.every(function (x) { return x.parentNode === tr; }) ? tr.__czCells : [].filter.call(tr.cells, function (x) { return !x.classList.contains('cz-xc'); }));
         if (cells.length !== n) return;
         tr.__czCells = cells;
         perm.forEach(function (i) { tr.appendChild(cells[i]); });
         cells.forEach(function (cl, i) { cl.classList.toggle('cz-hc', hide[i]); });
         tr.__czSig = sig;
       });
+      extraCells(t, hr, T, n);
     });
   }
+  /* 6 · your own fields as table columns */
+  var RID = /(?:openEdit|twRegEdit|twPcEdit|twTripForm|twTripSlip|twOdForm|twPmsForm|twPmsDone|twLubeForm|twWfOpen|twOffHireEdit|twAlOpenRec|twAppReceive)\(\s*'([^']*)'(?:\s*,\s*'([^']+)')?/;
+  var IDX = { sig: '', map: {} };
+  function idMap() {
+    var sig = Object.keys(DB).map(function (k) { return Array.isArray(DB[k]) ? k + DB[k].length : ''; }).join('');
+    if (IDX.sig === sig) return IDX.map; var m = {};
+    Object.keys(DB).forEach(function (k) { if (Array.isArray(DB[k])) DB[k].forEach(function (r) { if (r && r.id != null && r.cz) m[r.id] = r; }); });
+    IDX.sig = sig; IDX.map = m; return m;
+  }
+  function rowRec(tr, M) {
+    var d = tr.getAttribute('data-id') || (tr.querySelector('[data-id]') || { getAttribute: function () { return ''; } }).getAttribute('data-id'); if (d && M[d]) return M[d];
+    var h = tr.innerHTML, mm = h.match(RID); if (!mm) return null; return M[mm[2] || mm[1]] || null;
+  }
+  function allExtras() { var out = [], seen = {}; [C0(), CS()].forEach(function (c) { if (!c) return; Object.keys(c.forms || {}).forEach(function (fk) { ((c.forms[fk] || {}).extra || []).forEach(function (x) { if (!seen[x.k]) { seen[x.k] = 1; out.push({ k: x.k, label: x.label, form: fk }); } }); }); }); return out; }
+  function extraCells(t, hr, T, n) {
+    var X = T.x || []; var hasX = t.querySelector('.cz-xc');
+    if (!X.length) { if (hasX) [].forEach.call(t.querySelectorAll('.cz-xc'), function (c) { c.remove(); }); return; }
+    var M = idMap(), sig = X.map(function (x) { return x.k; }).join(',');
+    [].forEach.call(t.rows, function (tr) {
+      var mine = [].filter.call(tr.cells, function (c) { return c.classList.contains('cz-xc'); });
+      var isHead = tr === hr || tr.parentNode.tagName === 'THEAD';
+      if (!isHead && [].filter.call(tr.cells, function (c) { return !c.classList.contains('cz-xc'); }).length !== n) return;
+      var r = isHead ? null : rowRec(tr, M), vals = X.map(function (x) { return isHead ? (x.label || '') : (r && r.cz && r.cz[x.k] != null ? String(r.cz[x.k]) : ''); });
+      var s2 = sig + '|' + vals.join('\u0001');
+      if (tr.__czX === s2 && mine.length === X.length) return;
+      mine.forEach(function (c) { c.remove(); });
+      vals.forEach(function (v) { var c = document.createElement(isHead ? 'th' : 'td'); c.className = 'cz-xc'; c.textContent = v; tr.appendChild(c); });
+      tr.__czX = s2;
+    });
+  }
+  window.twCzMyFieldsExcel = function () {
+    var ex = allExtras(); if (!ex.length) { uiAlert('You have not added any fields of your own yet.'); return; }
+    var byForm = {}; ex.forEach(function (x) { (byForm[x.form] = byForm[x.form] || []).push(x); });
+    var sheets = [];
+    Object.keys(byForm).forEach(function (fk) {
+      var F = byForm[fk], rows = [['Record', 'Vessel', 'Date'].concat(F.map(function (x) { return x.label; }))];
+      Object.keys(DB).forEach(function (k) { if (!Array.isArray(DB[k])) return; DB[k].forEach(function (r) { if (!r || !r.cz || !F.some(function (x) { return r.cz[x.k] != null && r.cz[x.k] !== ''; })) return; var nm = r.name || r.title || r.ndcNo || r.pcNo || r.port || r.ship || r.receiptNo || r.task || r.type || r.id; var vv = r.vessel || r.vid || ''; try { vv = vv ? vname(vv) : ''; } catch (e) {} rows.push([String(nm), vv, r.date || r.issueDate || r.arrival || r.expiry || ''].concat(F.map(function (x) { return r.cz[x.k] == null ? '' : r.cz[x.k]; }))); }); });
+      sheets.push({ name: String(fk).slice(0, 30) || 'Form', rows: rows });
+    });
+    if (typeof twExcelDownload === 'function') twExcelDownload(sheets, 'TugWatch_My_Fields');
+  };
   /* ── letters (Work Files) ── */
   function hookLetters() {
     var W = window.TWWF; if (!W || W.__czL) return; W.__czL = 1;
     var oSrc = W.letterSource;
-    W.letterSource = function (wf, lk) { var c = C(), L2 = W.LETTERS[lk] || {}; if (c && c.letters[lk] && !L2.crew && !L2.special) return c.letters[lk]; return oSrc.apply(this, arguments); };
+    W.letterSource = function (wf, lk) { var c = V(), L2 = W.LETTERS[lk] || {}; if (c && c.letters[lk] && !L2.crew && !L2.special) return c.letters[lk]; return oSrc.apply(this, arguments); };
   }
 
   /* ═════════════ scheduler ═════════════ */
@@ -322,12 +388,12 @@
   function ui() { var u = $i('cz-ui'); if (!u) { u = document.createElement('div'); u.id = 'cz-ui'; u.className = 'cz-ui'; u.setAttribute('data-nocaps', ''); document.body.appendChild(u); } return u; }
   window.twCzMode = function (on) {
     if (!isMaster()) { toast('Only the Master can customise for everyone', 'var(--warn)'); return; }
-    ON = on === undefined ? !ON : !!on; document.body.classList.toggle('cz-on', ON); closePop();
+    ON = on === undefined ? !ON : !!on; document.body.classList.toggle('cz-on', ON); closePop(); if (!ON) { TARGET = 'all'; VC.sig = ''; }
     var b = $i('cz-banner'); if (b) b.remove();
     if (ON) {
       b = document.createElement('div'); b.id = 'cz-banner';
-      b.innerHTML = '<b>✏️ Customise mode</b><span>Click any text, menu item, dropdown, form field or table heading to change it. Hidden things show faded so you can bring them back.</span><button id="cz-b-hub">🛠 All settings</button><button id="cz-b-done">✓ Done</button>';
-      ui().appendChild(b); $i('cz-b-done').onclick = function () { twCzMode(false); }; $i('cz-b-hub').onclick = function () { twCzHub(); };
+      b.innerHTML = '<b>✏️ Customise mode</b><span>Click any text, menu item, dropdown, form field or table heading to change it. Hidden things show faded so you can bring them back.</span><select id="cz-b-tg" title="Who these changes are for"><option value="all">For everyone</option><option value="staff">Staff only (you see what staff see)</option></select><button id="cz-b-hub">🛠 All settings</button><button id="cz-b-done">✓ Done</button>';
+      ui().appendChild(b); $i('cz-b-done').onclick = function () { twCzMode(false); }; $i('cz-b-tg').value = TARGET; $i('cz-b-tg').onchange = function () { twCzTarget(this.value); toast(this.value === 'staff' ? 'Changes now apply to staff only — you see the screen as they do' : 'Changes now apply to everyone', 'var(--accent)'); }; $i('cz-b-hub').onclick = function () { twCzHub(); };
       try { [].forEach.call(document.querySelectorAll('.overlay.on,.modal'), function () {}); } catch (e) {}
     }
     schedule(true);
@@ -527,7 +593,7 @@
     });
   }
   /* ── table column ── */
-  function T_(t) { var c = C(), k = tableKey(t), T = c.cols[k] = c.cols[k] || {}; T.hide = T.hide || []; T.order = T.order || []; T.label = T.label || {}; return T; }
+  function T_(t) { var c = C(), k = tableKey(t), T = c.cols[k] = c.cols[k] || {}; T.x = T.x || []; T.hide = T.hide || []; T.order = T.order || []; T.label = T.label || {}; return T; }
   function colPop(th, x, y) {
     var t = th.closest('table'), hr = headRow(t); if (!hr || th.parentNode !== hr) { toast('Click the bottom row of headings', 'var(--t3)'); return; }
     if (!hr.__czOrig) hr.__czOrig = [].slice.call(hr.cells);
@@ -536,7 +602,9 @@
     pop(x, y, '▥ Table column', '<div class="cz-o">Column: <b>' + E(o) + '</b></div><label class="cz-l">Heading</label><input class="fi" id="cz-c-l" value="' + E(T.label[o] || o) + '">'
       + '<div class="cz-chk"><label><input type="checkbox" id="cz-c-h"' + (hid ? ' checked' : '') + '> Hide this column</label></div>'
       + '<div class="cz-btns" style="justify-content:flex-start"><button class="btn btn-outline btn-sm" id="cz-c-lf">← Move left</button><button class="btn btn-outline btn-sm" id="cz-c-rt">Move right →</button><button class="btn btn-ghost btn-sm" id="cz-c-rs">↺ Reset table</button></div>'
-      + (T.hide.length ? '<div class="cz-note">Hidden: ' + T.hide.map(E).join(', ') + '</div>' : '') + '<div class="cz-btns"><button class="btn btn-primary btn-sm" data-ok id="cz-c-ok">Save</button></div>', function (p) {
+      + (T.hide.length ? '<div class="cz-note">Hidden: ' + T.hide.map(E).join(', ') + '</div>' : '')
+      + (allExtras().length ? '<label class="cz-l">Your own fields as columns (at the end)</label><div class="cz-chk" style="flex-direction:column;gap:4px">' + allExtras().map(function (x) { return '<label><input type="checkbox" class="cz-c-x" value="' + E(x.k) + '" data-l="' + E(x.label) + '"' + ((T.x || []).some(function (y) { return y.k === x.k; }) ? ' checked' : '') + '> ' + E(x.label) + ' <small style="color:var(--t3)">(' + E(x.form.toLowerCase()) + ')</small></label>'; }).join('') + '</div>' : '')
+      + '<div class="cz-btns"><button class="btn btn-primary btn-sm" data-ok id="cz-c-ok">Save</button></div>', function (p) {
       var mv = function (dir) {
         var cur = (T.order.length ? T.order.filter(function (l) { return labels.indexOf(l) >= 0; }) : []).concat(labels.filter(function (l) { return T.order.indexOf(l) < 0; }));
         var i = cur.indexOf(o), j = i + dir; if (j < 0 || j >= cur.length) return; cur.splice(i, 1); cur.splice(j, 0, o); T.order = cur;
@@ -544,7 +612,7 @@
       };
       on(p, '#cz-c-lf', function () { mv(-1); }); on(p, '#cz-c-rt', function () { mv(1); });
       on(p, '#cz-c-rs', function () { delete C().cols[tableKey(t)]; [].forEach.call(t.querySelectorAll('.cz-hc'), function (c) { c.classList.remove('cz-hc'); }); closePop(); save('table reset'); toast('Reset — the original order comes back when the page is next opened', 'var(--ok)'); });
-      on(p, '#cz-c-ok', function () { var l = q(p, '#cz-c-l').value.trim(); if (!l || l === o) delete T.label[o]; else T.label[o] = l; T.hide = T.hide.filter(function (x) { return x !== o; }); if (q(p, '#cz-c-h').checked) T.hide.push(o); [].forEach.call(t.rows, function (tr) { tr.__czSig = ''; }); closePop(); save('column ' + o); });
+      on(p, '#cz-c-ok', function () { var xs = p.querySelectorAll('.cz-c-x'); if (xs.length) T.x = [].filter.call(xs, function (c) { return c.checked; }).map(function (c) { return { k: c.value, label: c.getAttribute('data-l') }; }); var l = q(p, '#cz-c-l').value.trim(); if (!l || l === o) delete T.label[o]; else T.label[o] = l; T.hide = T.hide.filter(function (x) { return x !== o; }); if (q(p, '#cz-c-h').checked) T.hide.push(o); [].forEach.call(t.rows, function (tr) { tr.__czSig = ''; }); closePop(); save('column ' + o); });
     });
   }
 
@@ -608,12 +676,13 @@
     var letters = W ? Object.keys(W.LETTERS).filter(function (k) { var L2 = W.LETTERS[k]; return !L2.crew && !L2.special; }) : [];
     ov.innerHTML = '<div class="cz-box" style="max-width:880px;width:96vw;max-height:92vh;display:flex;flex-direction:column"><div class="cz-ph"><b style="font-size:18px">🛠 Customise everything</b><button class="cz-x">✕</button></div>'
       + '<div style="overflow:auto;flex:1;min-height:0">'
-      + '<div class="cz-hero"><div><b>✏️ Customise mode</b><small>Turn it on, then click anything on any screen — text, menu, dropdowns, form fields, table headings — and change it. Works on every page and pop-up. Shortcut: Ctrl + Shift + E.</small></div><button class="btn btn-primary" id="cz-h-mode">' + (ON ? '✓ Turn off' : '✏️ Turn on') + '</button></div>'
+      + '<div class="cz-hero"><div><b>✏️ Customise mode</b><small>Turn it on, then click anything on any screen — text, menu, dropdowns, form fields, table headings — and change it. Works on every page and pop-up. Shortcut: Ctrl + Shift + E. In the black bar choose <b>For everyone</b> or <b>Staff only</b> — staff-only changes (e.g. hide fields or columns) apply to staff and you keep the full screens.</small></div><button class="btn btn-primary" id="cz-h-mode">' + (ON ? '✓ Turn off' : '✏️ Turn on') + '</button></div>'
       + card('🎨', 'Look', 'Colours, light / dark, text size, corners, font, spacing.', '<button class="btn btn-outline btn-sm" onclick="twCzHubClose();twCustomise(\'look\')">Open</button>')
       + card('📋', 'Menu', n.menuN + ' change(s). Rename, icons, order, groups, hide for everyone — in Customise mode click the menu. Favourites and your own hidden items are in 🎨 Customise → Menu.', '<button class="btn btn-outline btn-sm" onclick="twCzHubClose();twCzMode(true)">Edit in menu</button><button class="btn btn-ghost btn-sm" onclick="twCzReset(\'menu\')">↺</button>')
       + card('🏠', 'Dashboard', 'Show, hide and move the dashboard blocks.', '<button class="btn btn-outline btn-sm" onclick="twCzHubClose();twCustomise(\'dash\')">Open</button>')
       + card('☰', 'Dropdown lists', n.lists + ' list(s) changed. The main lists are below; any other dropdown: Customise mode → click it.', '<select class="fi" style="width:auto" onchange="if(this.value){twCzCategory(this.value);this.value=\'\'}"><option value="">Choose a list…</option>' + cats.map(function (k) { return '<option value="' + k + '">' + E(catName(k)) + (DB.customCategories && DB.customCategories[k] ? ' ✏️' : '') + '</option>'; }).join('') + '</select>')
       + card('🧾', 'Forms', n.forms + ' change(s). Rename, hide, reorder fields, required, defaults, your own fields. Open any form, turn on Customise mode, click a field.', '<button class="btn btn-ghost btn-sm" onclick="twCzReset(\'forms\')">↺</button>')
+      + card('🧩', 'Your own fields', 'Fields you added to forms. Show them as table columns (Customise mode → click a column heading), or download them all.', '<button class="btn btn-outline btn-sm" onclick="twCzMyFieldsExcel()">📊 Excel</button>')
       + card('▥', 'Table columns', n.cols + ' change(s). Rename, hide, reorder. Customise mode → click a column heading.', '<button class="btn btn-ghost btn-sm" onclick="twCzReset(\'cols\')">↺</button>')
       + card('🔤', 'Words on screen', n.text + ' change(s). Any heading, button or label — Customise mode → click it.', '<button class="btn btn-outline btn-sm" onclick="twCzTexts()">See list</button><button class="btn btn-ghost btn-sm" onclick="twCzReset(\'text\')">↺</button>')
       + (letters.length ? card('✉️', 'Letter wording (Work Files)', n.letters + ' letter(s) with your wording.', '<select class="fi" style="width:auto" onchange="if(this.value){twCzLetter(this.value);this.value=\'\'}"><option value="">Choose a letter…</option>' + letters.map(function (k) { return '<option value="' + k + '">' + E(W.LETTERS[k].t || k) + (c.letters[k] ? ' ✏️' : '') + '</option>'; }).join('') + '</select>') : '')
@@ -637,23 +706,23 @@
     ov.onclick = function (e) { var b = e.target.closest('[data-x]'); if (!b) return; var k = b.closest('.cz-lr').getAttribute('data-k'); delete c.text[k]; b.closest('.cz-lr').remove(); save('text "' + k + '" back to original'); };
   };
   window.twCzReset = function (what) {
-    var c = C(), names = { menu: 'menu changes (names, icons, order, groups, hidden for everyone)', forms: 'form changes', cols: 'table column changes', text: 'changed words', all: 'ALL customisation (menu, lists, forms, columns, words, letter wording)' };
+    var c = C0(), names = { menu: 'menu changes (names, icons, order, groups, hidden for everyone)', forms: 'form changes', cols: 'table column changes', text: 'changed words', all: 'ALL customisation (menu, lists, forms, columns, words, letter wording)' };
     if (!confirm('Undo ' + names[what] + '?\n\nA copy is downloaded first so nothing is lost.')) return;
     twCzExport();
     if (what === 'menu' || what === 'all') { c.menu = {}; var d = uiDef(); d.rename = {}; d.hide = []; }
     if (what === 'forms' || what === 'all') c.forms = {};
     if (what === 'cols' || what === 'all') c.cols = {};
     if (what === 'text' || what === 'all') c.text = {};
-    if (what === 'all') { c.lists = {}; c.letters = {}; }
+    if (what === 'all') { c.lists = {}; c.letters = {}; DB.masterConfig.czStaff = {}; }
     save('reset ' + what); setTimeout(function () { location.reload(); }, 600);
   };
   window.twCzExport = function () {
-    var data = { tugwatch: 'customisation', at: new Date().toISOString(), by: (window.CU || {}).name || '', cz: C(), uiDefault: uiDef(), customCategories: DB.customCategories || {} };
+    var data = { tugwatch: 'customisation', at: new Date().toISOString(), by: (window.CU || {}).name || '', cz: C0(), czStaff: CS(), uiDefault: uiDef(), customCategories: DB.customCategories || {} };
     var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' })); a.download = 'TugWatch customisation ' + new Date().toISOString().slice(0, 10) + '.json'; document.body.appendChild(a); a.click(); setTimeout(function () { a.remove(); }, 500);
   };
   window.twCzImport = function () {
     var i = document.createElement('input'); i.type = 'file'; i.accept = '.json,application/json';
-    i.onchange = function () { var f = i.files[0]; if (!f) return; var r = new FileReader(); r.onload = function () { try { var d = JSON.parse(r.result); if (d.tugwatch !== 'customisation' || !d.cz) throw 0; if (!confirm('Replace the current customisation with this file (' + (d.at || '').slice(0, 10) + ')?')) return; DB.masterConfig.cz = d.cz; if (d.uiDefault) DB.masterConfig.uiDefault = d.uiDefault; if (d.customCategories) DB.customCategories = d.customCategories; save('customisation loaded from file'); setTimeout(function () { location.reload(); }, 600); } catch (e) { uiAlert('That is not a TugWatch customisation file.'); } }; r.readAsText(f); };
+    i.onchange = function () { var f = i.files[0]; if (!f) return; var r = new FileReader(); r.onload = function () { try { var d = JSON.parse(r.result); if (d.tugwatch !== 'customisation' || !d.cz) throw 0; if (!confirm('Replace the current customisation with this file (' + (d.at || '').slice(0, 10) + ')?')) return; DB.masterConfig.cz = d.cz; if (d.czStaff) DB.masterConfig.czStaff = d.czStaff; if (d.uiDefault) DB.masterConfig.uiDefault = d.uiDefault; if (d.customCategories) DB.customCategories = d.customCategories; save('customisation loaded from file'); setTimeout(function () { location.reload(); }, 600); } catch (e) { uiAlert('That is not a TugWatch customisation file.'); } }; r.readAsText(f); };
     i.click();
   };
   /* entry points: 🎨 Customise panel + ⋯ menu */
@@ -664,12 +733,12 @@
   }, 400);
 
   var st = document.createElement('style');
-  st.textContent = '.cz-hid{display:none!important}.cz-hc{display:none!important}'
+  st.textContent = '.cz-hid{display:none!important}.cz-hc{display:none!important}th.cz-xc,td.cz-xc{background:rgba(251,191,36,.08)}'
     + 'body.cz-on .cz-hid,body.cz-on .cz-hc{display:revert!important;opacity:.35;outline:1px dashed #94a3b8}body.cz-on td.cz-hc,body.cz-on th.cz-hc{display:table-cell!important}'
     + 'body.cz-on #sidebar .nav-item,body.cz-on #sidebar .nav-section,body.cz-on .modal .fg,body.cz-on thead th,body.cz-on select,body.cz-on .page-hdr-title,body.cz-on .modal-title,body.cz-on button,body.cz-on .fl,body.cz-on h1,body.cz-on h2,body.cz-on h3,body.cz-on label{cursor:pointer!important}'
     + 'body.cz-on #sidebar .nav-item:hover,body.cz-on #sidebar .nav-section:hover,body.cz-on .modal .fg:hover,body.cz-on thead th:hover,body.cz-on select:hover,body.cz-on button:hover,body.cz-on .page-hdr-title:hover,body.cz-on .modal-title:hover,body.cz-on .fl:hover,body.cz-on h2:hover,body.cz-on h3:hover{outline:2px dashed #f59e0b!important;outline-offset:2px}'
     + 'body.cz-on #sidebar .tw-c-hide{display:flex!important;opacity:.35}'
-    + '#cz-banner{position:fixed;right:10px;top:6px;z-index:2147483000;background:#111827;color:#fff;border-radius:14px;padding:8px 10px 8px 14px;display:flex;gap:10px;align-items:center;box-shadow:0 12px 34px rgba(0,0,0,.35);font:13px system-ui,-apple-system,sans-serif;max-width:96vw;flex-wrap:wrap}#cz-banner span{color:#cbd5e1;font-size:11.5px;max-width:300px;line-height:1.3}@media(max-width:900px){#cz-banner span{display:none}}#cz-banner b{color:#fbbf24}#cz-banner button{border:0;border-radius:9px;padding:7px 12px;font-weight:800;cursor:pointer;background:#334155;color:#fff}#cz-banner #cz-b-done{background:#16a34a}'
+    + '#cz-banner{position:fixed;right:10px;top:6px;z-index:2147483000;background:#111827;color:#fff;border-radius:14px;padding:8px 10px 8px 14px;display:flex;gap:10px;align-items:center;box-shadow:0 12px 34px rgba(0,0,0,.35);font:13px system-ui,-apple-system,sans-serif;max-width:96vw;flex-wrap:wrap}#cz-banner span{color:#cbd5e1;font-size:11.5px;max-width:300px;line-height:1.3}@media(max-width:900px){#cz-banner span{display:none}}#cz-banner b{color:#fbbf24}#cz-banner select{border:0;border-radius:9px;padding:6px 8px;font-weight:700;background:#fbbf24;color:#111}#cz-banner button{border:0;border-radius:9px;padding:7px 12px;font-weight:800;cursor:pointer;background:#334155;color:#fff}#cz-banner #cz-b-done{background:#16a34a}'
     + '#cz-pop{position:fixed;z-index:2147483001;width:340px;max-width:94vw;background:var(--s1,#fff);color:var(--t1,#111);border:1px solid var(--b2,#e5e7eb);border-radius:16px;box-shadow:0 22px 50px rgba(15,23,42,.3);font-size:13px}'
     + '.cz-ph{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid var(--b1,#eef0f3)}.cz-x{border:0;background:none;font-size:16px;cursor:pointer;color:var(--t3)}.cz-pb{padding:10px 14px 12px;max-height:70vh;overflow:auto}'
     + '.cz-o{font-size:12px;color:var(--t3);margin:0 0 8px}.cz-l{display:block;font-size:11px;font-weight:800;color:var(--t3);text-transform:uppercase;letter-spacing:.4px;margin:8px 0 3px}.cz-note{font-size:11.5px;color:var(--t3);margin:6px 0}'
@@ -685,5 +754,5 @@
     + '.cz-tok{display:inline-block;background:#dbeafe;color:#1e40af;border-radius:6px;padding:0 6px;margin:0 1px;font:600 12px system-ui,sans-serif;user-select:all;cursor:default}.cz-wed{border:1px solid var(--b2,#e5e7eb);border-radius:12px;padding:16px;min-height:300px;max-height:58vh;overflow:auto;background:#fff;color:#111;font-family:"Times New Roman",Georgia,serif;font-size:13.5px}'
     + '#tw-more-pop .cz-entry{display:flex;gap:10px;align-items:center;width:100%;border:0;background:none;padding:9px 12px;border-radius:10px;font:inherit;font-weight:700;cursor:pointer;color:inherit;text-align:left}';
   document.head.appendChild(st);
-  window.TWCZ = { C: C, apply: function () { schedule(true); }, formKey: formKey, tableKey: tableKey, selKey: selKey };
+  window.TWCZ = { C: C, V: V, CS: CS, apply: function () { schedule(true); }, formKey: formKey, tableKey: tableKey, selKey: selKey };
 })();

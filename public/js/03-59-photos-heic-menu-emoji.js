@@ -106,6 +106,8 @@ window.twConvertSavedHeic = twConvertSavedHeic;
 /* ───────────── 2. Colourful emoji for every menu item ───────────── */
 (function () {
   var MAP = [
+    [/quick entry/i, '📱'], [/profitab/i, '💹'], [/year on year/i, '📈'],
+    [/off hire/i, '🔴'], [/planned maint/i, '🗓️'], [/engine history/i, '🔧'], [/lube oil/i, '🛢️'], [/attendance/i, '📅'], [/office doc/i, '🏢'],
     [/port of call/i, '⚓'], [/work files/i, '📁'], [/access map/i, '🔷'], [/mobilis/i, '🚩'],
     [/master governance/i, '👑'], [/^dashboard/i, '📊'], [/hiring/i, '🤝'], [/approval/i, '✅'], [/expiry alerts/i, '⏰'], [/email alerts/i, '📧'], [/^alerts/i, '🚨'], [/^chat/i, '💬'],
     [/^vessels/i, '🚢'], [/^certificates/i, '📜'], [/safety equipment/i, '🧯'], [/survey applied/i, '📝'], [/^ndc/i, '🧾'], [/port clearance/i, '🛂'],

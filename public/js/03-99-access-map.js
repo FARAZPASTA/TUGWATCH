@@ -171,7 +171,7 @@
     var info = {}, cnt = {};
     ps.forEach(function (p) { cnt[p.username] = 0; shown.forEach(function (m) { var c = info[p.username + '|' + m.page] = cellInfo(p, m.page); if (c.vis) cnt[p.username]++; }); });
     var head = '<div class="page-hdr"><div><div class="page-hdr-title">🔐 Access Map</div><div style="font-size:12px;color:var(--t3)">What every person really sees in the menu. Tap a square to change it — it applies to them within seconds, no sign-out needed.</div></div>'
-      + '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><input class="fi" style="width:190px" placeholder="Search sections…" value="' + E(ST.q) + '" oninput="twAmSet(\'q\',this.value,1)">'
+      + '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><input class="fi tw-am-q" type="search" data-nocaps style="width:190px" placeholder="Search sections…" value="' + E(ST.q) + '" oninput="twAmQ(this.value)" onsearch="twAmQ(this.value)">'
       + '<select class="fi" style="width:auto" onchange="twAmSet(\'sec\',this.value)"><option value="">All menu groups</option>' + secs.map(function (s) { return '<option' + (s === ST.sec ? ' selected' : '') + '>' + E(s) + '</option>'; }).join('') + '</select>'
       + '<select class="fi" style="width:auto" onchange="twAmSet(\'who\',this.value)"><option value="">Everyone</option>' + people().map(function (p) { return '<option value="' + E(p.username) + '"' + (p.username === ST.who ? ' selected' : '') + '>' + E(p.name) + '</option>'; }).join('') + '</select></div></div>';
     var legend = '<div class="am-leg">' + LEVELS.map(function (l) { return '<span class="am-c am-' + l[0] + '">' + l[1] + '</span> ' + l[2]; }).join(' &nbsp; ') + ' &nbsp; <span class="am-c am-free">🔓</span> Everyone always &nbsp; <span class="am-dot"></span> by an old default, not given by you</div>';
@@ -194,7 +194,9 @@
     t += '</tbody></table></div>';
     host.innerHTML = head + legend + t;
   }
-  window.twAmSet = function (k, v, keep) { ST[k] = v; render(); if (keep) { var i = document.querySelector('#p-access-map input.fi'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } } };
+  var qT = null;
+  window.twAmQ = function (v) { clearTimeout(qT); qT = setTimeout(function () { if (ST.q === v) return; ST.q = v; render(); var i = document.querySelector('#p-access-map .tw-am-q'); if (i) { i.focus(); try { i.setSelectionRange(i.value.length, i.value.length); } catch (e) {} } }, 350); };
+  window.twAmSet = function (k, v, keep) { ST[k] = v; render(); if (keep) { var i = document.querySelector('#p-access-map .tw-am-q'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } } };
   function pop(anchor, html) {
     var old = $i('am-pop'); if (old) old.remove();
     var d = document.createElement('div'); d.id = 'am-pop'; d.innerHTML = html; document.body.appendChild(d);
@@ -265,6 +267,7 @@
     document.body.appendChild(m);
   };
   window.twRenderAccessMap = render;
+  window.TWAM = { people: people, cellInfo: cellInfo, levels: LEVELS, sees: sees };
   /* page + master-only menu item */
   var addNav = setInterval(function () {
     var dash = $i('p-dashboard'), anchor = document.querySelector('.nav-item[data-page="users"]') || document.querySelector('.nav-item[data-page="godpanel"]');

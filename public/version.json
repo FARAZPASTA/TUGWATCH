@@ -1,6 +1,6 @@
 {
-  "version": "9.88.1",
+  "version": "9.91.0",
   "minVersion": "9.81.0",
-  "notes": "Fuel-log alerts: Open goes straight to the entry; It is OK button with reason",
+  "notes": "Profitability, year on year, backup status, week summary, own fields in tables, staff-only customising, change history, name tidy-up, quick entry, offline bar, access check; crew list by company, diesel transfer on old entries, courier items, Access Map is final",
   "apk": "https://github.com/FARAZPASTA/TUGWATCH/releases/latest"
 }
