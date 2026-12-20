@@ -200,6 +200,7 @@
     });
     return G;
   }
+  window.twCertDupeGroups = groups;
   window.twCertDupes = function () {
     var G = groups(), old = $i('tw-cdu'); if (old) old.remove();
     var m = document.createElement('div'); m.id = 'tw-cdu'; m.className = 'overlay on'; m.style.zIndex = 10080;
