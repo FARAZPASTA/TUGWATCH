@@ -304,11 +304,25 @@
         btns.forEach(function (b) { if (keep.indexOf(b) < 0) menu.appendChild(b); });
         var vault = [].filter.call(card.querySelectorAll('button'), function (b) { return /Document Vault|View Documents|Manage Staff Access/.test(b.textContent) && !row.contains(b); });
         vault.forEach(function (b) { if (/Manage Staff Access/.test(b.textContent)) menu.appendChild(b); });
-        if (menu.children.length) { var more = document.createElement('div'); more.className = 'tw-co-more'; more.innerHTML = '<button class="btn btn-outline btn-sm">⋯ More</button>'; more.appendChild(menu); more.firstChild.onclick = function (e) { e.stopPropagation(); [].forEach.call(document.querySelectorAll('.tw-co-more.on'), function (x) { if (x !== more) x.classList.remove('on'); }); more.classList.toggle('on'); }; row.appendChild(more); }
+        if (menu.children.length) {
+          var more = document.createElement('div'); more.className = 'tw-co-more'; more.innerHTML = '<button class="btn btn-outline btn-sm">⋯ More</button>'; row.appendChild(more);
+          menu.__owner = more; more.__menu = menu; menu.style.display = 'none'; document.body.appendChild(menu);
+          more.firstChild.onclick = function (e) { e.stopPropagation(); var open = menu.style.display !== 'none'; closeCoMenus(); if (!open) openCoMenu(more.firstChild, menu); };
+        }
       }
     });
   }
-  document.addEventListener('click', function (e) { if (!e.target.closest || !e.target.closest('.tw-co-more')) [].forEach.call(document.querySelectorAll('.tw-co-more.on'), function (x) { x.classList.remove('on'); }); else if (e.target.closest('.tw-co-menu button')) setTimeout(function () { [].forEach.call(document.querySelectorAll('.tw-co-more.on'), function (x) { x.classList.remove('on'); }); }, 50); });
+  /* the ⋯ More list floats above the page, so the card edge never cuts it */
+  function closeCoMenus() { [].forEach.call(document.querySelectorAll('body > .tw-co-menu'), function (m) { if (!m.__owner || !m.__owner.isConnected) { m.remove(); return; } m.style.display = 'none'; }); }
+  function openCoMenu(btn, menu) {
+    menu.style.cssText = 'display:flex;position:fixed;visibility:hidden;left:0;top:0';
+    var r = btn.getBoundingClientRect(), w = menu.offsetWidth, h = menu.offsetHeight, vw = innerWidth, vh = innerHeight;
+    var left = Math.max(8, Math.min(r.left, vw - w - 8)), top = r.top - h - 6 >= 8 ? r.top - h - 6 : Math.min(r.bottom + 6, vh - h - 8);
+    menu.style.cssText = 'display:flex;position:fixed;left:' + left + 'px;top:' + Math.max(8, top) + 'px';
+  }
+  document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('body > .tw-co-menu') && !e.target.closest('body > .tw-co-menu button')) return; setTimeout(closeCoMenus, e.target.closest && e.target.closest('body > .tw-co-menu button') ? 60 : 0); });
+  window.addEventListener('scroll', function () { closeCoMenus(); }, true);
+  window.addEventListener('resize', function () { closeCoMenus(); });
 
   /* ═════════════ U10 · forms: required marks ═════════════ */
   function tidyForms() {
@@ -502,7 +516,7 @@
     '.tw-help{margin:12px auto 0;max-width:520px;display:flex;flex-direction:column;align-items:center;gap:8px;font-size:12.5px;color:var(--t2);background:var(--s2,#f8fafc);border-radius:12px;padding:10px 14px}',
     /* company cards */
     '.tw-co-bank{border:1px solid var(--b2);background:var(--s3,#f8fafc);color:var(--t1);border-radius:8px;padding:5px 9px;font-size:11px;font-weight:700;cursor:pointer;text-align:left}.tw-co-ok{font-size:10.5px;font-weight:700;color:#15803d;background:#dcfce7;border-radius:999px;padding:2px 8px}',
-    '.tw-co-more{position:relative;display:inline-block}.tw-co-menu{display:none;position:absolute;right:0;bottom:calc(100% + 4px);z-index:50;background:var(--bg1,#fff);border:1px solid var(--b2);border-radius:12px;box-shadow:0 12px 30px rgba(15,23,42,.18);padding:6px;min-width:190px;flex-direction:column;gap:4px}.tw-co-more.on .tw-co-menu{display:flex}.tw-co-menu button{justify-content:flex-start;width:100%}',
+    '.tw-co-more{position:relative;display:inline-block}.tw-co-menu{z-index:160000;background:var(--bg1,#fff);border:1px solid var(--b2);border-radius:12px;box-shadow:0 12px 30px rgba(15,23,42,.22);padding:6px;min-width:200px;max-width:calc(100vw - 16px);flex-direction:column;gap:4px}.tw-co-menu button{justify-content:flex-start!important;width:100%;white-space:nowrap;font-size:12px!important;padding:7px 10px!important}',
     /* U10 forms */
     '.modal .fg{margin-bottom:12px}.modal label.fl,.modal .fg>label{font-size:12px!important;font-weight:700!important;color:var(--t2)!important;margin-bottom:5px!important;display:block;letter-spacing:.01em}',
     '.modal .fi{min-height:40px;border-radius:10px!important;transition:border-color .15s,box-shadow .15s}.modal textarea.fi{min-height:72px}.modal .fi:focus{border-color:var(--accent,#1877f2)!important;box-shadow:0 0 0 3px rgba(24,119,242,.15)!important;outline:none}',

@@ -1,6 +1,6 @@
 {
-  "version": "9.92.1",
+  "version": "9.92.2",
   "minVersion": "9.81.0",
-  "notes": "Unlimited stamps and signatures with Master permission; version number fixed (stops the endless update prompt); dashboard no longer jumps",
+  "notes": "Company card More menu shows in full; unlimited stamps and signatures with Master permission; version number fixed; steady dashboard",
   "apk": "https://github.com/FARAZPASTA/TUGWATCH/releases/latest"
 }
