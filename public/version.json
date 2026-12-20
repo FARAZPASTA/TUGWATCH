@@ -1,6 +1,6 @@
 {
-  "version": "9.94.0",
-  "minVersion": "9.81.0",
-  "notes": "Routes with the NautiQ engine inside TugWatch: distance, time, ETA, map, route book; NautiQ opens on the same route and sends routes back",
+  "version": "9.95.0",
+  "minVersion": "9.94.0",
+  "notes": "Towing calculator (Master & admins), daily tug report that works without signal, port distance table, renewal packs, locked backup on your computer; copies older than 9.94 must reload",
   "apk": "https://github.com/FARAZPASTA/TUGWATCH/releases/latest"
 }
