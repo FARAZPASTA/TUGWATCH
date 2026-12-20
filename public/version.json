@@ -1,6 +1,6 @@
 {
-  "version": "9.93.0",
+  "version": "9.93.1",
   "minVersion": "9.81.0",
-  "notes": "Tug profile card, compact view, company colours, clearer menu badges, tug chips, phone top bar, print preview, sort any column, act on many rows, row colours by date, drafts, date shortcuts, warn before closing, Back button, record links, copy buttons, Indian numbers, last changed, Undo, tip of the day",
+  "notes": "All stamps and signatures shown in Company documents; locked private folder per company; NautiQ and Cash Vouchers inside TugWatch",
   "apk": "https://github.com/FARAZPASTA/TUGWATCH/releases/latest"
 }
