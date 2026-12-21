@@ -292,9 +292,13 @@
     if (typeof FB_DB === 'undefined' || !FB_DB || typeof TWSync === 'undefined' || !window.CU) return; clearInterval(lt);
     ['tripRegister', 'tripLists'].forEach(function (col) {
       try {
-        FB_DB.ref('tugwatch/' + col).on('value', function (s) {
+        var _w = window.twFbWatch ? function (c, f) { return twFbWatch(c, f, null, true); } : function (c, f) { return FB_DB.ref('tugwatch/' + c).on('value', f); };
+        /* if another listener already keeps this list in sync, just redraw when it changes */
+        if (window.__twWatchList && __twWatchList().indexOf(col) >= 0) return;
+        _w(col, function (s) {
           var before = TWSync.hashOf(DB[col]); TWSync.applyIncoming(col, s.val());
           if (TWSync.hashOf(DB[col]) === before) return;
+          try { if (typeof twLiveChanged === 'function') twLiveChanged(col); } catch (e) {}
           var p = $i('p-' + PAGE); if (p && (p.classList.contains('on') || p.classList.contains('active')) && !$i('tw-trip')) twRenderTrips();
         });
       } catch (e) {}

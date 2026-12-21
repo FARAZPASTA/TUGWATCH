@@ -152,8 +152,10 @@
     var lines = ['*TugWatch — week of ' + fd(td()) + '*'], it = [];
     try { it = twAlertItems().filter(function (i) { return !i.ack && !i.done; }); } catch (e) {}
     var sec = function (title, arr, f) { if (!arr.length) return; lines.push('', '*' + title + '* (' + arr.length + ')'); arr.slice(0, 12).forEach(function (x) { lines.push('• ' + f(x)); }); if (arr.length > 12) lines.push('• … and ' + (arr.length - 12) + ' more'); };
-    var exp = it.filter(function (i) { return i.days != null && i.days <= 30 && /Certificate|Endorsement|Insurance|Crew|Vehicle|Office/.test(i.kind); }).sort(function (a, b) { return a.days - b.days; });
-    sec('🔴 Expiring in 30 days / expired', exp, function (i) { return i.what + ' — ' + i.who + ' (' + (i.days < 0 ? Math.abs(i.days) + ' d overdue' : i.days === 0 ? 'today' : 'in ' + i.days + ' d') + ')'; });
+    var isE = window.twIsExpiry || function (i) { return i.days != null; }, when = function (i) { return i.what + ' — ' + i.who + ' (' + (i.days < 0 ? Math.abs(i.days) + ' d overdue' : i.days === 0 ? 'TODAY' : 'in ' + i.days + ' d · ' + fd(i.date)) + ')'; };
+    var big = function (title, arr) { if (!arr.length) return; lines.push('', '*' + title + '* (' + arr.length + ')'); arr.slice(0, 40).forEach(function (x) { lines.push('• ' + when(x)); }); if (arr.length > 40) lines.push('• … and ' + (arr.length - 40) + ' more — open Alerts'); };
+    big('🟠 Expiring in the next 30 days', it.filter(function (i) { return isE(i) && i.days >= 0 && i.days <= 30; }).sort(function (a, b) { return a.days - b.days; }));
+    big('🔴 Already expired', it.filter(function (i) { return isE(i) && i.days < 0; }).sort(function (a, b) { return b.days - a.days; }));
     sec('🟣 Waiting at the port office', it.filter(function (i) { return i.app; }), function (i) { return i.what + ' — ' + i.who + (i.note ? ' (' + i.note + ')' : ''); });
     sec('⛽ Fuel log', it.filter(function (i) { return /Fuel log/.test(i.kind); }), function (i) { return i.what + ' — ' + i.who; });
     var off = vs().map(function (v) { try { return [v, twOffHireNow(v.id)]; } catch (e) { return [v, null]; } }).filter(function (x) { return x[1]; });

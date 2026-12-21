@@ -35,7 +35,7 @@
     Object.keys(cols).forEach(function (col) {
       try {
         if (DB[col] && JSON.stringify(DB[col]).length > 3 * 1048576) return;
-        FB_DB.ref('tugwatch/' + col).on('value', function (s) {
+        (window.twFbWatch ? function (c, f) { return twFbWatch(c, f, null, true); } : function (c, f) { return FB_DB.ref('tugwatch/' + c).on('value', f); })(col, function (s) {
           var before = TWSync.hashOf(DB[col]); TWSync.applyIncoming(col, s.val());
           if (TWSync.hashOf(DB[col]) === before) return;
           if (typeof twLiveChanged === 'function') twLiveChanged(col);

@@ -1,6 +1,6 @@
 {
-  "version": "9.97.0",
-  "minVersion": "9.94.0",
-  "notes": "Towing calculator (Master & admins), daily tug report that works without signal, port distance table, renewal packs, locked backup on your computer; copies older than 9.94 must reload",
+  "version": "9.98.0",
+  "minVersion": "9.98.0",
+  "notes": "Faster: one cloud listener per list and less work every second (fixes slow / stuck screens). Alerts now count only real expiries. Tidier alerts on phones. Screen size setting for big screens.",
   "apk": "https://github.com/FARAZPASTA/TUGWATCH/releases/latest"
 }

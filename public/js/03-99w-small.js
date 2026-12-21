@@ -414,11 +414,15 @@
   (function () { var t = setInterval(function () { if (!window.TWWORK || !TWWORK.homeCards || TWWORK.homeCards.__tip) return; clearInterval(t); var o = TWWORK.homeCards; var w = function () { var h = o.apply(this, arguments); try { if (ls('tw_tip_' + who()) === td()) return h; var n = Math.floor(Date.parse(td()) / 864e5) % TIPS.length; h += '<div class="tw-home-card tw-tip"><span>💡</span><div><b>Did you know?</b><small>' + E(TIPS[n]) + '</small></div><button class="btn btn-ghost btn-sm" onclick="localStorage.setItem(\'tw_tip_' + E(who()) + '\',\'' + td() + '\');this.closest(\'.tw-tip\').remove()">✕</button></div>'; } catch (e) {} return h; }; w.__tip = 1; TWWORK.homeCards = w; }, 700); })();
 
   /* ═════════════ heartbeat ═════════════ */
-  var seenOv = null;
+  var seenOv = null, dirty = 1, lastPg = null, idle = 0;
+  /* v9.98: only look the page over again when something on it changed (it used to re-scan every table every second) */
+  try { new MutationObserver(function (m) { for (var i = 0; i < m.length; i++) { var t = m[i].target; if (t && t.closest && t.closest('#fleet-live-ticker-bar, #tw-home, .tw-toast, #toast')) continue; dirty = 1; return; } }).observe(document.body, { childList: true, subtree: true }); } catch (e) {}
   setInterval(function () {
-    if (!window.DB || !window.CU) return;
-    try { hookGo(); route(); densityButton(); batchBar(); } catch (e) {}
+    if (!window.DB || !window.CU || document.hidden) return;
     var p = activePage();
+    if (!dirty && p === lastPg && ++idle < 10) return;
+    dirty = 0; lastPg = p; idle = 0;
+    try { hookGo(); route(); densityButton(); batchBar(); } catch (e) {}
     try { if (p) { chips(p); tables(p); copyButtons(p); } } catch (e) { console.warn('small things', e); }
     try { coEdges(); tugCardButtons(); badges(); lastChanged(); } catch (e) {}
     try { [].forEach.call(document.querySelectorAll('.overlay.on'), function (ov) { tables(ov); copyButtons(ov); offerDraft(ov); }); } catch (e) {}

@@ -170,6 +170,10 @@ function twAlAckOf(key) {
   if (!a) return null; if (a.until && a.until !== 'done' && a.until < today()) return null; return a;
 }
 var TW_AL_KINDS = { 'Certificate': '📜', 'Endorsement': '🖊️', 'Insurance': '🛡️', 'Crew': '👷', 'Vehicle': '🚗', 'Survey': '📝', 'NDC': '⚓', 'Port clearance': '🛃', 'Voyage permission': '🧭', 'Missing document': '❗', 'Deficiency': '⚠️', 'Maintenance': '🔧', 'Ration': '🍚' };
+/* an expiry = something with its own expiry / due date (certificates, surveys, insurance, crew & vehicle papers …) — not fuel-log checks or deficiencies */
+var TW_NOT_EXPIRY = /^(Fuel log|Fuel log missing|Fuel check|Deficiency|Maintenance|Planned maintenance|Crew attendance|Ration|Missing document|Lube oil|Main engine|Backup|Access|Approval|Off hire|Mobilisation|Work file|Swachh Sagar|Stamp|Signature|Logo|Letterhead|Crew attendance)$/;
+function twIsExpiry(i) { return !!(i && i.date && i.days != null && !i.app && !i.done && !TW_NOT_EXPIRY.test(i.kind || '')); }
+window.twIsExpiry = twIsExpiry;
 function twAlertItems() {
   var cfg = twAlCfg(), out = [], seen = {};
   var push = function (it) {
@@ -305,21 +309,23 @@ function renderAlertsCentre() {
   var mine = all.filter(function (i) { return !S.vessel || i.who === vname(S.vessel); });
   var live = mine.filter(function (i) { return !i.ack && !i.done; });
   var cnt = {
-    overdue: live.filter(function (i) { return i.sev === 'overdue'; }).length,
-    week: live.filter(function (i) { return i.sev === 'urgent' && !i.app && i.kind !== 'Missing document'; }).length,
-    month: live.filter(function (i) { return i.sev === 'soon'; }).length,
+    overdue: live.filter(function (i) { return twIsExpiry(i) && i.days < 0; }).length,
+    week: live.filter(function (i) { return twIsExpiry(i) && i.days >= 0 && i.days <= 7; }).length,
+    month: live.filter(function (i) { return twIsExpiry(i) && i.days >= 0 && i.days <= 30; }).length,
+    checks: live.filter(function (i) { return !twIsExpiry(i) && !i.app && i.kind !== 'Missing document'; }).length,
     apps: live.filter(function (i) { return i.app; }).length,
     missing: live.filter(function (i) { return i.kind === 'Missing document'; }).reduce(function (a, i) { return a + (i.missCount || 1); }, 0),
     snoozed: mine.filter(function (i) { return i.ack; }).length,
     done: mine.filter(function (i) { return i.done; }).length
   };
-  var tiles = [['overdue', '🔴 Overdue / expired', '#dc2626'], ['week', '🟠 Due within 7 days', '#f59e0b'], ['apps', '🟣 Applications waiting', '#8b5cf6'], ['month', '🔵 Due within 30 days', '#1877f2'], ['missing', '❗ Documents missing', '#be123c'], ['done', '✅ Received this week', '#16a34a'], ['snoozed', '🔕 Snoozed', '#94a3b8']];
+  var tiles = [['overdue', '🔴 Expired', '#dc2626'], ['week', '🟠 Expiring in 7 days', '#f59e0b'], ['month', '🔵 Expiring in 30 days', '#1877f2'], ['apps', '🟣 Applications waiting', '#8b5cf6'], ['missing', '❗ Documents missing', '#be123c'], ['checks', '⛽ Fuel log & other checks', '#0891b2'], ['done', '✅ Received this week', '#16a34a'], ['snoozed', '🔕 Snoozed', '#94a3b8']];
   var pick = function (i) {
     if (S.kind && i.kind !== S.kind) return false;
     switch (S.tile) {
-      case 'overdue': return !i.ack && !i.done && i.sev === 'overdue';
-      case 'week': return !i.ack && !i.done && i.sev === 'urgent' && !i.app && i.kind !== 'Missing document';
-      case 'month': return !i.ack && !i.done && i.sev === 'soon';
+      case 'overdue': return !i.ack && twIsExpiry(i) && i.days < 0;
+      case 'week': return !i.ack && twIsExpiry(i) && i.days >= 0 && i.days <= 7;
+      case 'month': return !i.ack && twIsExpiry(i) && i.days >= 0 && i.days <= 30;
+      case 'checks': return !i.ack && !i.done && !twIsExpiry(i) && !i.app && i.kind !== 'Missing document';
       case 'apps': return !i.ack && i.app;
       case 'missing': return !i.ack && i.kind === 'Missing document';
       case 'snoozed': return !!i.ack;
@@ -356,11 +362,13 @@ function twAlBadge(all) {
 function twAlText() {
   var it = twAlertItems().filter(function (i) { return !i.ack && !i.done; }), lines = ['*TugWatch — alerts ' + fmtDate(today()) + '*'];
   var sec = function (t, a) { if (!a.length) return; lines.push('', '*' + t + '*'); a.slice(0, 30).forEach(function (i) { lines.push('• ' + i.what + ' — ' + i.who + (i.app ? ' (' + i.note + ')' : i.days != null ? ' (' + (i.days < 0 ? Math.abs(i.days) + 'd overdue' : i.days === 0 ? 'today' : 'in ' + i.days + 'd') + ')' : '')); }); };
-  sec('🔴 Overdue / urgent', it.filter(function (i) { return i.sev === 'overdue'; }));
-  sec('🟣 Applications waiting', it.filter(function (i) { return i.app && i.sev !== 'overdue'; }));
-  sec('🟠 Within 7 days', it.filter(function (i) { return i.sev === 'urgent' && !i.app && i.kind !== 'Missing document'; }));
+  var byDays = function (a, b) { return a.days - b.days; };
+  sec('🟠 Expiring in the next 30 days', it.filter(function (i) { return twIsExpiry(i) && i.days >= 0 && i.days <= 30; }).sort(byDays));
+  sec('🔴 Already expired', it.filter(function (i) { return twIsExpiry(i) && i.days < 0; }).sort(function (a, b) { return b.days - a.days; }));
+  sec('🟣 Applications waiting', it.filter(function (i) { return i.app; }));
   sec('❗ Missing documents', it.filter(function (i) { return i.kind === 'Missing document'; }));
-  sec('🔵 Within 30 days', it.filter(function (i) { return i.sev === 'soon'; }));
+  var oth = it.filter(function (i) { return !twIsExpiry(i) && !i.app && i.kind !== 'Missing document' && (i.sev === 'overdue' || i.sev === 'urgent'); });
+  if (oth.length) { lines.push('', '*⛽ Fuel log & other checks* (' + oth.length + ')'); oth.slice(0, 10).forEach(function (i) { lines.push('• ' + i.what + ' — ' + i.who); }); if (oth.length > 10) lines.push('• … and ' + (oth.length - 10) + ' more — open Alerts'); }
   if (lines.length === 1) lines.push('Nothing needs attention ✓');
   return lines.join('\n');
 }

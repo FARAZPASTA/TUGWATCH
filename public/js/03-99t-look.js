@@ -162,7 +162,7 @@
   function heroHtml() {
     var V = L('vessels'), c = { work: 0, port: 0, off: 0, down: 0 }; V.forEach(function (v) { c[tugStatus(v.id).k]++; });
     var A = alertsNow(), urgent = A.filter(function (i) { return i.sev === 'overdue' || i.sev === 'urgent'; }).length;
-    var exp = A.filter(function (i) { return i.days != null && i.days >= 0 && i.days <= 30 && /Certificate|Endorsement|Insurance|Survey|Crew|Vehicle/.test(i.kind); }).length;
+    var exp = A.filter(function (i) { return (window.twIsExpiry ? twIsExpiry(i) : i.days != null) && i.days >= 0 && i.days <= 30; }).length;
     var f = fuelToday(), mine = myTasks(), late = lateTasks();
     var tile = function (cls, onclick, icon, big, lab, sub) { return '<button class="tw-hero-t ' + cls + '" onclick="' + onclick + '"><span class="tw-hero-i">' + icon + '</span><b class="tw-count">' + big + '</b><span class="tw-hero-l">' + lab + '</span><small>' + sub + '</small></button>'; };
     var h = '<div class="tw-hero-hi"><div><div class="tw-hero-g">' + greet() + ', ' + E(((window.CU && CU.name) || '').split(' ')[0]) + '</div><div class="tw-hero-d">' + E(new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })) + '</div></div>'

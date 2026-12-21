@@ -1289,7 +1289,7 @@ var TWSync = (function () {
   /* v9.7: same result as before, but remembered per record. A record is fully re-read only when its
      quick signature changes (all short fields exactly; big files by length + samples of their content).
      Phones were re-reading every embedded PDF / photo / signature on every save — that was the lag. */
-  var HCACHE = typeof WeakMap === 'function' ? new WeakMap() : null;
+  var HCACHE = typeof WeakMap === 'function' ? new WeakMap() : null, SIGH = new Map();
   function quickSig(v) {
     try {
       return JSON.stringify(v, function (k, x) {
@@ -1302,7 +1302,9 @@ var TWSync = (function () {
     if (!HCACHE || !v || typeof v !== 'object') return hashOfFull(v);
     var sig = quickSig(v); if (sig === null) return hashOfFull(v);
     var c = HCACHE.get(v); if (c && c.s === sig) return c.h;
-    var h = hashOfFull(v); HCACHE.set(v, { s: sig, h: h }); return h;
+    /* v9.98: the same record arriving again from the cloud is a new object with the same content — reuse its hash */
+    var h = SIGH.get(sig); if (h === undefined) { h = hashOfFull(v); if (SIGH.size > 40000) SIGH.clear(); SIGH.set(sig, h); }
+    HCACHE.set(v, { s: sig, h: h }); return h;
   }
   // Make a value safe for Firebase (no undefined / NaN / functions / illegal key chars)
   function clean(v) {
@@ -1986,6 +1988,7 @@ function setupGranularRealtimeListeners() {
     FB_LISTENERS.forEach(function(ref) { try { ref.off(); } catch(e){} });
     FB_LISTENERS = [];
   }
+  try { __twWatchReset(); } catch (e) {}
   // Complete list of all 75+ system collections for 100% full multi-PC realtime replication
   var syncCollections = [
     // Fleet & Maritime Assets
@@ -2014,22 +2017,36 @@ function setupGranularRealtimeListeners() {
   ];
   
   syncCollections.forEach(function(col) {
-    var ref = FB_DB.ref('tugwatch/' + col);
-    ref.on('value', function(snapshot) {
-      /* v9.9.2: this fired for every collection on every save (including our own) and each time it re-saved the
-         whole database to the browser store and redrew the page twice — the main cause of the lag and stutter.
-         Now: merge, and only if something really changed, do one combined redraw and one delayed local save. */
+    var ref = twFbWatch(col, function(snapshot) {
+      /* v9.9.2: merge, and only if something really changed, do one combined redraw and one delayed local save. */
       var before = TWSync.hashOf(DB[col]);
       TWSync.applyIncoming(col, snapshot.val());
       if (TWSync.hashOf(DB[col]) === before) return;
       twLiveChanged(col);
     });
-    if (Array.isArray(FB_LISTENERS)) FB_LISTENERS.push(ref);
+    if (ref && Array.isArray(FB_LISTENERS)) FB_LISTENERS.push(ref);
   });
   console.log('TugWatch: Universal Realtime Multi-User Cloud Sync Engine Active ✓');
 }
 
 var __twLiveCols = {}, __twLiveT = null, __twIdbT = null;
+/* v9.98: ONE cloud listener per collection, and bursts of changes handled once.
+   Before, some collections had 2–3 listeners and every save re-read the whole collection each time
+   (with big fuel logs this froze phones for seconds). Now: first value at once, later changes
+   are gathered for 250 ms and only the newest is applied. */
+var __twWatch = {};
+function twFbWatch(col, fn, onErr, persist) {
+  if (__twWatch[col] || typeof FB_DB === 'undefined' || !FB_DB) return null;
+  var st = __twWatch[col] = { snap: null, t: 0, n: 0, persist: !!persist };
+  var ref = FB_DB.ref('tugwatch/' + col);
+  ref.on('value', function (snap) {
+    st.snap = snap; if (st.t) return;
+    st.t = setTimeout(function () { st.t = 0; var x = st.snap; st.snap = null; if (!x) return; try { fn(x); } catch (e) { console.warn('sync ' + col, e); } }, st.n++ ? 250 : 0);
+  }, onErr || function () {});
+  st.ref = ref; return ref;
+}
+function __twWatchReset() { Object.keys(__twWatch).forEach(function (k) { var st = __twWatch[k]; if (!st.persist) { clearTimeout(st.t); delete __twWatch[k]; } }); }
+window.twFbWatch = twFbWatch; window.__twWatchList = function () { return Object.keys(__twWatch); };
 function twLiveChanged(col) {
   __twLiveCols[col] = 1;
   clearTimeout(__twIdbT); __twIdbT = setTimeout(function () { try { if (typeof saveToIDB === 'function') saveToIDB(DB); } catch (e) {} }, 4000);
@@ -2305,7 +2322,7 @@ function setupFirebaseListeners() {
   if (!FB_READY || !FB_DB) return;
   // Clean up existing listeners
   FB_LISTENERS.forEach(function(ref) { ref.off(); });
-  FB_LISTENERS = [];
+  FB_LISTENERS = []; try { __twWatchReset(); } catch (e) {}
   // Delegate cleanly to universal granular real-time engine with non-destructive merge
   if (typeof setupGranularRealtimeListeners === 'function') {
     setupGranularRealtimeListeners();
@@ -2335,7 +2352,7 @@ function doFirebaseLogout() {
   if (FB_READY && FB_AUTH) {
     // Remove listeners
     FB_LISTENERS.forEach(function(ref) { ref.off(); });
-    FB_LISTENERS = [];
+    FB_LISTENERS = []; try { __twWatchReset(); } catch (e) {}
     FB_AUTH.signOut();
   }
 }

@@ -59,7 +59,7 @@
     COLS.forEach(function (col) {
       if (on[col]) return; on[col] = 1;
       try {
-        FB_DB.ref('tugwatch/' + col).on('value', function (s) {
+        (window.twFbWatch ? function (c, f, e) { return twFbWatch(c, f, e, true); } : function (c, f, e) { return FB_DB.ref('tugwatch/' + c).on('value', f, e); })(col, function (s) {
           var before = TWSync.hashOf ? TWSync.hashOf(DB[col]) : JSON.stringify(DB[col] || null);
           try { TWSync.applyIncoming(col, s.val()); } catch (e) { return; }
           var after = TWSync.hashOf ? TWSync.hashOf(DB[col]) : JSON.stringify(DB[col] || null);
