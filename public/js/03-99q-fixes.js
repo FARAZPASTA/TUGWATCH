@@ -65,7 +65,7 @@
     return String(txt || '').split(/\n+/).map(function (l) { l = l.trim(); if (!l) return null; var m = l.match(/(\d+(?:\.\d+)?)\s*(?:l|ltr|ltrs|litres?|liters?)?\b/i); if (!m) return null; var to = l.replace(m[0], '').replace(/^\s*(to|-|–|:)\s*/i, '').replace(/\s*(to|-|–|:)\s*$/i, '').trim(); return to ? { qty: +m[1], to: to.toUpperCase() } : null; }).filter(Boolean);
   }
   setInterval(function () {
-    var m = $i('tw-hsd-ed'); if (!m || m.querySelector('#he-out')) return;
+    var m = $i('tw-hsd-ed'); if (!m || m.querySelector('#he-out') || m.querySelector('#he-xfer')) return; /* 9.98.2: the edit form has its own “HSD given out” rows now */
     var close = $i('he-close'); if (!close) return;
     var vEl = $i('he-vessel'), dEl = $i('he-date');
     var cur = (window.__twHeCur && window.__twHeCur.out) || [];

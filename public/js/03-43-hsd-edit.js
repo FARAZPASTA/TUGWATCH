@@ -41,6 +41,7 @@
         ? '<button class="btn btn-ghost btn-sm" onclick="twHsdEdit(\'' + key + '\',' + ti + ')">✏️ Edit</button><button class="btn btn-danger btn-sm" onclick="delHSDTrip(\'' + key + '\',' + ti + ')">🗑 Delete</button>'
         : '<span style="font-size:10px;color:var(--t3)" title="Only Master, Admins or the person who entered it can change this">🔒</span>';
       h = h.replace(/<button class="btn btn-danger btn-sm" onclick="delHSDTrip\('[^']*',\d+\)">Remove<\/button>/, btns);
+      var ho = (t && t.hsd) || {}; if (+ho.out) h = h.replace(/<\/div>\s*$/, '<div style="font-size:11.5px;margin-top:6px;color:#0f766e">⛽ Given out: ' + ((ho.outTo || []).map(function (x) { return '<b>' + esc(x.qty) + ' L</b> to ' + esc(x.to); }).join(', ') || '<b>' + esc(ho.out) + ' L</b>') + '</div></div>');
       var hist = (t && t.edits) || [];
       if (hist.length) h = h.replace(/<\/div>\s*$/, '<div style="font-size:10.5px;color:var(--t3);margin-top:6px">✏️ Edited ' + hist.length + '× — last by ' + esc(hist[hist.length - 1].by) + ', ' + esc(hist[hist.length - 1].at) + (hist[hist.length - 1].what ? ' (' + esc(hist[hist.length - 1].what) + ')' : '') + '</div></div>');
       return h;
@@ -93,6 +94,19 @@
   };
 
   /* ───────────── edit ───────────── */
+  function xList() { var names = (DB.vessels || []).filter(Boolean).map(function (v) { return v.name; }).concat(((DB.transferTargets || {}).cats || ['Crane', 'Barge (other party)', 'Outside vessel', 'Shore tank / jetty', 'Vehicle / truck', 'Generator']).map(function (c) { return String(c.name || c).replace(/^\W+\s*/, ''); })); return '<datalist id="he-xdl">' + names.map(function (x) { return '<option value="' + esc(x) + '">'; }).join('') + '</datalist>'; }
+  function xRow(to, qty) { return '<div class="he-x" style="display:flex;gap:6px;align-items:center;margin-bottom:4px"><input class="fi he-xto" list="he-xdl" placeholder="Given to (e.g. Crane KPT-7)" value="' + esc(to || '') + '" style="flex:1"><input class="fi he-xq" inputmode="decimal" placeholder="Litres" value="' + esc(qty || '') + '" style="width:110px"><button type="button" class="btn btn-ghost btn-sm" onclick="this.parentNode.remove();var m=document.getElementById(\'tw-hsd-ed\');if(m)m.dispatchEvent(new Event(\'input\'))">✕</button></div>'; }
+  window.twHeXRow = xRow;
+  function xRead() { return [].map.call(document.querySelectorAll('#he-xfer .he-x'), function (r) { return { to: r.querySelector('.he-xto').value.trim(), qty: n(r.querySelector('.he-xq').value) }; }).filter(function (x) { return x.qty > 0; }); }
+  /* keep the Fuel transfers register in step with what the entry says was given out */
+  function syncXfers(oldDate, oldVid, oldList, date, vid, list, tid) {
+    DB.fuelTransfers = Array.isArray(DB.fuelTransfers) ? DB.fuelTransfers : [];
+    var match = function (name) { var q = String(name || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); if (!q) return null; return (DB.vessels || []).filter(Boolean).filter(function (v) { var k = String(v.name).toUpperCase().replace(/[^A-Z0-9]/g, ''); return k === q || (q.length >= 5 && (k.indexOf(q) >= 0 || q.indexOf(k) >= 0)); })[0] || null; };
+    var toKey = function (x, from) { var v = match(x.to); return v && v.id !== from ? v.id : 'EXT:' + x.to; };
+    (oldList || []).forEach(function (x) { var tk = toKey(x, oldVid); for (var i = 0; i < DB.fuelTransfers.length; i++) { var t = DB.fuelTransfers[i]; if (t && t.src === 'daily-log' && t.fromVessel === oldVid && t.date === oldDate && +t.qty === +x.qty && (t.toVessel === tk || String((t.toOther || {}).name || '').toUpperCase() === String(x.to).toUpperCase() || true)) { DB.fuelTransfers.splice(i, 1); break; } } });
+    (list || []).forEach(function (x) { var v = match(x.to), tk = toKey(x, vid); DB.fuelTransfers.unshift((typeof meta === 'function' ? meta : function (o) { return o; })({ id: (typeof uid === 'function' ? uid() : 'ft' + Date.now() + Math.random().toString(36).slice(2, 6)), material: 'HSD (Diesel)', fromVessel: vid, toVessel: tk, toOther: v && v.id !== vid ? null : { cat: '', name: x.to }, qty: +x.qty, unit: 'Litres', date: date, ref: 'Daily engine log (corrected)', rem: 'Given out as written in the daily log (already taken off the closing stock)', src: 'daily-log', inDailyLog: true, tripId: tid || '', by: who() })); });
+    try { if (typeof syncCollectionToCloud === 'function') syncCollectionToCloud('fuelTransfers'); } catch (e) {}
+  }
   window.twHsdEdit = function (key, ti) {
     var e = day(key), t = e && e.trips[ti]; if (!t) return;
     if (!canEdit(t)) { toast('Only Master, Admins or the person who entered it can edit this', 'var(--err)'); return; }
@@ -118,6 +132,7 @@
       + '<div id="he-dgcalc" style="font-size:12px;color:var(--t3)"></div></div></div>'
       + '<div style="border:1px solid var(--bdr,#e5e7eb);border-radius:10px;padding:10px;margin-top:12px"><b>HSD stock</b><div style="' + g + ';margin-top:6px">'
       + f('open', 'Opening (L)', h.open, ' inputmode="decimal"') + f('recv', 'Received (L)', h.recv, ' inputmode="decimal"') + f('close', 'Closing (L)', h.close, ' inputmode="decimal"') + '<div><label class="fl">Consumption</label><div id="he-tot" style="font-weight:700;padding:8px 0"></div></div></div>'
+      + '<div style="border:1px dashed var(--b2,#cbd5e1);border-radius:10px;padding:8px 10px;margin:4px 0 8px"><div style="font-weight:700;font-size:12.5px;margin-bottom:4px">⛽ HSD given out <span style="font-weight:400;color:var(--t3)">(crane, another vessel, truck… — counted in the stock and kept as a Fuel transfer)</span></div><div id="he-xfer">' + (h.outTo && h.outTo.length ? h.outTo : []).map(function (x) { return xRow(x.to, x.qty); }).join('') + '</div><button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById(\'he-xfer\').insertAdjacentHTML(\'beforeend\', twHeXRow(\'\',\'\'))">＋ Add</button><span id="he-xsug" style="font-size:12px;margin-left:8px"></span>' + xList() + '<div id="he-in" style="font-size:12px;margin-top:4px"></div></div>'
       + '<div id="he-chk" style="font-size:12.5px"></div></div>'
       + '<label class="fl" style="margin-top:10px">Remarks</label><textarea class="fi" id="he-rem" rows="2">' + esc(t.remarks || t.rem || '') + '</textarea>'
       + '<label class="fl" style="margin-top:8px">Why are you changing it? (kept in the history)</label><input class="fi" id="he-why" placeholder="e.g. closing figure corrected after sounding">'
@@ -130,15 +145,25 @@
       var mm = mp.reduce(function (a, p) { return a + span(p.s, p.e); }, 0), dm = dp.reduce(function (a, p) { return a + span(p.s, p.e); }, 0);
       document.getElementById('he-mecalc').textContent = mp.length ? 'Times add up to ' + hm(mm) : '';
       document.getElementById('he-dgcalc').textContent = dp.length ? 'Times add up to ' + hm(dm) : '';
-      var tot = n(v('mecons')) + n(v('dgcons')), exp = n(v('open')) + n(v('recv')) - tot;
-      document.getElementById('he-tot').textContent = tot + ' L';
-      var W = [];
-      if (Math.abs(exp - n(v('close'))) > 0.5) W.push('Closing should be ' + exp + ' L (opening + received − consumption).');
+      var tot = n(v('mecons')) + n(v('dgcons')), xo = xRead().reduce(function (a, x) { return a + x.qty; }, 0), exp = n(v('open')) + n(v('recv')) - tot - xo;
+      document.getElementById('he-tot').textContent = tot + ' L' + (xo ? ' + ' + xo + ' L given out' : '');
+      var W = [], gap = Math.round((exp - n(v('close'))) * 10) / 10;
+      if (Math.abs(gap) > 0.5) W.push('Closing should be ' + exp + ' L (opening + received − consumption' + (xo ? ' − given out' : '') + ') — difference ' + gap + ' L.');
+      var sg = document.getElementById('he-xsug'); if (sg) sg.innerHTML = gap > 0.5 ? '<span style="color:#b45309">' + gap + ' L not explained — if it was given to someone, add it here</span> <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById(\'he-xfer\').insertAdjacentHTML(\'beforeend\', twHeXRow(\'\',\'' + gap + '\'));document.getElementById(\'tw-hsd-ed\').dispatchEvent(new Event(\'input\'))">＋ Add ' + gap + ' L</button>' : '';
       var p = window.TWEngLog && TWEngLog.prevDay ? TWEngLog.prevDay(v('vessel'), v('date')) : null;
       if (p && p.close != null && Math.abs(p.close - n(v('open'))) > 0.5) W.push('Opening differs from the closing of ' + (typeof fmtDate === 'function' ? fmtDate(p.date) : p.date) + ' (' + p.close + ' L).');
       document.getElementById('he-chk').innerHTML = W.length ? W.map(function (x) { return '<div style="color:#b45309">⚠ ' + esc(x) + '</div>'; }).join('') : '<div style="color:#15803d">✓ Figures add up</div>';
     };
+    var showIn = function () {
+      var vid = v('vessel'), d = v('date'), ins = (DB.fuelTransfers || []).filter(function (x) { return x && x.toVessel === vid && x.date === d; }), box = document.getElementById('he-in'); if (!box) return;
+      box.innerHTML = ins.length ? '⬇ Diesel received from another vessel this day: ' + ins.map(function (x) { var fv = (DB.vessels || []).filter(function (y) { return y && y.id === x.fromVessel; })[0]; return '<b>' + x.qty + ' L</b> from ' + esc(fv ? fv.name : x.fromVessel); }).join(', ') + ' <button type="button" class="btn btn-outline btn-sm" id="he-in-add">Add to received</button>' : '';
+      var b = document.getElementById('he-in-add'); if (b) b.onclick = function () { var r = document.getElementById('he-recv'); r.value = n(r.value) + ins.reduce(function (a, x) { return a + n(x.qty); }, 0); b.disabled = true; b.textContent = '✓ added'; calc(); };
+    };
+    document.getElementById('he-vessel').addEventListener('change', showIn); document.getElementById('he-date').addEventListener('change', showIn); showIn();
     m.addEventListener('input', calc); m.addEventListener('change', calc); calc();
+    /* opened because the stock does not add up → start right at the stock box */
+    var tot0 = n(me.cons) + n(dg.cons), gap0 = n(h.open) + n(h.recv) - tot0 - n(h.out) - n(h.close);
+    if (Math.abs(gap0) > 0.5) setTimeout(function () { var sb = document.getElementById('he-close'); var box = sb && sb.closest('div[style*="border"]'); if (box) { box.scrollIntoView({ block: 'center', behavior: 'smooth' }); box.style.boxShadow = '0 0 0 3px #f59e0b'; setTimeout(function () { box.style.boxShadow = ''; }, 2500); } }, 120);
   };
   window.twHsdEditSave = function (key, ti) {
     var e = day(key), t = e && e.trips[ti]; if (!t) return;
@@ -150,15 +175,16 @@
     nt.loc = v('loc').trim(); nt.job = v('job').trim(); nt.assisted = v('ship').trim(); nt.route = v('route').trim(); nt.remarks = v('rem').trim();
     nt.me = Object.assign({}, nt.me || {}, { periods: mp, st: mp[0] ? mp[0].s : '', sp: mp.length ? mp[mp.length - 1].e : '', hrs: v('mehrs').trim() || hm(mm), cons: n(v('mecons')), pr: n(v('mepr')), sr: n(v('mesr')), prpm: n(v('meprpm')), srpm: n(v('mesrpm')) });
     nt.dg = Object.assign({}, nt.dg || {}, { periods: dp, hrs: v('dghrs').trim() || hm(dm), phrs: v('dgph').trim(), shrs: v('dgsh').trim(), cons: n(v('dgcons')), pr: n(v('dgpr')), sr: n(v('dgsr')) });
-    var tot = nt.me.cons + nt.dg.cons;
-    nt.hsd = { open: n(v('open')), recv: n(v('recv')), close: n(v('close')), cons: tot };
-    var W = []; if (Math.abs(nt.hsd.open + nt.hsd.recv - tot - nt.hsd.close) > 0.5) W.push('closing written ' + nt.hsd.close + ' L but opening + received − consumption = ' + (nt.hsd.open + nt.hsd.recv - tot) + ' L');
+    var tot = nt.me.cons + nt.dg.cons, xl = xRead(), xo = xl.reduce(function (a, x) { return a + x.qty; }, 0), oldX = ((t.hsd || {}).outTo || []).slice();
+    nt.hsd = { open: n(v('open')), recv: n(v('recv')), close: n(v('close')), cons: tot, out: xo, outTo: xl.length ? xl : null };
+    var W = []; if (Math.abs(nt.hsd.open + nt.hsd.recv - tot - xo - nt.hsd.close) > 0.5) W.push('closing written ' + nt.hsd.close + ' L but opening + received − consumption' + (xo ? ' − given out' : '') + ' = ' + (nt.hsd.open + nt.hsd.recv - tot - xo) + ' L');
     nt.checks = W;
     /* what changed, in words */
     var ch = [], cmp = function (label, a, b) { if (String(a == null ? '' : a) !== String(b == null ? '' : b)) ch.push(label + ' ' + (a === '' || a == null ? '—' : a) + ' → ' + (b === '' || b == null ? '—' : b)); };
     cmp('date', e.date, date); if (e.vessel !== vid) ch.push('vessel changed');
     cmp('M/E hrs', (t.me || {}).hrs, nt.me.hrs); cmp('M/E L', (t.me || {}).cons, nt.me.cons); cmp('D.G hrs', (t.dg || {}).hrs, nt.dg.hrs); cmp('D.G L', (t.dg || {}).cons, nt.dg.cons);
-    cmp('opening', (t.hsd || {}).open, nt.hsd.open); cmp('received', (t.hsd || {}).recv, nt.hsd.recv); cmp('closing', (t.hsd || {}).close, nt.hsd.close);
+    cmp('opening', (t.hsd || {}).open, nt.hsd.open); cmp('received', (t.hsd || {}).recv, nt.hsd.recv); cmp('closing', (t.hsd || {}).close, nt.hsd.close); cmp('given out', (t.hsd || {}).out || 0, xo);
+    var xChanged = JSON.stringify(oldX.map(function (x) { return [x.to, +x.qty]; })) !== JSON.stringify(xl.map(function (x) { return [x.to, +x.qty]; })) || date !== e.date || vid !== e.vessel;
     if (JSON.stringify(nt) === before && date === e.date && vid === e.vessel) { document.getElementById('tw-hsd-ed').remove(); toast('Nothing changed'); return; }
     nt.edits = (Array.isArray(t.edits) ? t.edits : []).concat({ by: who(), at: nowStr(), what: (v('why').trim() ? v('why').trim() + ' — ' : '') + (ch.join('; ') || 'details') }).slice(-15);
     nt._editedBy = who(); nt._editedAt = nowStr();
@@ -171,6 +197,7 @@
       DB.hsd[nkey].trips.push(nt);
       var di = document.getElementById('hsd-date'); if (di) di.value = date;
     }
+    if (xChanged) { try { syncXfers(e.date, e.vessel, oldX, date, vid, xl, nt.id); } catch (x) { console.warn('xfer sync', x); } }
     document.getElementById('tw-hsd-ed').remove();
     sync();
     try { audit('HSD entry edited (' + (ch.join('; ') || 'details') + ')', 'var(--info)'); } catch (x) {}

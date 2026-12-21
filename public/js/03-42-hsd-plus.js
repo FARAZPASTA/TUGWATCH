@@ -71,9 +71,9 @@
         if (prev && pc != null && !isNaN(op) && op - pc > 5 && !recv) out.push({ key: 'hsdup|' + v.id + '|' + e.date, kind: 'Fuel log', who: v.name, vid: v.id, date: e.date, days: null, sev: 'urgent', page: 'fuel',
           what: 'Fuel went UP ' + Math.round(op - pc) + ' L with no fuel received (' + fmtDate(prev.date) + ' closing ' + pc + ' L → ' + fmtDate(e.date) + ' opening ' + op + ' L)', note: 'missing bunker receipt or a wrong figure' });
         ts.forEach(function (t) {
-          var h = t.hsd || {}, o = +h.open, c = +h.close, rv = +h.recv || 0, mc = +((t.me || {}).cons) || 0, dc = +((t.dg || {}).cons) || 0;
-          if (h.close !== '' && h.close != null && !isNaN(o) && !isNaN(c) && Math.abs(o + rv - mc - dc - c) > 5) out.push({ key: 'hsdbal|' + (t.id || e.date) + '|' + c, kind: 'Fuel log', who: v.name, vid: v.id, date: e.date, days: null, sev: 'urgent', page: 'fuel',
-            what: 'Stock does not add up on ' + fmtDate(e.date) + ': ' + o + ' + ' + rv + ' − ' + (mc + dc) + ' = ' + (o + rv - mc - dc) + ' L, but closing entered ' + c + ' L', note: 'check the closing or the consumption' });
+          var h = t.hsd || {}, o = +h.open, c = +h.close, rv = +h.recv || 0, mc = +((t.me || {}).cons) || 0, dc = +((t.dg || {}).cons) || 0, gv = +h.out || 0;
+          if (h.close !== '' && h.close != null && !isNaN(o) && !isNaN(c) && Math.abs(o + rv - mc - dc - gv - c) > 5) out.push({ key: 'hsdbal|' + (t.id || e.date) + '|' + c + '|' + gv, kind: 'Fuel log', who: v.name, vid: v.id, date: e.date, days: null, sev: 'urgent', page: 'fuel', hsdKey: e.date + '_' + v.id, tripId: t.id,
+            what: 'Stock does not add up on ' + fmtDate(e.date) + ': ' + o + ' + ' + rv + ' − ' + (mc + dc) + (gv ? ' − ' + gv + ' given out' : '') + ' = ' + (o + rv - mc - dc - gv) + ' L, but closing entered ' + c + ' L — difference ' + Math.round(o + rv - mc - dc - gv - c) + ' L', note: 'if diesel was given to a crane / another vessel, open the entry (✏️) and add it under “HSD given out”' });
           dayChecks(v.id, twHrs(t.me && t.me.hrs), mc, twHrs(t.dg && t.dg.hrs), dc).forEach(function (w) {
             out.push({ key: 'hsdchk|' + (t.id || e.date) + '|' + w.slice(0, 40), kind: 'Fuel log', who: v.name, vid: v.id, date: e.date, days: null, sev: 'soon', page: 'fuel', what: fmtDate(e.date) + ': ' + w });
           });

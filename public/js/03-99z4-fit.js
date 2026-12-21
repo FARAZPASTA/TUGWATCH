@@ -58,6 +58,29 @@
     }, 800);
   })();
 
+  /* ═════════════ 2b · pages stay where you are when data comes in ═════════════
+     When someone else saves, the open page is drawn again. It used to jump to the top
+     (or up and down). Now the page keeps your scroll position, and a redraw that changes
+     nothing is not drawn at all. Opening a page from the menu still starts at the top. */
+  var NAV = 0;
+  function scrollersOf(el) { var out = []; for (var x = el; x && x !== document.body && x !== document.documentElement; x = x.parentElement) if (x.scrollHeight > x.clientHeight + 2 && x.scrollTop > 0) out.push([x, x.scrollTop]); var se = document.scrollingElement; if (se && se.scrollTop > 0) out.push([se, se.scrollTop]); return out; }
+  function keepWrap(name) {
+    var f = window[name]; if (typeof f !== 'function' || f.__keep) return;
+    var w = function () {
+      var pg = document.querySelector('.page.on'), id = pg && pg.id, nav = Date.now() - NAV < 900;
+      var S = nav ? [] : scrollersOf(pg);
+      var r = f.apply(this, arguments);
+      if (!nav && S.length) { var pg2 = document.querySelector('.page.on'); if (pg2 && pg2.id === id) { var put = function () { S.forEach(function (k) { if (Math.abs(k[0].scrollTop - k[1]) > 1) k[0].scrollTop = k[1]; }); }; put(); requestAnimationFrame(put); setTimeout(put, 120); } }
+      return r;
+    };
+    Object.keys(f).forEach(function (k) { w[k] = f[k]; }); w.__keep = 1; w.__orig = f;
+    window[name] = w; try { (0, eval)(name + ' = window["' + name + '"]'); } catch (e) {}
+  }
+  setInterval(function () {
+    try { if (typeof PAGE_HOOKS === 'undefined') return; Object.keys(PAGE_HOOKS).forEach(function (k) { var h = PAGE_HOOKS[k]; if (typeof h === 'string' && /^[A-Za-z_$][\w$]*$/.test(h)) keepWrap(h); }); } catch (e) {}
+    ['go', 'showPage'].forEach(function (fn) { var f = window[fn]; if (typeof f === 'function' && !f.__navMark) { var g = function () { NAV = Date.now(); return f.apply(this, arguments); }; Object.keys(f).forEach(function (k) { g[k] = f[k]; }); g.__navMark = 1; window[fn] = g; try { if (fn === 'go') go = g; else showPage = g; } catch (e) {} } });
+  }, 1500);
+
   /* ═════════════ 3 · screen size ═════════════ */
   var SIZES = [['auto', 'Auto — fit this screen'], ['90', '90 %'], ['100', '100 %'], ['110', '110 %'], ['120', '120 %'], ['135', '135 %'], ['150', '150 %']];
   function autoZoom() { var w = window.screen && screen.width ? Math.min(screen.width, window.outerWidth || screen.width) : innerWidth; w = Math.max(w, innerWidth); if (innerWidth < 900) return 1; return w >= 2400 ? 1.3 : w >= 1900 ? 1.2 : w >= 1600 ? 1.1 : w <= 1300 ? 0.95 : 1; }
