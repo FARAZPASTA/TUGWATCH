@@ -53,6 +53,30 @@
     var n = parseFloat(v); return isNaN(n) ? 0 : n;
   }
   function hfmt(h) { if (!h) return '—'; var H = Math.floor(h), M = Math.round((h - H) * 60); if (M === 60) { H++; M = 0; } return H + ':' + (M < 10 ? '0' : '') + M + ' h'; }
+  function ocRow(o) {
+    var C = (DB.crew || []).filter(function (c) { return c && c.name; }).sort(function (a, b) { return String(a.name) < String(b.name) ? -1 : 1; });
+    return '<div class="tr-oc" style="display:grid;grid-template-columns:1.4fr 1.3fr 1fr 28px;gap:6px;margin-bottom:5px"><select class="fi tr-oc-c"><option value="">— crew member —</option>' + C.map(function (c) { return '<option value="' + E(c.id || c.name) + '"' + ((o.cid && (o.cid === c.id || o.cid === c.name)) ? ' selected' : '') + '>' + E(c.name) + ' — ' + E(c.role || c.rank || '') + ' (' + E(vn(c.vessel) || 'no tug') + ')</option>'; }).join('') + '</select>'
+      + '<select class="fi tr-oc-a"><option value="join"' + (o.act === 'join' ? ' selected' : '') + '>Joins this tug</option><option value="ashore"' + (o.act === 'ashore' ? ' selected' : '') + '>Goes ashore (leave / sign off)</option><option value="move"' + (o.act === 'move' ? ' selected' : '') + '>Moves to another tug →</option></select>'
+      + '<select class="fi tr-oc-to"><option value="">(tug)</option>' + tugs().map(function (v) { return '<option value="' + E(v.id) + '"' + (o.to === v.id ? ' selected' : '') + '>' + E(v.name) + '</option>'; }).join('') + '</select><button type="button" class="btn btn-ghost btn-sm" onclick="this.parentNode.remove()">✕</button></div>';
+  }
+  window.twTripOcRow = ocRow;
+  function crewById(id) { return (DB.crew || []).filter(function (c) { return c && (c.id === id || c.name === id); })[0]; }
+  /* L7 · our crew moved on a crew-transfer trip → crew list and crew movements */
+  function applyOurCrew(x, old) {
+    var done = [], prev = (old && old.ourCrew) || [], key = function (o) { return o.cid + '|' + o.act + '|' + (o.to || ''); }, had = {}; prev.forEach(function (o) { had[key(o)] = 1; });
+    DB.crewMovements = DB.crewMovements || [];
+    (x.ourCrew || []).forEach(function (o) {
+      if (had[key(o)]) return; var m = crewById(o.cid); if (!m) return;
+      var to = o.act === 'join' ? x.vid : o.act === 'move' ? o.to : 'ASHORE', from = m.vessel || '';
+      if (!to || to === from) return;
+      var mv = { id: uidX(), crewName: m.name, crewNo: m.crewno || '', from: from, to: to, date: x.date, reason: 'Crew transfer trip by ' + vn(x.vid) + (x.jetty ? ' (' + x.jetty + ')' : ''), tripId: x.id || '' };
+      try { mv = meta(mv); } catch (e) {} DB.crewMovements.push(mv);
+      if (to === 'ASHORE') { m.lastAshore = x.date; m.ashoreFrom = from; } else { m.vessel = to; m.lastTransfer = x.date; }
+      done.push(m.name + ' → ' + (to === 'ASHORE' ? 'ashore' : vn(to)));
+    });
+    if (done.length) { try { audit('👷 Crew moved by crew-transfer trip: ' + done.join(', '), 'var(--accent)'); } catch (e) {} try { TWSync.syncNow(['crew', 'crewMovements']); } catch (e) {} }
+    return done;
+  }
   var CROUTE = ['Vessel → jetty → back to vessel', 'Jetty → vessel → back to jetty', 'Jetty → vessel (one way)', 'Vessel → jetty (one way)', 'Vessel → vessel'];
   function crewTxt(t) { return t.crewT ? (t.crewRoute || 'Crew transfer') + (t.crewPax ? ' · ' + t.crewPax + ' person' + (+t.crewPax === 1 ? '' : 's') : '') + (t.alongside ? ' · went alongside' : '') + (t.jetty ? ' · ' + t.jetty : '') : ''; }
   function shipTxt(t) { return t.sts ? (t.ship1 || '?') + ' ⇄ ' + (t.ship2 || '?') : (t.ship || ''); }
@@ -111,7 +135,7 @@
           var f = F[t.id], fuel = f.litres != null ? '<b>' + n0(f.litres) + ' L</b><div style="font-size:10.5px;color:' + (f.how === 'match' ? 'var(--ok)' : '#b45309') + '">' + E(f.note) + '</div>' : '<span style="font-size:11px;color:var(--t3)">' + E(f.note) + '</span>';
           var cost = B ? '<td ' + td + '>' + (f.litres != null ? (f.cost != null ? '<b>' + rs(f.cost) + '</b><div style="font-size:10.5px;color:var(--t3)">@ ₹' + (f.rate ? f.rate.toFixed(2) : '?') + '/L</div>' : '<span style="font-size:11px;color:#b45309">no diesel rate — add bunker receipts or set a rate in 💰 Fuel cost</span>') : '—') + '</td>' : '';
           var mine = t.by === me(), canE = r.e || (mine && r.a && !t.locked), canD = r.d;
-          return '<tr style="border-top:1px solid var(--b1)"><td ' + tdn + '>' + fd(t.date) + '</td><td ' + td + '>' + E((t.start || '') + (t.end ? '–' + t.end : '')) + '</td><td ' + td + '>' + E(t.location) + '</td><td ' + td + '>' + E(t.purpose) + '</td><td ' + td + '><b>' + E(agentTxt(t)) + '</b></td><td ' + td + '>' + (t.sts ? '<span style="display:inline-block;background:#ede9fe;color:#5b21b6;font-size:10px;font-weight:800;border-radius:6px;padding:1px 6px;margin-right:4px">STS</span>' : '') + (t.crewT ? '<span style="display:inline-block;background:#dcfce7;color:#166534;font-size:10px;font-weight:800;border-radius:6px;padding:1px 6px;margin-right:4px">CREW</span>' : '') + E(shipTxt(t)) + (t.crewT ? '<div style="font-size:10.5px;color:var(--t3)">' + E(crewTxt(t)) + (t.crewNames ? ' — ' + E(t.crewNames) : '') + '</div>' : '') + (t.sts && (t.stsStage || billTxt(t)) ? '<div style="font-size:10.5px;color:var(--t3)">' + E([t.stsStage, billTxt(t) ? 'bill: ' + billTxt(t) : ''].filter(Boolean).join(' · ')) + '</div>' : '') + '</td><td ' + td + '>' + hfmt(hrs(t.wait)) + '</td><td ' + td + '>' + fuel + '</td>' + cost
+          return '<tr style="border-top:1px solid var(--b1)"><td ' + tdn + '>' + fd(t.date) + '</td><td ' + td + '>' + E((t.start || '') + (t.end ? '–' + t.end : '')) + '</td><td ' + td + '>' + E(t.location) + '</td><td ' + td + '>' + E(t.purpose) + '</td><td ' + td + '><b>' + (agentTxt(t) || t.crewT ? E(agentTxt(t)) : '<span style="color:#b45309;font-weight:700">⚠ agent?</span>') + (t.src === 'daily-report' ? ' <span title="Added from the daily tug report" style="font-size:10px;background:#e0f2fe;color:#075985;border-radius:6px;padding:1px 5px">daily report</span>' : '') + (t.ourCrew && t.ourCrew.length ? ' <span title="Our crew moved" style="font-size:10px;background:#dcfce7;color:#166534;border-radius:6px;padding:1px 5px">👷 ' + t.ourCrew.length + ' of ours</span>' : '') + '</b></td><td ' + td + '>' + (t.sts ? '<span style="display:inline-block;background:#ede9fe;color:#5b21b6;font-size:10px;font-weight:800;border-radius:6px;padding:1px 6px;margin-right:4px">STS</span>' : '') + (t.crewT ? '<span style="display:inline-block;background:#dcfce7;color:#166534;font-size:10px;font-weight:800;border-radius:6px;padding:1px 6px;margin-right:4px">CREW</span>' : '') + E(shipTxt(t)) + (t.crewT ? '<div style="font-size:10.5px;color:var(--t3)">' + E(crewTxt(t)) + (t.crewNames ? ' — ' + E(t.crewNames) : '') + '</div>' : '') + (t.sts && (t.stsStage || billTxt(t)) ? '<div style="font-size:10.5px;color:var(--t3)">' + E([t.stsStage, billTxt(t) ? 'bill: ' + billTxt(t) : ''].filter(Boolean).join(' · ')) + '</div>' : '') + '</td><td ' + td + '>' + hfmt(hrs(t.wait)) + '</td><td ' + td + '>' + fuel + '</td>' + cost
             + '<td ' + tdn + '><button class="btn btn-ghost btn-sm" title="Trip slip (print / PDF)" onclick="twTripSlip(\'' + t.id + '\')">🖨</button>' + (canE ? '<button class="btn btn-ghost btn-sm" title="Edit" onclick="twTripForm(\'' + t.id + '\')">✏️</button>' : '') + (canD ? '<button class="btn btn-ghost btn-sm" title="Delete" onclick="twTripDel(\'' + t.id + '\')">🗑</button>' : '') + '</td></tr>';
         }).join('') + '</table></div></div>';
     };
@@ -158,6 +182,7 @@
       + f('Jetty', '<input class="fi" id="tr-jetty" list="tr-jetties" value="' + E(t.jetty || '') + '" placeholder="e.g. Old Port jetty"><datalist id="tr-jetties">' + (function () { var J = {}; list().forEach(function (x) { if (x && x.jetty) J[x.jetty] = 1; }); return Object.keys(J).map(function (a) { return '<option value="' + E(a) + '">'; }).join(''); })() + '</datalist>').replace('class="fg"', 'class="fg tr-crew"')
       + f('No. of persons', '<input class="fi" id="tr-pax" type="number" min="0" value="' + E(t.crewPax || '') + '">').replace('class="fg"', 'class="fg tr-crew"')
       + f('Tug went alongside the vessel', '<select class="fi" id="tr-along"><option value="1"' + (t.alongside !== 0 ? ' selected' : '') + '>Yes — alongside</option><option value="0"' + (t.alongside === 0 ? ' selected' : '') + '>No — stayed off (launch / boat)</option></select>').replace('class="fg"', 'class="fg tr-crew"')
+      + '<div class="fg tr-crew" style="margin:0;grid-column:1/-1"><label class="fl">Our own crew on this transfer <small style="color:var(--t3)">(optional — updates the crew list: who is on which tug)</small></label><div id="tr-ocrew">' + (t.ourCrew || []).map(function (o) { return ocRow(o); }).join('') + '</div><button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById(\'tr-ocrew\').insertAdjacentHTML(\'beforeend\', twTripOcRow({}))">＋ Our crew member</button></div>'
       + '<div class="fg tr-crew" style="margin:0;grid-column:1/-1"><label class="fl">Names / ranks <small style="color:var(--t3)">(optional — e.g. crew signing on / off, surveyor, agent)</small></label><input class="fi" id="tr-cnames" value="' + E(t.crewNames || '') + '"></div>'
       + f('Vessel 1 — discharging / mother *', '<input class="fi" id="tr-ship1" list="tr-ships" value="' + E(t.ship1 || '') + '" placeholder="e.g. MT OCEAN PRIDE">').replace('class="fg"', 'class="fg tr-sts"')
       + f('Vessel 2 — receiving / daughter *', '<input class="fi" id="tr-ship2" list="tr-ships" value="' + E(t.ship2 || '') + '" placeholder="e.g. MT SEA GLORY">').replace('class="fg"', 'class="fg tr-sts"')
@@ -204,15 +229,20 @@
     var sts = twTripIsSts();
     var x = { vid: g('tr-vid'), date: g('tr-date'), location: g('tr-loc'), purpose: g('tr-pur'), agent: g('tr-agent'), ship: g('tr-ship'), start: g('tr-start'), end: g('tr-end'), wait: g('tr-wait'), remarks: g('tr-rem'),
       sts: sts ? 1 : 0, ship1: sts ? g('tr-ship1') : '', ship2: sts ? g('tr-ship2') : '', agent2: sts ? g('tr-agent2') : '', stsStage: sts ? g('tr-stage') : '', billTo: sts ? g('tr-bill') : '' };
-    var crew = twTripIsCrew(); x.crewT = crew ? 1 : 0; x.crewRoute = crew ? g('tr-croute') : ''; x.jetty = crew ? g('tr-jetty') : ''; x.crewPax = crew ? g('tr-pax') : ''; x.crewNames = crew ? g('tr-cnames') : ''; x.alongside = crew ? (g('tr-along') === '1' ? 1 : 0) : '';
+    var crew = twTripIsCrew(); x.ourCrew = crew ? [].map.call(document.querySelectorAll('#tr-ocrew .tr-oc'), function (r) { return { cid: r.querySelector('.tr-oc-c').value, act: r.querySelector('.tr-oc-a').value, to: r.querySelector('.tr-oc-to').value }; }).filter(function (o) { return o.cid; }) : [];
+    if (x.ourCrew.some(function (o) { return o.act === 'move' && !o.to; })) { uiAlert('Pick the tug the crew member is moving to.'); return; }
+    x.crewT = crew ? 1 : 0; x.crewRoute = crew ? g('tr-croute') : ''; x.jetty = crew ? g('tr-jetty') : ''; x.crewPax = crew ? g('tr-pax') : ''; x.crewNames = crew ? g('tr-cnames') : ''; x.alongside = crew ? (g('tr-along') === '1' ? 1 : 0) : '';
     if (sts) { x.ship = x.ship1 && x.ship2 ? x.ship1 + ' ⇄ ' + x.ship2 : ''; if (x.ship1 && x.ship2 && x.ship1.toUpperCase() === x.ship2.toUpperCase()) { uiAlert('Vessel 1 and Vessel 2 are the same — an STS needs two different vessels.'); return; } }
     if (x.purpose === '__add') x.purpose = ''; if (x.location === '__add') x.location = '';
     var miss = [['vid', 'Tug'], ['date', 'Date'], ['location', 'Location']].concat(crew ? [] : [['agent', sts ? 'Agent of vessel 1' : 'Agent name']]).concat(sts ? [['ship1', 'Vessel 1'], ['ship2', 'Vessel 2']] : [['ship', 'Vessel name']]).filter(function (k) { return !x[k[0]]; }).map(function (k) { return k[1]; });
     if (miss.length) { uiAlert('Please fill in: ' + miss.join(', ')); return; }
     if (x.wait && !hrs(x.wait) && !/^0/.test(x.wait)) { uiAlert('Waiting hours: type e.g. 2:30 or 2.5'); return; }
     var arr = list();
-    if (id) { var t = arr.filter(function (y) { return y && y.id === id; })[0]; if (!t) return; Object.assign(t, x, { updAt: Date.now(), updBy: me() }); }
-    else arr.push(Object.assign({ id: uidX(), by: me(), byName: (window.CU && CU.name) || me(), at: Date.now() }, x));
+    var oldT = id ? JSON.parse(JSON.stringify(arr.filter(function (y) { return y && y.id === id; })[0] || {})) : null;
+    if (id) { var t = arr.filter(function (y) { return y && y.id === id; })[0]; if (!t) return; Object.assign(t, x, { updAt: Date.now(), updBy: me() }); x.id = id; }
+    else { var nx = Object.assign({ id: uidX(), by: me(), byName: (window.CU && CU.name) || me(), at: Date.now() }, x); arr.push(nx); x.id = nx.id; }
+    var moved = []; try { moved = applyOurCrew(x, oldT); } catch (e) { console.warn('crew moves', e); }
+    if (moved.length) setTimeout(function () { toast('👷 Crew list updated: ' + moved.join(', '), 'var(--ok)'); }, 600);
     saveDB();
     try { audit((id ? 'Edited' : 'Recorded') + (x.sts ? ' STS' : '') + ' trip: ' + vn(x.vid) + ' for ' + agentTxt(x) + ' (' + shipTxt(x) + ') on ' + x.date, 'var(--accent)'); } catch (e) {}
     $i('tw-trip').remove(); toast('✅ Trip saved', 'var(--ok)'); twRenderTrips();

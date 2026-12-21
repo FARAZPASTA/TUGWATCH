@@ -142,6 +142,7 @@
       + '<div class="rs-fg">' + f('Payment', '<select class="fi" id="rw-pay">' + PAY.map(function (x) { return '<option' + (x === (r.payStatus || 'Unpaid') ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select>') + f('Amount paid (₹)', '<input class="fi rs-n" id="rw-paid" value="' + E(r.paid || '') + '">') + f('Payment date / ref.', '<input class="fi" id="rw-pref" value="' + E(r.payRef || '') + '">') + f('Notes', '<input class="fi" id="rw-notes" data-nocaps value="' + E(r.notes || '') + '">') + '</div>'
       + '<div class="rs-sub">Invoice copy, challan, weighbridge slip, photos</div><div id="raw-files" class="rs-files">' + filesHtml(FILES.raw, 'raw') + '</div><label class="btn btn-outline btn-sm" style="cursor:pointer">📎 Attach<input type="file" multiple accept="image/*,.pdf" id="rw-file" style="display:none"></label> <span id="raw-up" style="font-size:12px;color:var(--t3)"></span>'
       + '<div class="modal-footer">' + (id && boss() ? '<button class="btn btn-ghost" style="margin-right:auto;color:#dc2626" onclick="twRawDel(\'' + id + '\')">🗑 Delete</button>' : '') + '<button class="btn btn-ghost" onclick="document.getElementById(\'tw-raw\').remove()">Cancel</button><button class="btn btn-primary" onclick="twRawSave(\'' + (id || '') + '\')">💾 Save</button></div>');
+    $i('rw-sup').addEventListener('change', function () { var nm = this.value.trim().toUpperCase(), vd = L('vendors').filter(function (x) { return String(x.name || '').trim().toUpperCase() === nm; })[0], g = $i('rw-gst'); if (vd && vd.gst && g && !g.value) g.value = vd.gst; });
     $i('rw-file').onchange = function () { upload('raw', this, 'raw-material/' + (v('rw-inv') || 'invoice').replace(/[^\w-]+/g, '_')); };
     ['rw-gstp', 'rw-fr', 'rw-frg', 'rw-oth', 'rw-ro', 'rw-paid'].forEach(function (k) { $i(k).addEventListener('input', rawTot); $i(k).addEventListener('change', rawTot); });
     rows(); m.querySelector('#rw-inv').focus();
@@ -168,6 +169,8 @@
     if (miss.length) return uiAlert('Please fill: ' + miss.join(', '));
     var dupe = L('rawMat').filter(function (x) { return x.id !== id && String(x.invNo).toUpperCase() === r.invNo.toUpperCase() && String(x.supplier).toUpperCase() === r.supplier; })[0];
     if (dupe && !confirm('Invoice ' + r.invNo + ' from ' + r.supplier + ' is already recorded (' + fd(dupe.invDate) + '). Save another copy anyway?')) return;
+    /* L9 · a new supplier goes into Vendors too (with its GSTIN), so both lists stay the same */
+    try { if (typeof findOrCreateVendor === 'function') { var vd = findOrCreateVendor(r.supplier, { cat: 'Raw material supplier', source: 'raw material invoice ' + r.invNo }); if (vd) { if (r.supGst && !vd.gst) vd.gst = r.supGst; r.vendorId = vd.id; try { TWSync.syncNow(['vendors']); } catch (e) {} } } } catch (e) {}
     var c = invCalc(r); r.total = Math.round(c.total); r.wKg = Math.round(c.wKg); r.files = FILES.raw.slice(); if (r.payStatus === 'Paid' && !n(r.paid)) r.paid = r.total;
     var list = arr('rawMat');
     if (id) { var o = list.filter(function (x) { return x && x.id === id; })[0]; if (!o) return; Object.assign(o, r, { updAt: new Date().toISOString(), updBy: me() }); }

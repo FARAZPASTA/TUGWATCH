@@ -99,7 +99,7 @@
         + '<div class="fg"><label class="fl">Location now</label><input class="fi" id="dr-loc" list="dr-pl" placeholder="e.g. KANDLA INNER ANCHORAGE" value="' + E(oc ? oc.port : '') + '"></div>'
         + '<label class="tw-dr-ck"><input type="checkbox" id="dr-arr"> Arrived at this place today at <input class="fi tw-dr-tm" id="dr-arrt" placeholder="14:30"></label>'
         + (oc ? '<label class="tw-dr-ck"><input type="checkbox" id="dr-sail"> Sailed today from <b>' + E(oc.port) + '</b> at <input class="fi tw-dr-tm" id="dr-sailt" placeholder="06:00"></label>' : ''))
-      + card('🧭 Job today', '<div class="fg"><label class="fl">Route (A TO B TO C)</label><input class="fi up" id="dr-route" placeholder="INNER ANCHORAGE TO JETTY 7 TO SHIPSIDE"></div><div class="tw-dr-g2"><div class="fg"><label class="fl">Purpose</label><input class="fi up" id="dr-purpose" list="dr-jl" placeholder="BERTHING / TOWING"></div><div class="fg"><label class="fl">Ship assisted</label><input class="fi up" id="dr-assisted"></div></div>'
+      + card('🧭 Job today', '<div class="fg"><label class="fl">Route (A TO B TO C)</label><input class="fi up" id="dr-route" placeholder="INNER ANCHORAGE TO JETTY 7 TO SHIPSIDE"></div><div class="tw-dr-g2"><div class="fg"><label class="fl">Purpose</label><input class="fi up" id="dr-purpose" list="dr-jl" placeholder="BERTHING / TOWING"></div><div class="fg"><label class="fl">Ship assisted</label><input class="fi up" id="dr-assisted"></div></div><div class="tw-dr-g2"><div class="fg"><label class="fl">Agent / party</label><input class="fi up" id="dr-agent"></div><label style="display:flex;gap:6px;align-items:center;font-size:13px;padding-top:18px"><input type="checkbox" id="dr-totrip" checked> 📋 Also put this job in the Trip register</label></div>'
         + '<datalist id="dr-jl">' + ['BERTHING', 'UNBERTHING', 'SHIFTING', 'TOWING', 'ESCORTING', 'DEFENDERING', 'STANDBY', 'CREW CHANGE', 'BUNKERING', 'NO WORK'].map(function (x) { return '<option value="' + x + '">'; }).join('') + '</datalist>')
       + card('⚙️ Engines', '<div class="tw-dr-sub">Main engine running</div>' + row('me', 0) + row('me', 1) + '<div class="tw-dr-sub">Generator (D.G) running</div>' + row('dg', 0) + row('dg', 1)
         + '<div class="tw-dr-sub">Hour meters' + (prev && (prev.mePr || prev.meSr) ? ' <small>(last: M/E ' + E(prev.mePr || '—') + ' / ' + E(prev.meSr || '—') + ', D.G ' + E(prev.dgPr || '—') + ' / ' + E(prev.dgSr || '—') + ')</small>' : '') + '</div><div class="tw-dr-g4"><input class="fi" inputmode="decimal" id="dr-mepr" placeholder="M/E Port"><input class="fi" inputmode="decimal" id="dr-mesr" placeholder="M/E Stbd"><input class="fi" inputmode="decimal" id="dr-dgpr" placeholder="D.G Port"><input class="fi" inputmode="decimal" id="dr-dgsr" placeholder="D.G Stbd"></div>')
@@ -141,7 +141,7 @@
     return { vid: g('dr-v'), date: g('dr-d') || td(), status: status, loc: up(g('dr-loc')), arr: $i('dr-arr').checked, arrT: t5(g('dr-arrt')), sail: !!($i('dr-sail') && $i('dr-sail').checked), sailT: t5(g('dr-sailt')),
       route: up(g('dr-route')), purpose: up(g('dr-purpose')), assisted: up(g('dr-assisted')), me: periods('me'), dg: periods('dg'), mePr: num(g('dr-mepr')), meSr: num(g('dr-mesr')), dgPr: num(g('dr-dgpr')), dgSr: num(g('dr-dgsr')),
       meL: num(g('dr-mel')), dgL: num(g('dr-dgl')), open: num(g('dr-open')), recv: num(g('dr-recv')) || 0, close: num(g('dr-close')), crew: [].filter.call(document.querySelectorAll('.tw-dr-crew input:checked'), function (c) { return 1; }).map(function (c) { return c.value; }),
-      prob: g('dr-prob'), bd: $i('dr-bd').checked, rem: g('dr-rem') };
+      prob: g('dr-prob'), bd: $i('dr-bd').checked, rem: g('dr-rem'), agent: up(g('dr-agent')), toTrip: !!($i('dr-totrip') && $i('dr-totrip').checked) };
   }
   function text(R) {
     var v = L('vessels').filter(function (x) { return x.id === R.vid; })[0], d = R.date.split('-');
@@ -177,12 +177,24 @@
       if (R.sail && oc) { oc.departure = R.date; oc.depTime = R.sailT || ''; oc.remarks = (oc.remarks ? oc.remarks + ' · ' : '') + 'Sailed (daily report)'; done.push('⚓ sailed ' + oc.port); }
       if (R.arr && R.loc) { var c2 = { id: U(), vessel: R.vid, port: R.loc, arrival: R.date, arrTime: R.arrT || '', departure: '', depTime: '', purpose: R.purpose || '', remarks: 'From daily report by ' + me(), src: 'daily-report' }; try { c2 = meta(c2); } catch (e) {} PC.push(c2); done.push('⚓ arrived ' + R.loc); }
     } catch (e) { console.warn('daily report → port calls', e); }
+    /* 2b · L8 the job goes into the Trip register (once) */
+    try {
+      if (R.toTrip && R.assisted && !/NO WORK|IDLE/.test(R.purpose || '')) {
+        var TR = arr('tripRegister'), shipN = String(R.assisted).toUpperCase().replace(/[^A-Z0-9]/g, '');
+        var dupT = TR.some(function (x) { return x && x.vid === R.vid && x.date === R.date && String(x.ship || '').toUpperCase().replace(/[^A-Z0-9]/g, '') === shipN; });
+        if (!dupT) {
+          var st0 = R.me.length ? R.me[0][0] : '', en0 = R.me.length ? R.me[R.me.length - 1][1] : '';
+          TR.push({ id: U(), vid: R.vid, date: R.date, location: R.loc || String(R.route || '').split(/\s+TO\s+/)[0] || '', purpose: R.purpose || '', agent: R.agent || '', ship: R.assisted, start: st0, end: en0, wait: '', remarks: (R.route ? 'Route: ' + R.route + '. ' : '') + 'From daily report', sts: 0, crewT: /CREW/.test(R.purpose || '') ? 1 : 0, crewRoute: /CREW/.test(R.purpose || '') ? 'Vessel → jetty → back to vessel' : '', src: 'daily-report', drId: rec.id, by: me(), byName: (window.CU && CU.name) || me(), at: Date.now() });
+          rec.tripAdded = true; done.push('📋 trip register' + (R.agent ? '' : ' (agent to fill)'));
+        }
+      }
+    } catch (e) { console.warn('daily report → trip register', e); }
     /* 3 · breakdown */
     if (R.bd && R.prob) { var b = { id: U(), date: R.date, vessel: R.vid, machine: '', what: R.prob, status: 'Open', parts: [], files: [], by: me(), src: 'daily-report', reportId: rec.id }; try { b = meta(b); } catch (e) {} arr('engBreakdowns').push(b); rec.breakdownId = b.id; done.push('🔧 repair job'); }
     /* 4 · photos */
     var ph = F.photos.slice(); F.photos = [];
     arr('dailyReports').push(rec);
-    save(['dailyReports', 'portCalls', 'engBreakdowns'], '📝 Daily report ' + (v ? v.name : '') + ' ' + R.date + ' by ' + me() + (done.length ? ' → ' + done.join(', ') : ''));
+    save(['dailyReports', 'portCalls', 'engBreakdowns', 'tripRegister'], '📝 Daily report ' + (v ? v.name : '') + ' ' + R.date + ' by ' + me() + (done.length ? ' → ' + done.join(', ') : ''));
     var finish = function () { toast('✅ Report ' + (navigator.onLine ? 'sent' : 'kept on this phone — it goes when there is signal') + (done.length ? ' · ' + done.join(' · ') : ''), 'var(--ok)'); twRenderDaily(); if (rec.checks && rec.checks.length) setTimeout(function () { uiAlert('Report saved. Please check the fuel log:\n\n• ' + rec.checks.join('\n• ')); }, 300); };
     if (!ph.length) return finish();
     if (navigator.onLine && typeof twUploadMany === 'function') {
