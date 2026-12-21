@@ -53,6 +53,8 @@
     var n = parseFloat(v); return isNaN(n) ? 0 : n;
   }
   function hfmt(h) { if (!h) return '—'; var H = Math.floor(h), M = Math.round((h - H) * 60); if (M === 60) { H++; M = 0; } return H + ':' + (M < 10 ? '0' : '') + M + ' h'; }
+  var CROUTE = ['Vessel → jetty → back to vessel', 'Jetty → vessel → back to jetty', 'Jetty → vessel (one way)', 'Vessel → jetty (one way)', 'Vessel → vessel'];
+  function crewTxt(t) { return t.crewT ? (t.crewRoute || 'Crew transfer') + (t.crewPax ? ' · ' + t.crewPax + ' person' + (+t.crewPax === 1 ? '' : 's') : '') + (t.alongside ? ' · went alongside' : '') + (t.jetty ? ' · ' + t.jetty : '') : ''; }
   function shipTxt(t) { return t.sts ? (t.ship1 || '?') + ' ⇄ ' + (t.ship2 || '?') : (t.ship || ''); }
   function agentTxt(t) { return t.sts && t.agent2 && t.agent2 !== t.agent ? (t.agent || '') + ' / ' + t.agent2 : (t.agent || ''); }
   var BILL = { v1: 'Vessel 1 (discharging)', v2: 'Vessel 2 (receiving)', split: 'Split 50 : 50', each: 'Each vessel billed separately' };
@@ -109,19 +111,20 @@
           var f = F[t.id], fuel = f.litres != null ? '<b>' + n0(f.litres) + ' L</b><div style="font-size:10.5px;color:' + (f.how === 'match' ? 'var(--ok)' : '#b45309') + '">' + E(f.note) + '</div>' : '<span style="font-size:11px;color:var(--t3)">' + E(f.note) + '</span>';
           var cost = B ? '<td ' + td + '>' + (f.litres != null ? (f.cost != null ? '<b>' + rs(f.cost) + '</b><div style="font-size:10.5px;color:var(--t3)">@ ₹' + (f.rate ? f.rate.toFixed(2) : '?') + '/L</div>' : '<span style="font-size:11px;color:#b45309">no diesel rate — add bunker receipts or set a rate in 💰 Fuel cost</span>') : '—') + '</td>' : '';
           var mine = t.by === me(), canE = r.e || (mine && r.a && !t.locked), canD = r.d;
-          return '<tr style="border-top:1px solid var(--b1)"><td ' + tdn + '>' + fd(t.date) + '</td><td ' + td + '>' + E((t.start || '') + (t.end ? '–' + t.end : '')) + '</td><td ' + td + '>' + E(t.location) + '</td><td ' + td + '>' + E(t.purpose) + '</td><td ' + td + '><b>' + E(agentTxt(t)) + '</b></td><td ' + td + '>' + (t.sts ? '<span style="display:inline-block;background:#ede9fe;color:#5b21b6;font-size:10px;font-weight:800;border-radius:6px;padding:1px 6px;margin-right:4px">STS</span>' : '') + E(shipTxt(t)) + (t.sts && (t.stsStage || billTxt(t)) ? '<div style="font-size:10.5px;color:var(--t3)">' + E([t.stsStage, billTxt(t) ? 'bill: ' + billTxt(t) : ''].filter(Boolean).join(' · ')) + '</div>' : '') + '</td><td ' + td + '>' + hfmt(hrs(t.wait)) + '</td><td ' + td + '>' + fuel + '</td>' + cost
+          return '<tr style="border-top:1px solid var(--b1)"><td ' + tdn + '>' + fd(t.date) + '</td><td ' + td + '>' + E((t.start || '') + (t.end ? '–' + t.end : '')) + '</td><td ' + td + '>' + E(t.location) + '</td><td ' + td + '>' + E(t.purpose) + '</td><td ' + td + '><b>' + E(agentTxt(t)) + '</b></td><td ' + td + '>' + (t.sts ? '<span style="display:inline-block;background:#ede9fe;color:#5b21b6;font-size:10px;font-weight:800;border-radius:6px;padding:1px 6px;margin-right:4px">STS</span>' : '') + (t.crewT ? '<span style="display:inline-block;background:#dcfce7;color:#166534;font-size:10px;font-weight:800;border-radius:6px;padding:1px 6px;margin-right:4px">CREW</span>' : '') + E(shipTxt(t)) + (t.crewT ? '<div style="font-size:10.5px;color:var(--t3)">' + E(crewTxt(t)) + (t.crewNames ? ' — ' + E(t.crewNames) : '') + '</div>' : '') + (t.sts && (t.stsStage || billTxt(t)) ? '<div style="font-size:10.5px;color:var(--t3)">' + E([t.stsStage, billTxt(t) ? 'bill: ' + billTxt(t) : ''].filter(Boolean).join(' · ')) + '</div>' : '') + '</td><td ' + td + '>' + hfmt(hrs(t.wait)) + '</td><td ' + td + '>' + fuel + '</td>' + cost
             + '<td ' + tdn + '><button class="btn btn-ghost btn-sm" title="Trip slip (print / PDF)" onclick="twTripSlip(\'' + t.id + '\')">🖨</button>' + (canE ? '<button class="btn btn-ghost btn-sm" title="Edit" onclick="twTripForm(\'' + t.id + '\')">✏️</button>' : '') + (canD ? '<button class="btn btn-ghost btn-sm" title="Delete" onclick="twTripDel(\'' + t.id + '\')">🗑</button>' : '') + '</td></tr>';
         }).join('') + '</table></div></div>';
     };
     host.innerHTML = '<div class="page-header" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px"><div><div class="page-title" style="font-size:22px;font-weight:800">🧾 Trip Register</div><div style="font-size:12.5px;color:var(--t3)">Tugs provided for freelance trips — agents and others' + (canSeeAll() ? '' : ' · <b>showing only the trips you recorded</b>') + '</div></div>'
       + '<div style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap">' + (r.a ? '<button class="btn btn-primary" onclick="twTripForm()">＋ Record trip</button>' : '')
       + (canExcel() ? '<button class="btn btn-outline" onclick="twTripExcel()">📥 Excel (tug-wise)</button>' : '')
+      + (r.a ? '<button class="btn btn-outline" onclick="twTripImport()">📤 Upload Excel</button>' : '')
       + (B ? '<button class="btn btn-ghost" onclick="twTripLists()">⚙️ Locations & purposes</button>' : '') + '</div></div>'
       + '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:end;margin-bottom:10px"><div class="fg" style="margin:0"><label class="fl">From</label><input class="fi" type="date" value="' + ST.from + '" onchange="twTripSet(\'from\',this.value)"></div><div class="fg" style="margin:0"><label class="fl">To</label><input class="fi" type="date" value="' + ST.to + '" onchange="twTripSet(\'to\',this.value)"></div>'
       + '<div class="fg" style="margin:0;flex:1;min-width:180px"><label class="fl">Search agent, vessel, location…</label><input class="fi" value="' + E(ST.q) + '" onchange="twTripSet(\'q\',this.value)"></div></div>'
       + '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">' + tabs.map(function (x) { var on = ST.tug === x[0]; return '<button class="btn btn-sm ' + (on ? 'btn-primary' : 'btn-outline') + '" onclick="twTripSet(\'tug\',\'' + x[0] + '\')">' + (x[0] === 'all' ? '' : '🚢 ') + E(x[1]) + ' <span style="opacity:.7">' + x[2] + '</span></button>'; }).join('') + '</div>'
       + '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-bottom:12px">'
-      + [['Trips', shown.length + (shown.some(function (t) { return t.sts; }) ? ' (' + shown.filter(function (t) { return t.sts; }).length + ' STS)' : '')], ['Waiting hours', hfmt(totW)], ['HSD used (matched)', n0(totL) + ' L']].concat(B ? [['Diesel cost 🔒', anyC ? rs(totC) : '—']] : []).map(function (k) { return '<div class="data-card" style="padding:10px 12px"><div style="font-size:11px;color:var(--t3)">' + k[0] + '</div><div style="font-size:18px;font-weight:800">' + k[1] + '</div></div>'; }).join('') + '</div>'
+      + [['Trips', shown.length + (shown.some(function (t) { return t.sts || t.crewT; }) ? ' (' + [shown.filter(function (t) { return t.sts; }).length + ' STS', shown.filter(function (t) { return t.crewT; }).length + ' crew'].filter(function (x) { return !/^0 /.test(x); }).join(', ') + ')' : '')], ['Waiting hours', hfmt(totW)], ['HSD used (matched)', n0(totL) + ' L']].concat(B ? [['Diesel cost 🔒', anyC ? rs(totC) : '—']] : []).map(function (k) { return '<div class="data-card" style="padding:10px 12px"><div style="font-size:11px;color:var(--t3)">' + k[0] + '</div><div style="font-size:18px;font-weight:800">' + k[1] + '</div></div>'; }).join('') + '</div>'
       + (shown.length ? groups.map(table).join('') : '<div class="data-card" style="padding:24px;color:var(--t3)">No trips in this period.' + (r.a ? ' Press <b>＋ Record trip</b>.' : '') + '</div>')
       + (B ? '<div style="font-size:11.5px;color:var(--t3);margin-top:6px">🔒 Diesel cost is shown to Master and Admins only. It comes from the HSD daily log of the same tug on the same day where "Vessel assisted" matches the vessel name, at the bunker-receipt rate (or the rate set in 💰 Fuel cost).</div>' : '');
   };
@@ -149,8 +152,13 @@
       + f('Location *', '<select class="fi" id="tr-loc" onchange="twTripAddOpt(this,\'locations\')">' + opts(L.locations, t.location || L.locations[0]) + '</select>')
       + f('Purpose', '<select class="fi" id="tr-pur" onchange="twTripAddOpt(this,\'purposes\')"><option value="">—</option>' + opts(L.purposes, t.purpose || '') + '</select>')
       + f('Agent name *', '<input class="fi" id="tr-agent" list="tr-agents" value="' + E(t.agent || '') + '" placeholder="Agent / party"><datalist id="tr-agents">' + Object.keys(agents).map(function (a) { return '<option value="' + E(a) + '">'; }).join('') + '</datalist>')
-      + '<div class="fg" style="margin:0;grid-column:1/-1"><label class="fl">Type of job</label><div style="display:flex;gap:8px;flex-wrap:wrap"><label class="tr-ty"><input type="radio" name="tr-ty" value="one"' + (t.sts ? '' : ' checked') + ' onchange="twTripType()"> 🚢 One vessel</label><label class="tr-ty"><input type="radio" name="tr-ty" value="sts"' + (t.sts ? ' checked' : '') + ' onchange="twTripType()"> 🚢⇄🚢 STS — ship to ship (two vessels)</label></div></div>'
+      + '<div class="fg" style="margin:0;grid-column:1/-1"><label class="fl">Type of job</label><div style="display:flex;gap:8px;flex-wrap:wrap"><label class="tr-ty"><input type="radio" name="tr-ty" value="one"' + (t.sts || t.crewT ? '' : ' checked') + ' onchange="twTripType()"> 🚢 One vessel</label><label class="tr-ty"><input type="radio" name="tr-ty" value="sts"' + (t.sts ? ' checked' : '') + ' onchange="twTripType()"> 🚢⇄🚢 STS — ship to ship (two vessels)</label><label class="tr-ty"><input type="radio" name="tr-ty" value="crew"' + (t.crewT ? ' checked' : '') + ' onchange="twTripType()"> 👷 Crew transfer — jetty ⇄ vessel</label></div></div>'
       + f('Vessel name *', '<input class="fi" id="tr-ship" list="tr-ships" value="' + E(t.sts ? '' : (t.ship || '')) + '" placeholder="Ship served">').replace('class="fg"', 'class="fg tr-one"')
+      + f('Route', '<select class="fi" id="tr-croute">' + CROUTE.map(function (x) { return '<option' + (x === (t.crewRoute || CROUTE[0]) ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select>').replace('class="fg"', 'class="fg tr-crew"')
+      + f('Jetty', '<input class="fi" id="tr-jetty" list="tr-jetties" value="' + E(t.jetty || '') + '" placeholder="e.g. Old Port jetty"><datalist id="tr-jetties">' + (function () { var J = {}; list().forEach(function (x) { if (x && x.jetty) J[x.jetty] = 1; }); return Object.keys(J).map(function (a) { return '<option value="' + E(a) + '">'; }).join(''); })() + '</datalist>').replace('class="fg"', 'class="fg tr-crew"')
+      + f('No. of persons', '<input class="fi" id="tr-pax" type="number" min="0" value="' + E(t.crewPax || '') + '">').replace('class="fg"', 'class="fg tr-crew"')
+      + f('Tug went alongside the vessel', '<select class="fi" id="tr-along"><option value="1"' + (t.alongside !== 0 ? ' selected' : '') + '>Yes — alongside</option><option value="0"' + (t.alongside === 0 ? ' selected' : '') + '>No — stayed off (launch / boat)</option></select>').replace('class="fg"', 'class="fg tr-crew"')
+      + '<div class="fg tr-crew" style="margin:0;grid-column:1/-1"><label class="fl">Names / ranks <small style="color:var(--t3)">(optional — e.g. crew signing on / off, surveyor, agent)</small></label><input class="fi" id="tr-cnames" value="' + E(t.crewNames || '') + '"></div>'
       + f('Vessel 1 — discharging / mother *', '<input class="fi" id="tr-ship1" list="tr-ships" value="' + E(t.ship1 || '') + '" placeholder="e.g. MT OCEAN PRIDE">').replace('class="fg"', 'class="fg tr-sts"')
       + f('Vessel 2 — receiving / daughter *', '<input class="fi" id="tr-ship2" list="tr-ships" value="' + E(t.ship2 || '') + '" placeholder="e.g. MT SEA GLORY">').replace('class="fg"', 'class="fg tr-sts"')
       + f('Agent of vessel 2 <small style="color:var(--t3)">(blank = same agent)</small>', '<input class="fi" id="tr-agent2" list="tr-agents" value="' + E(t.agent2 || '') + '">').replace('class="fg"', 'class="fg tr-sts"')
@@ -173,11 +181,14 @@
     window.__twTripUpd = upd; twTripType();
   };
   window.twTripIsSts = function () { var r = document.querySelector('#tw-trip input[name="tr-ty"]:checked'); return !!(r && r.value === 'sts'); };
+  window.twTripIsCrew = function () { var r = document.querySelector('#tw-trip input[name="tr-ty"]:checked'); return !!(r && r.value === 'crew'); };
   window.twTripType = function () {
     var sts = twTripIsSts();
     [].forEach.call(document.querySelectorAll('#tw-trip .tr-sts'), function (x) { x.style.display = sts ? '' : 'none'; });
     [].forEach.call(document.querySelectorAll('#tw-trip .tr-one'), function (x) { x.style.display = sts ? 'none' : ''; });
-    var a = document.querySelector('#tr-agent'), l = a && a.closest('.fg').querySelector('.fl'); if (l) l.textContent = sts ? 'Agent of vessel 1 *' : 'Agent name *';
+    var crew = twTripIsCrew(); [].forEach.call(document.querySelectorAll('#tw-trip .tr-crew'), function (x) { x.style.display = crew ? '' : 'none'; });
+    var pu = $i('tr-pur'); if (crew && pu && !pu.value) { var o = [].filter.call(pu.options, function (op) { return /crew/i.test(op.textContent); })[0]; if (o) pu.value = o.value; }
+    var a = document.querySelector('#tr-agent'), l = a && a.closest('.fg').querySelector('.fl'); if (l) l.textContent = sts ? 'Agent of vessel 1 *' : crew ? 'Agent / party (who pays)' : 'Agent name *';
     if (window.__twTripUpd) try { __twTripUpd(); } catch (e) {}
   };
   window.twTripAddOpt = function (sel, key) {
@@ -193,9 +204,10 @@
     var sts = twTripIsSts();
     var x = { vid: g('tr-vid'), date: g('tr-date'), location: g('tr-loc'), purpose: g('tr-pur'), agent: g('tr-agent'), ship: g('tr-ship'), start: g('tr-start'), end: g('tr-end'), wait: g('tr-wait'), remarks: g('tr-rem'),
       sts: sts ? 1 : 0, ship1: sts ? g('tr-ship1') : '', ship2: sts ? g('tr-ship2') : '', agent2: sts ? g('tr-agent2') : '', stsStage: sts ? g('tr-stage') : '', billTo: sts ? g('tr-bill') : '' };
+    var crew = twTripIsCrew(); x.crewT = crew ? 1 : 0; x.crewRoute = crew ? g('tr-croute') : ''; x.jetty = crew ? g('tr-jetty') : ''; x.crewPax = crew ? g('tr-pax') : ''; x.crewNames = crew ? g('tr-cnames') : ''; x.alongside = crew ? (g('tr-along') === '1' ? 1 : 0) : '';
     if (sts) { x.ship = x.ship1 && x.ship2 ? x.ship1 + ' ⇄ ' + x.ship2 : ''; if (x.ship1 && x.ship2 && x.ship1.toUpperCase() === x.ship2.toUpperCase()) { uiAlert('Vessel 1 and Vessel 2 are the same — an STS needs two different vessels.'); return; } }
     if (x.purpose === '__add') x.purpose = ''; if (x.location === '__add') x.location = '';
-    var miss = [['vid', 'Tug'], ['date', 'Date'], ['location', 'Location'], ['agent', sts ? 'Agent of vessel 1' : 'Agent name']].concat(sts ? [['ship1', 'Vessel 1'], ['ship2', 'Vessel 2']] : [['ship', 'Vessel name']]).filter(function (k) { return !x[k[0]]; }).map(function (k) { return k[1]; });
+    var miss = [['vid', 'Tug'], ['date', 'Date'], ['location', 'Location']].concat(crew ? [] : [['agent', sts ? 'Agent of vessel 1' : 'Agent name']]).concat(sts ? [['ship1', 'Vessel 1'], ['ship2', 'Vessel 2']] : [['ship', 'Vessel name']]).filter(function (k) { return !x[k[0]]; }).map(function (k) { return k[1]; });
     if (miss.length) { uiAlert('Please fill in: ' + miss.join(', ')); return; }
     if (x.wait && !hrs(x.wait) && !/^0/.test(x.wait)) { uiAlert('Waiting hours: type e.g. 2:30 or 2.5'); return; }
     var arr = list();
@@ -236,8 +248,8 @@
     var B = boss(), wb = XLSX.utils.book_new();
     var rows = visible().filter(function (t) { return (!ST.from || t.date >= ST.from) && (!ST.to || t.date <= ST.to) && (!onlyVid || t.vid === onlyVid); }).sort(function (a, b) { return (a.date + (a.start || '')).localeCompare(b.date + (b.start || '')); });
     if (!rows.length) { uiAlert('No trips in this period.'); return; }
-    var head = ['Date', 'Tug provided', 'Type', 'Location', 'Purpose', 'Agent', 'Vessel', 'Vessel 2 (STS)', 'Agent 2 (STS)', 'STS stage', 'Bill to', 'Start', 'End', 'Waiting hours', 'HSD used (L)', 'Fuel note'].concat(B ? ['Diesel rate (Rs/L)', 'Diesel cost (Rs)'] : []).concat(['Remarks', 'Recorded by']);
-    var line = function (t) { var f = fuelOf(t); return [t.date, vn(t.vid), t.sts ? 'STS' : 'One vessel', t.location, t.purpose, t.agent, t.sts ? t.ship1 : t.ship, t.sts ? t.ship2 : '', t.sts ? (t.agent2 || t.agent) : '', t.sts ? t.stsStage || '' : '', billTxt(t), t.start || '', t.end || '', +hrs(t.wait).toFixed(2), f.litres != null ? Math.round(f.litres) : '', f.note].concat(B ? [f.rate ? +f.rate.toFixed(2) : '', f.cost != null ? Math.round(f.cost) : ''] : []).concat([t.remarks || '', t.byName || t.by || '']); };
+    var head = ['Date', 'Tug provided', 'Type', 'Location', 'Purpose', 'Agent', 'Vessel', 'Vessel 2 (STS)', 'Agent 2 (STS)', 'STS stage', 'Bill to', 'Start', 'End', 'Waiting hours', 'HSD used (L)', 'Fuel note'].concat(B ? ['Diesel rate (Rs/L)', 'Diesel cost (Rs)'] : []).concat(['Crew route', 'Jetty', 'Persons', 'Went alongside', 'Names / ranks', 'Remarks', 'Recorded by']);
+    var line = function (t) { var f = fuelOf(t); return [t.date, vn(t.vid), t.sts ? 'STS' : t.crewT ? 'Crew transfer' : 'One vessel', t.location, t.purpose, t.agent, t.sts ? t.ship1 : t.ship, t.sts ? t.ship2 : '', t.sts ? (t.agent2 || t.agent) : '', t.sts ? t.stsStage || '' : '', billTxt(t), t.start || '', t.end || '', +hrs(t.wait).toFixed(2), f.litres != null ? Math.round(f.litres) : '', f.note].concat(B ? [f.rate ? +f.rate.toFixed(2) : '', f.cost != null ? Math.round(f.cost) : ''] : []).concat([t.crewT ? t.crewRoute || '' : '', t.crewT ? t.jetty || '' : '', t.crewT ? (+t.crewPax || '') : '', t.crewT ? (t.alongside ? 'Yes' : 'No') : '', t.crewT ? t.crewNames || '' : '', t.remarks || '', t.byName || t.by || '']); };
     var vids = onlyVid ? [onlyVid] : tugs().map(function (v) { return v.id; }).filter(function (id) { return rows.some(function (t) { return t.vid === id; }); });
     if (!onlyVid) {
       var sum = [['Trip Register ' + ST.from + ' to ' + ST.to], [], ['Tug', 'Trips', 'of which STS', 'Waiting hours', 'HSD used (L)'].concat(B ? ['Diesel cost (Rs)'] : [])];
@@ -261,7 +273,7 @@
     var row = function (k, val) { return '<tr><td style="padding:7px 10px;border:1px solid #cbd5e1;background:#f1f5f9;font-weight:700;width:34%">' + k + '</td><td style="padding:7px 10px;border:1px solid #cbd5e1">' + E(val || '—') + '</td></tr>'; };
     var html = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Trip slip — ' + E(vn(t.vid)) + ' — ' + E(t.date) + '</title><style>body{font-family:Arial,sans-serif;margin:28px;color:#0f172a}h1{font-size:20px;margin:0}table{border-collapse:collapse;width:100%;font-size:14px;margin-top:14px}@media print{button{display:none}}</style></head><body>'
       + '<div style="display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #1877f2;padding-bottom:8px"><div><h1>' + E(co.name || 'TugWatch') + '</h1><div style="font-size:12px;color:#475569">Tug trip slip</div></div><div style="font-size:12px;color:#475569">Printed ' + new Date().toLocaleString('en-IN') + '</div></div>'
-      + '<table>' + row('Tug provided', vn(t.vid)) + row('Date', fd(t.date)) + row('Time', (t.start || '') + (t.end ? ' – ' + t.end : '')) + row('Location', t.location) + row('Purpose', t.purpose) + (t.sts ? row('Job', 'STS — ship to ship' + (t.stsStage ? ' · ' + t.stsStage : '')) + row('Vessel 1 (discharging / mother)', t.ship1) + row('Agent — vessel 1', t.agent) + row('Vessel 2 (receiving / daughter)', t.ship2) + row('Agent — vessel 2', t.agent2 || t.agent) + row('Bill to', billTxt(t)) : row('Agent', t.agent) + row('Vessel', t.ship)) + row('Waiting hours', hfmt(hrs(t.wait)))
+      + '<table>' + row('Tug provided', vn(t.vid)) + row('Date', fd(t.date)) + row('Time', (t.start || '') + (t.end ? ' – ' + t.end : '')) + row('Location', t.location) + row('Purpose', t.purpose) + (t.crewT ? row('Job', 'Crew transfer — ' + crewTxt(t)) + (t.crewNames ? row('Persons', t.crewNames) : '') : '') + (t.sts ? row('Job', 'STS — ship to ship' + (t.stsStage ? ' · ' + t.stsStage : '')) + row('Vessel 1 (discharging / mother)', t.ship1) + row('Agent — vessel 1', t.agent) + row('Vessel 2 (receiving / daughter)', t.ship2) + row('Agent — vessel 2', t.agent2 || t.agent) + row('Bill to', billTxt(t)) : row('Agent', t.agent) + row('Vessel', t.ship)) + row('Waiting hours', hfmt(hrs(t.wait)))
       + row('HSD used', f.litres != null ? n0(f.litres) + ' L' : '—') + (B ? row('Diesel cost (internal)', f.cost != null ? rs(f.cost) : '—') : '') + row('Remarks', t.remarks) + row('Recorded by', t.byName || t.by) + '</table>'
       + '<div style="display:flex;justify-content:space-between;margin-top:60px;font-size:13px"><div>______________________<br>Tug Master</div>' + (t.sts ? '<div>______________________<br>Vessel 1 / Agent</div><div>______________________<br>Vessel 2 / Agent</div>' : '<div>______________________<br>Agent / Vessel</div>') + '</div>'
       + '<div style="margin-top:24px"><button onclick="print()">🖨 Print / Save as PDF</button></div></body></html>';
@@ -304,4 +316,108 @@
       } catch (e) {}
     });
   }, 1500);
+  /* ───────────── 📤 upload trips from Excel (9.98.1) ───────────── */
+  var IH = [['date', /^date$|^trip date$/], ['tug', /^tug( provided| name)?$/], ['type', /^(type|job type|type of job)$/], ['location', /^location$|^place$/], ['purpose', /^purpose$/], ['agent', /^agent( name)?$|^party$|^agent \/ party$/],
+    ['ship', /^vessel( name)?$|^ship$|^vessel 1$|^vessel served$/], ['ship2', /^vessel 2/], ['agent2', /^agent 2/], ['stage', /^sts stage$/], ['croute', /^crew route$|^route$/], ['jetty', /^jetty$/], ['pax', /^persons$|^pax$|^no\.? of persons$/], ['along', /alongside/], ['names', /^names/], ['start', /^start( time)?$/], ['end', /^end( time)?$/], ['wait', /^waiting/], ['remarks', /^remarks?$/]];
+  var TPL = ['Date', 'Tug', 'Type', 'Location', 'Purpose', 'Agent', 'Vessel', 'Vessel 2 (STS)', 'Agent 2 (STS)', 'STS stage', 'Crew route', 'Jetty', 'Persons', 'Went alongside', 'Names / ranks', 'Start', 'End', 'Waiting hours', 'Remarks'];
+  function hnorm(h) { return String(h || '').toLowerCase().replace(/[^a-z0-9 \/()]/g, ' ').replace(/\s+/g, ' ').trim(); }
+  function pdate(v) {
+    if (v instanceof Date && !isNaN(v)) { var d = new Date(v.getTime() - v.getTimezoneOffset() * 60000); return d.toISOString().slice(0, 10); }
+    if (typeof v === 'number' && v > 20000 && v < 80000) { var o = XLSX.SSF.parse_date_code(v); return o.y + '-' + String(o.m).padStart(2, '0') + '-' + String(o.d).padStart(2, '0'); }
+    var s = String(v || '').trim(); if (!s) return ''; var m;
+    if ((m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/))) return m[1] + '-' + m[2].padStart(2, '0') + '-' + m[3].padStart(2, '0');
+    if ((m = s.match(/^(\d{1,2})[\/\-. ](\d{1,2})[\/\-. ](\d{2,4})$/))) { var y = m[3].length === 2 ? '20' + m[3] : m[3]; return y + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0'); }
+    var MO = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
+    if ((m = s.match(/^(\d{1,2})[\-\s]([A-Za-z]{3})[a-z]*[\-\s,]+(\d{2,4})$/)) && MO[m[2].toLowerCase()]) { var y2 = m[3].length === 2 ? '20' + m[3] : m[3]; return y2 + '-' + String(MO[m[2].toLowerCase()]).padStart(2, '0') + '-' + m[1].padStart(2, '0'); }
+    return '?';
+  }
+  function ptime(v) {
+    if (v instanceof Date && !isNaN(v)) return String(v.getHours()).padStart(2, '0') + ':' + String(v.getMinutes()).padStart(2, '0');
+    if (typeof v === 'number' && v >= 0 && v < 1) { var mm = Math.round(v * 1440); return String(Math.floor(mm / 60)).padStart(2, '0') + ':' + String(mm % 60).padStart(2, '0'); }
+    var s = String(v || '').trim(), m = s.match(/^(\d{1,2})[:.](\d{2})/); if (m) return m[1].padStart(2, '0') + ':' + m[2]; m = s.match(/^(\d{3,4})$/); if (m) { var x = m[1].padStart(4, '0'); return x.slice(0, 2) + ':' + x.slice(2); }
+    return s;
+  }
+  function tugOf(name) { var n = nm(name); if (!n) return null; var T = tugs(); return T.filter(function (v) { return nm(v.name) === n; })[0] || T.filter(function (v) { return same(v.name, name); })[0] || null; }
+  function rowsOf(wb) {
+    var out = [];
+    wb.SheetNames.forEach(function (sn) {
+      var A = XLSX.utils.sheet_to_json(wb.Sheets[sn], { header: 1, raw: true, defval: '' }), hi = -1, map = {};
+      for (var i = 0; i < Math.min(A.length, 12); i++) { var H = A[i].map(hnorm); if (H.indexOf('date') >= 0 && H.some(function (h) { return /^(location|vessel|agent|tug)/.test(h); })) { hi = i; break; } }
+      if (hi < 0) return;
+      A[hi].forEach(function (h, c) { var k = hnorm(h); IH.forEach(function (x) { if (map[x[0]] == null && x[1].test(k)) map[x[0]] = c; }); });
+      var sheetTug = tugOf(sn);
+      A.slice(hi + 1).forEach(function (r, j) {
+        var g = function (k) { return map[k] == null ? '' : r[map[k]]; };
+        if (!String(g('date')).trim() && !String(g('ship')).trim() && !String(g('agent')).trim()) return;
+        out.push({ sheet: sn, line: hi + j + 2, raw: g, sheetTug: sheetTug });
+      });
+    });
+    return out;
+  }
+  function build(R) {
+    var g = function (k) { var v = R.raw(k); return v instanceof Date ? v : (typeof v === 'number' ? v : String(v == null ? '' : v).trim()); };
+    var ty = String(g('type')).toLowerCase(), crew = /crew/.test(ty) || (!!g('croute') && !/sts/.test(ty)), sts = /sts|ship to ship/.test(ty) || (!crew && !!g('ship2'));
+    var T = tugOf(g('tug')) || (g('tug') ? null : R.sheetTug);
+    var x = { date: pdate(g('date')), vid: T ? T.id : '', location: String(g('location')), purpose: String(g('purpose')), agent: String(g('agent')), start: ptime(g('start')), end: ptime(g('end')), wait: String(g('wait') === 0 ? '' : g('wait')), remarks: String(g('remarks')),
+      sts: sts ? 1 : 0, ship: sts ? '' : String(g('ship')), ship1: sts ? String(g('ship')) : '', ship2: sts ? String(g('ship2')) : '', agent2: sts ? String(g('agent2')) : '', stsStage: sts ? String(g('stage')) : '', billTo: sts ? 'v1' : '',
+      crewT: crew ? 1 : 0, crewRoute: crew ? String(g('croute') || CROUTE[0]) : '', jetty: crew ? String(g('jetty')) : '', crewPax: crew ? String(g('pax')) : '', alongside: crew ? (/^n/i.test(String(g('along'))) ? 0 : 1) : '', crewNames: crew ? String(g('names')) : '' };
+    if (sts) x.ship = x.ship1 && x.ship2 ? x.ship1 + ' ⇄ ' + x.ship2 : '';
+    var err = [];
+    if (!x.date || x.date === '?') err.push('date not understood (' + E(String(R.raw('date'))) + ')');
+    if (!x.vid) err.push(g('tug') ? 'tug “' + E(g('tug')) + '” not found' : 'tug missing');
+    if (!x.location) err.push('location missing');
+    if (sts ? !(x.ship1 && x.ship2) : !x.ship) err.push('vessel missing');
+    if (!crew && !x.agent) err.push('agent missing');
+    var dup = !err.length && list().some(function (y) { return y && y.vid === x.vid && y.date === x.date && nm(shipTxt(y)) === nm(shipTxt(x)) && String(y.start || '') === String(x.start || ''); });
+    return { x: x, err: err, dup: dup, R: R };
+  }
+  window.twTripTemplate = function () {
+    if (typeof XLSX === 'undefined') { uiAlert('Excel tool not loaded yet — try again in a moment.'); return; }
+    var t1 = (tugs()[0] || {}).name || 'TUG NAME', L = lists();
+    var ws = XLSX.utils.aoa_to_sheet([TPL, [todayS(), t1, 'One vessel', L.locations[0] || 'Inner Anchorage', 'Berthing', 'ABC SHIPPING', 'MV OCEAN STAR', '', '', '', '', '', '', '', '', '08:30', '11:00', '1:30', ''],
+      [todayS(), t1, 'Crew transfer', L.locations[0] || 'Inner Anchorage', 'Crew change / launch', 'ABC SHIPPING', 'MV OCEAN STAR', '', '', '', CROUTE[0], 'Old Port jetty', 4, 'Yes', '2 AB sign off, 2 AB sign on', '14:00', '16:15', '0:30', ''],
+      [todayS(), t1, 'STS', L.locations[1] || 'Outer Anchorage', 'Escort', 'XYZ AGENCIES', 'MT SEA GLORY', 'MT OCEAN PRIDE', '', 'Mooring (going alongside)', '', '', '', '', '', '18:00', '22:00', '', '']]);
+    ws['!cols'] = TPL.map(function (h) { return { wch: Math.max(12, h.length + 2) }; });
+    var help = XLSX.utils.aoa_to_sheet([['How to fill'], ['One row per trip. Delete the example rows.'], ['Type: One vessel / STS / Crew transfer'], ['Tug: the tug name as in TugWatch: ' + tugs().map(function (v) { return v.name; }).join(', ')], ['Crew route: ' + CROUTE.join(' / ')], ['Went alongside: Yes / No'], ['Dates like 21-12-2026 or 2026-12-21; times like 08:30; waiting like 1:30 or 1.5'], ['An Excel exported from the Trip Register can be uploaded back as it is.']]);
+    var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Trips'); XLSX.utils.book_append_sheet(wb, help, 'How to fill');
+    XLSX.writeFile(wb, 'Trip_Register_upload_template.xlsx');
+  };
+  window.twTripImport = function () {
+    if (!rights().a) { uiAlert('You don\'t have permission to add trips.'); return; }
+    var old = $i('tw-trip'); if (old) old.remove();
+    var w = document.createElement('div'); w.id = 'tw-trip'; w.className = 'modal-overlay on'; w.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;z-index:9000;padding:12px';
+    w.innerHTML = '<div class="modal" style="max-width:980px;width:100%;max-height:92vh;display:flex;flex-direction:column;background:var(--s1,#fff);border-radius:16px;padding:20px"><div style="font-size:18px;font-weight:800;margin-bottom:6px">📤 Upload trips from Excel</div>'
+      + '<div style="font-size:12.5px;color:var(--t3);margin-bottom:10px">Use the template (or an Excel exported from here). Each row becomes a trip. You see every row before anything is saved — rows with a problem or already in the register are skipped.</div>'
+      + '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px"><button class="btn btn-outline" onclick="twTripTemplate()">⬇ Blank template</button><label class="btn btn-primary" style="cursor:pointer">📂 Choose Excel file<input type="file" id="tr-imp-f" accept=".xlsx,.xls,.csv" style="display:none"></label><span id="tr-imp-n" style="font-size:12.5px;color:var(--t3)"></span></div>'
+      + '<div id="tr-imp-out" style="overflow:auto;flex:1;min-height:0"></div>'
+      + '<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px"><button class="btn btn-ghost" onclick="document.getElementById(\'tw-trip\').remove()">Cancel</button><button class="btn btn-primary" id="tr-imp-go" disabled>Import</button></div></div>';
+    document.body.appendChild(w);
+    var P = [];
+    $i('tr-imp-f').onchange = function () {
+      var f = this.files && this.files[0]; if (!f) return; $i('tr-imp-n').textContent = f.name;
+      if (typeof XLSX === 'undefined') { uiAlert('Excel tool not loaded yet — try again in a moment.'); return; }
+      var rd = new FileReader();
+      rd.onload = function () {
+        var wb; try { wb = XLSX.read(new Uint8Array(rd.result), { type: 'array', cellDates: true }); } catch (e) { uiAlert('This file could not be read as Excel.'); return; }
+        P = rowsOf(wb).map(build);
+        var ok = P.filter(function (p) { return !p.err.length && !p.dup; });
+        var th = 'style="text-align:left;padding:5px 6px;border-bottom:2px solid var(--b2);font-size:11px;color:var(--t3);white-space:nowrap"', td = 'style="padding:5px 6px;border-bottom:1px solid var(--b1);font-size:12px;vertical-align:top"';
+        $i('tr-imp-out').innerHTML = !P.length ? '<div class="data-card" style="padding:16px;color:var(--t3)">No trip rows found. The sheet needs a heading row with at least Date, Tug, Location, Vessel and Agent.</div>'
+          : '<div style="font-size:13px;margin-bottom:6px"><b>' + ok.length + '</b> trip(s) ready · ' + P.filter(function (p) { return p.dup; }).length + ' already in the register · ' + P.filter(function (p) { return p.err.length; }).length + ' with problems</div><table style="width:100%;border-collapse:collapse"><tr><th ' + th + '></th><th ' + th + '>Row</th><th ' + th + '>Date</th><th ' + th + '>Tug</th><th ' + th + '>Type</th><th ' + th + '>Location</th><th ' + th + '>Agent</th><th ' + th + '>Vessel</th><th ' + th + '>Time</th><th ' + th + '>Note</th></tr>'
+          + P.map(function (p) { var x = p.x; return '<tr style="background:' + (p.err.length ? '#fef2f2' : p.dup ? '#fffbeb' : 'transparent') + '"><td ' + td + '>' + (p.err.length ? '❌' : p.dup ? '⏭' : '✅') + '</td><td ' + td + '>' + E(p.R.sheet) + ' ' + p.R.line + '</td><td ' + td + '>' + E(x.date) + '</td><td ' + td + '>' + E(x.vid ? vn(x.vid) : '—') + '</td><td ' + td + '>' + (x.sts ? 'STS' : x.crewT ? '👷 Crew' : 'One vessel') + '</td><td ' + td + '>' + E(x.location) + '</td><td ' + td + '>' + E(x.agent) + '</td><td ' + td + '>' + E(shipTxt(x)) + (x.crewT ? '<div style="font-size:10.5px;color:var(--t3)">' + E(crewTxt(x)) + '</div>' : '') + '</td><td ' + td + '>' + E((x.start || '') + (x.end ? '–' + x.end : '')) + '</td><td ' + td + '>' + (p.err.length ? '<span style="color:#b91c1c">' + p.err.join('; ') + '</span>' : p.dup ? 'already recorded — skipped' : '') + '</td></tr>'; }).join('') + '</table>';
+        var b = $i('tr-imp-go'); b.disabled = !ok.length; b.textContent = ok.length ? 'Import ' + ok.length + ' trip' + (ok.length > 1 ? 's' : '') : 'Nothing to import';
+      };
+      rd.readAsArrayBuffer(f);
+    };
+    $i('tr-imp-go').onclick = function () {
+      var ok = P.filter(function (p) { return !p.err.length && !p.dup; }); if (!ok.length) return;
+      var arr = list(), L = lists(), fname = $i('tr-imp-n').textContent, add = { locations: [], purposes: [] };
+      ok.forEach(function (p, i) { arr.push(Object.assign({ id: uidX(), by: me(), byName: (window.CU && CU.name) || me(), at: Date.now() + i, imported: fname }, p.x)); if (p.x.location && L.locations.indexOf(p.x.location) < 0 && add.locations.indexOf(p.x.location) < 0) add.locations.push(p.x.location); if (p.x.purpose && L.purposes.indexOf(p.x.purpose) < 0 && add.purposes.indexOf(p.x.purpose) < 0) add.purposes.push(p.x.purpose); });
+      if (add.locations.length || add.purposes.length) DB.tripLists = { locations: L.locations.concat(add.locations), purposes: L.purposes.concat(add.purposes) };
+      saveDB(); try { TWSync.syncNow(['tripRegister', 'tripLists']); } catch (e) {}
+      try { audit('Uploaded ' + ok.length + ' trips from Excel (' + fname + ')', 'var(--accent)'); } catch (e) {}
+      w.remove(); toast('✅ ' + ok.length + ' trips added', 'var(--ok)'); twRenderTrips();
+    };
+  };
 })();
+

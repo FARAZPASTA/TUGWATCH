@@ -72,7 +72,21 @@
   function cats() { var s = {}; CATS.forEach(function (c) { if (c !== 'Other') s[c] = 1; }); ((DB.pwCats || [])).forEach(function (c) { if (c) s[c] = 1; }); Object.keys(V.items).forEach(function (k) { var c = V.items[k] && V.items[k].d && V.items[k].d.cat; if (c && c !== 'Other') s[c] = 1; }); return Object.keys(s).sort(); }
   function gen(n) { var A = 'ABCDEFGHJKLMNPQRSTUVWXYZ', a = 'abcdefghijkmnopqrstuvwxyz', d = '23456789', y = '!@#$%&*?-_+=', all = A + a + d + y, r = new Uint32Array(n || 16); crypto.getRandomValues(r); var out = [A, a, d, y].map(function (set, i) { return set[r[i] % set.length]; }); for (var i = 4; i < r.length; i++) out.push(all[r[i] % all.length]); for (var j = out.length - 1; j > 0; j--) { var k = r[j] % (j + 1), t = out[j]; out[j] = out[k]; out[k] = t; } return out.join(''); }
   function vname2(id) { try { return vname(id); } catch (e) { return id; } }
+  /* 9.98.1: when someone else saves, redraw quietly — same scroll position, open passwords stay open,
+     nothing redrawn at all if the list did not really change */
+  var LASTSIG = '', SHOWN = {};
+  function scrollers(el) { var out = []; for (var x = el; x && x !== document.body; x = x.parentElement) if (x.scrollHeight > x.clientHeight + 2) out.push([x, x.scrollTop]); var se = document.scrollingElement; if (se) out.push([se, se.scrollTop]); return out; }
   function draw() {
+    var host = $i('p-' + PAGE); if (!host || !host.classList.contains('on')) return;
+    var sig = ''; try { sig = JSON.stringify([V.items, V.q, V.cat, FIL, V.err, V.loaded]); } catch (e) { sig = String(Math.random()); }
+    if (sig === LASTSIG && host.querySelector('#pv-q')) return;
+    LASTSIG = sig;
+    var keep = scrollers(host), now = Date.now();
+    drawInner();
+    keep.forEach(function (k) { try { k[0].scrollTop = k[1]; } catch (e) {} });
+    Object.keys(SHOWN).forEach(function (id) { var left = SHOWN[id] - now; var el = $i('pv-pw-' + id), x = V.items[id]; if (left <= 0 || !el || !x || !x.d) { delete SHOWN[id]; return; } el.textContent = x.d.pw || ''; el.style.letterSpacing = 'normal'; setTimeout(function () { var e2 = $i('pv-pw-' + id); if (e2) { e2.textContent = '••••••••'; e2.style.letterSpacing = '2px'; } }, left); });
+  }
+  function drawInner() {
     var host = $i('p-' + PAGE); if (!host || !host.classList.contains('on')) return;
     var ae = document.activeElement, keepQ = ae && ae.id === 'pv-q', pos = keepQ ? ae.selectionStart : 0;
     var list = Object.keys(V.items).map(function (id) { var x = V.items[id] || {}; x.id = id; return x; }).filter(function (x) { return x.d; });
@@ -130,9 +144,9 @@
   window.twPvOpen = function (id) { var x = item(id); if (!x || !x.d.url) return; var u = /^https?:/i.test(x.d.url) ? x.d.url : 'https://' + x.d.url; window.open(u, '_blank', 'noopener'); };
   window.twPvShow = function (id) {
     var x = item(id), el = $i('pv-pw-' + id); if (!x || !el) return;
-    if (el.textContent.indexOf('•') < 0) { el.textContent = '••••••••'; el.style.letterSpacing = '2px'; return; }
-    el.textContent = x.d.pw || ''; el.style.letterSpacing = 'normal';
-    setTimeout(function () { if (el) { el.textContent = '••••••••'; el.style.letterSpacing = '2px'; } }, 10000);
+    if (el.textContent.indexOf('•') < 0) { delete SHOWN[id]; el.textContent = '••••••••'; el.style.letterSpacing = '2px'; return; }
+    el.textContent = x.d.pw || ''; el.style.letterSpacing = 'normal'; SHOWN[id] = Date.now() + 10000;
+    setTimeout(function () { var e2 = $i('pv-pw-' + id); delete SHOWN[id]; if (e2) { e2.textContent = '••••••••'; e2.style.letterSpacing = '2px'; } }, 10000);
   };
   window.twPvCopy = function (id, k) {
     var x = item(id); if (!x) return; var v = String(x.d[k] || '');
