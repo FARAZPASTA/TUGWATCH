@@ -39,12 +39,19 @@ function fmt(d) { const x = new Date(String(d).slice(0, 10) + 'T00:00:00Z'); ret
 const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
 
 async function load() {
-  const db = admin.database(), keys = ['vessels', 'certs', 'crew', 'vehicles', 'masterConfig', 'masterName', 'ndcRecords', 'portClearances', 'voyagePermissions', 'surveyApplications', 'defs', 'maint', 'certCatalog', 'alertAcks', 'voyages', 'hsd', 'bunkerReceipts', 'rhManualEntries', 'crewMovements', 'expenses', 'invoices', 'salaries', 'drydocks', 'companies', 'swachhSagar', 'safetyItems'];
+  const db = admin.database(), keys = ['vessels', 'certs', 'crew', 'vehicles', 'masterConfig', 'masterName', 'ndcRecords', 'portClearances', 'voyagePermissions', 'mobilisations', 'surveyApplications', 'defs', 'maint', 'certCatalog', 'alertAcks', 'voyages', 'hsd', 'bunkerReceipts', 'rhManualEntries', 'crewMovements', 'expenses', 'invoices', 'salaries', 'drydocks', 'companies', 'swachhSagar', 'safetyItems'];
   const snaps = await Promise.all(keys.map((k) => db.ref('tugwatch/' + k).once('value')));
   const D = {}; keys.forEach((k, i) => (D[k] = snaps[i].val())); return D;
 }
 function build(D, ahead) {
   const vessels = arr(D.vessels), certs = arr(D.certs), cfg = D.masterConfig || {};
+  /* 9.84: same alert settings as the app — types switched off, days per type, rules for single documents */
+  const ac = cfg.alertCfg || {}, baseAhead = ahead;
+  ahead = Math.min(400, Math.max(ahead, ...Object.values(ac.lead || {}).map(Number).filter(Boolean), ...arr(ac.rules).map((x) => +(x && x.days) || 0)));
+  const normT = (x) => String(x || '').toUpperCase().replace(/[^A-Z0-9&]+/g, ' ').trim();
+  const ruleOf = (what) => { let r = null; arr(ac.rules).forEach((x) => { const n = normT(x && x.name); if (n && normT(what).indexOf(n) >= 0 && (!r || n.length > normT(r.name).length)) r = x; }); return r; };
+  const keepItem = (i) => { const r = ruleOf(i.what); if (r ? r.on === false : (ac.off || {})[i.kind]) return false; const L = (r && +r.days) || +((ac.lead || {})[i.kind]) || baseAhead; return i.n < 0 || i.n <= L; };
+  const offKind = (k) => !!(ac.off || {})[k];
   const crit = Array.isArray(cfg.critCats) && cfg.critCats.length ? cfg.critCats.filter((c) => c && c.key).map((c) => [c.key, c.name]) : CRIT_DEFAULT;
   const critKeys = crit.map((c) => c[0]), vname = (id) => (vessels.find((v) => v.id === id) || {}).name || '—';
   const items = [], missing = [];
@@ -71,7 +78,7 @@ function build(D, ahead) {
   arr(D.vehicles).forEach((v) => { const who = v.regNo || v.model || 'Vehicle'; [['rcExpiry', 'RC'], ['insExpiry', 'Insurance'], ['insuranceExpiry', 'Insurance'], ['pucExpiry', 'PUC'], ['fitExpiry', 'Fitness'], ['fitnessExpiry', 'Fitness']].forEach(([k, l]) => add(v[k], l, who, 'Vehicle')); });
   /* applications waiting (NDC / port clearance / voyage permission / survey) and validity of received ones */
   const apps = [];
-  [['ndcRecords', 'NDC', 'sailDate'], ['portClearances', 'Port clearance', 'sailDate'], ['voyagePermissions', 'Voyage permission', 'voyageDate'], ['surveyApplications', 'Survey', 'surveyDate']].forEach(([col, label, sk]) => arr(D[col]).forEach((r) => {
+  [['ndcRecords', 'NDC', 'sailDate'], ['portClearances', 'Port clearance', 'sailDate'], ['voyagePermissions', 'Voyage permission', 'voyageDate'], ['surveyApplications', 'Survey', 'surveyDate'], ['mobilisations', 'Mobilisation', 'mobDate']].forEach(([col, label, sk]) => arr(D[col]).forEach((r) => {
     const st = String(r.status || '').toUpperCase(), route = r.fromPort || r.toPort ? ' ' + (r.fromPort || '?') + ' → ' + (r.toPort || '?') : (r.surveyType ? ' ' + r.surveyType : '');
     if (st === 'APPLIED') { const w = r.appliedDate ? -daysTo(r.appliedDate) : null, s = r[sk] ? daysTo(r[sk]) : null; apps.push({ what: label + route + (r.appliedTo ? ' · ' + r.appliedTo : ''), who: vname(r.vessel), since: r.appliedDate || '', w, sail: label === 'Survey' ? null : s }); }
     else if (st === 'RECEIVED' && r.validTill) add(r.validTill, label + ' validity' + route, vname(r.vessel), label);
@@ -122,8 +129,9 @@ function build(D, ahead) {
   /* snoozed / marked handled on the Alerts page: same vessel + same date + same name */
   const today = todayIST(), acks = arr(D.alertAcks).filter((a) => a.until === 'done' || String(a.until || '') >= today);
   const snoozed = (i) => acks.some((a) => a.who === i.who && a.what && (String(a.what).toUpperCase().indexOf(String(i.what).toUpperCase()) >= 0 || String(i.what).toUpperCase().indexOf(String(a.what).toUpperCase().replace(/ (EXPIRES|EXPIRED|DUE).*$/, '')) >= 0));
-  const live = uniq.filter((i) => !snoozed(i));
-  return { expired: live.filter((i) => i.n < 0), soon: live.filter((i) => i.n >= 0), missing, apps, defs, got, hsdMiss, fuelChk, snoozedCount: uniq.length - live.length };
+  const live = uniq.filter((i) => !snoozed(i)).filter(keepItem);
+  const apps2 = apps.filter((x) => !Object.keys(ac.off || {}).some((k) => ac.off[k] && String(x.what || '').indexOf(k) === 0));
+  return { expired: live.filter((i) => i.n < 0), soon: live.filter((i) => i.n >= 0), missing: offKind('Missing document') ? [] : missing, apps: apps2, defs: offKind('Deficiency') ? [] : defs, got, hsdMiss, fuelChk, snoozedCount: uniq.length - uniq.filter((i) => !snoozed(i)).length };
 }
 function html(r, ahead, company) {
   const row = (i, bad) => `<tr><td style="padding:6px 8px;border-bottom:1px solid #eee"><b>${esc(i.what)}</b>${i.note ? ' <span style="color:#2563eb">(' + esc(i.note) + ')</span>' : ''}</td><td style="padding:6px 8px;border-bottom:1px solid #eee">${esc(i.who)}</td><td style="padding:6px 8px;border-bottom:1px solid #eee;white-space:nowrap">${fmt(i.date)}</td><td style="padding:6px 8px;border-bottom:1px solid #eee;white-space:nowrap;color:${bad ? '#b91c1c' : i.n <= 7 ? '#c2410c' : '#334155'};font-weight:700">${bad ? 'Expired ' + -i.n + ' d ago' : i.n === 0 ? 'Today' : i.n + ' days'}</td></tr>`;

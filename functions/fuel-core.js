@@ -55,8 +55,8 @@
         /* closing must equal opening + received − used, trip by trip */
         d.trips.forEach(function (t, j) {
           var h = t.hsd || {}, op = num(h.open), cl = num(h.close); if (op == null || cl == null || (!op && !cl)) return;
-          var exp = op + (num(h.recv) || 0) - tripLitres(t);
-          if (Math.abs(exp - cl) > 5) push('arith', d.date, 'Closing stock does not add up on ' + dmy(d.date) + ': ' + fmtN(op) + ' + ' + fmtN(num(h.recv) || 0) + ' received − ' + fmtN(tripLitres(t)) + ' used = ' + fmtN(exp) + ' L, but closing is ' + fmtN(cl) + ' L', { side: 't' + j, diff: cl - exp });
+          var gv = num(h.out) || 0, exp = op + (num(h.recv) || 0) - tripLitres(t) - gv; /* diesel given out (crane, other vessel …) is part of the sum */
+          if (Math.abs(exp - cl) > 5) push('arith', d.date, 'Closing stock does not add up on ' + dmy(d.date) + ': ' + fmtN(op) + ' + ' + fmtN(num(h.recv) || 0) + ' received − ' + fmtN(tripLitres(t)) + ' used' + (gv ? ' − ' + fmtN(gv) + ' given out' : '') + ' = ' + fmtN(exp) + ' L, but closing is ' + fmtN(cl) + ' L (difference ' + fmtN(Math.abs(cl - exp)) + ' L)', { side: 't' + j, diff: cl - exp });
           if (j > 0) { var pc = num((d.trips[j - 1].hsd || {}).close); if (pc != null && op != null && Math.abs(op - pc) > tol) push(op > pc ? 'gain' : 'loss', d.date, (op > pc ? 'Fuel went UP ' : 'Fuel MISSING ') + fmtN(Math.abs(op - pc)) + ' L between two entries on ' + dmy(d.date) + ' (closing ' + fmtN(pc) + ' → next opening ' + fmtN(op) + ')', { side: 'in' + j, diff: op - pc }); }
         });
         /* day to day */
