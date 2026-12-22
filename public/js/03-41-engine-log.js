@@ -250,7 +250,7 @@
     return meta({
       id: uid(), src: 'daily-log', loc: E.location || '', spt: legs[0] || '', ept: legs[legs.length - 1] || '', job: E.purpose || '',
       route: E.route || '', status: E.status || '', assisted: E.assisted || '', extra: E.extra || '', remarks: [E.remarks].concat(E.fixes || []).filter(Boolean).join('; '),
-      me: { st: E.mePeriods[0] ? tstr(tmin(E.mePeriods[0][0])) : '', sp: E.mePeriods.length ? tstr(tmin(E.mePeriods[E.mePeriods.length - 1][1])) : '', hrs: hm(E.meMin), cons: E.meCons || 0, pr: E.mePr || 0, sr: E.meSr || 0, prpm: 0, srpm: 0,
+      me: { st: E.mePeriods[0] ? tstr(tmin(E.mePeriods[0][0])) : '', sp: E.mePeriods.length ? tstr(tmin(E.mePeriods[E.mePeriods.length - 1][1])) : '', hrs: hm(E.meMin), cons: E.meCons || 0, pr: E.mePr || 0, sr: E.meSr || 0, prpm: E.prpm || 0, srpm: E.srpm || 0,
         periods: E.mePeriods.map(function (p) { return { s: tstr(tmin(p[0])), e: tstr(tmin(p[1])) }; }) },
       dg: { periods: E.dgPeriods.map(function (p) { return { s: tstr(tmin(p[0])), e: tstr(tmin(p[1])) }; }), hrs: hm(E.dgMin), phrs: hm(E.pdgMin), shrs: hm(E.sdgMin), cons: E.dgCons || 0, pr: E.dgPr || 0, sr: E.dgSr || 0 },
       hsd: { open: E.open != null ? E.open : 0, recv: E.recv || 0, close: E.close != null ? E.close : 0, cons: E.total || 0, out: E.xfer || 0, outTo: E.xferOut && E.xferOut.length ? E.xferOut : null },

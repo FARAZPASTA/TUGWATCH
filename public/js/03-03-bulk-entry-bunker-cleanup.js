@@ -41,7 +41,7 @@ var TW_BULK = {
       { k: 'date', l: 'Date', req: true, type: 'date', w: 110, alias: ['date', 'dt', 'delivery date'] },
       { k: 'vessel', l: 'Vessel', req: true, type: 'vessel', w: 150, alias: ['vessel', 'tug', 'boat', 'ship'] },
       { k: 'receiptNo', l: 'Receipt / DN No.', w: 110, alias: ['receipt', 'dn', 'bdn', 'note', 'voucher'] },
-      { k: 'supplier', l: 'Supplier', req: true, w: 150, alias: ['supplier', 'vendor', 'party'] },
+      { k: 'supplier', l: 'Supplier', req: true, w: 150, vendor: true, alias: ['supplier', 'vendor', 'party'] },
       { k: 'grade', l: 'Grade', w: 70, def: 'HSD', alias: ['grade', 'fuel', 'product'] },
       { k: 'qty', l: 'Qty (L)', req: true, type: 'num', w: 80, alias: ['qty', 'quantity', 'litre', 'liter', 'ltr'] },
       { k: 'rate', l: 'Rate ₹/L', type: 'num', w: 75, alias: ['rate', 'price'] },
@@ -80,7 +80,7 @@ var TW_BULK = {
 function twBulkExisting(kind) {
   var d = TW_BULK[kind], set = {};
   twBkList(d.col).forEach(function (r) {
-    var k = d.dupKey({ vessel: r.vessel, receiptNo: r.receiptNo, date: r.date, hrs: parseFloat(r.hrs) });
+    var k = d.existKey ? d.existKey(r) : d.dupKey({ vessel: r.vessel, receiptNo: r.receiptNo, date: r.date, hrs: parseFloat(r.hrs) });
     if (k) set[k] = 1;
   });
   return set;
@@ -101,8 +101,11 @@ function twBulkEntry(kind) {
     + '<label class="btn btn-outline btn-sm" style="cursor:pointer">📂 Import Excel / CSV<input type="file" id="tw-bulk-file" accept=".xlsx,.xls,.csv" style="display:none" onchange="twBulkImport(this)"></label>'
     + '<button class="btn btn-outline btn-sm" onclick="twBulkAddRows(10)">＋ 10 rows</button>'
     + '<button class="btn btn-ghost btn-sm" onclick="if(confirm(\'Clear all rows in this grid?\'))twBulkFill([])">Clear grid</button>'
+    + '<button class="btn btn-ghost btn-sm" id="tw-bulk-only" onclick="twBulkOnlyBad()" title="Hide the rows that are fine">⚠ Only problem rows</button><button class="btn btn-ghost btn-sm" onclick="twBulkNextBad()" title="Jump to the next red cell">→ Next problem</button><button class="btn btn-ghost btn-sm" onclick="twBulkHistory(\'' + kind + '\')">📜 Earlier imports</button>'
     + '<span style="flex:1"></span><span id="tw-bulk-status" style="font-size:12px;align-self:center"></span></div>'
     + '<datalist id="tw-bulk-vessels">' + vnames + '</datalist>'
+    + '<datalist id="tw-bulk-vendors">' + twBulkVendorNames().map(function (x) { return '<option value="' + twEsc(x) + '">'; }).join('') + '</datalist>'
+    + d.cols.filter(function (c) { return c.list; }).map(function (c) { return '<datalist id="tw-bulk-l-' + c.k + '">' + c.list.map(function (x) { return '<option value="' + twEsc(x) + '">'; }).join('') + '</datalist>'; }).join('')
     + '<div style="overflow:auto;flex:1;border:1px solid var(--b1);border-radius:8px"><table id="tw-bulk-grid" style="border-collapse:collapse;font-size:12px;min-width:100%"><thead><tr style="background:var(--s2);position:sticky;top:0;z-index:1"><th style="padding:6px;width:34px">#</th>'
     + d.cols.map(function (c) { return '<th style="padding:6px;text-align:left;min-width:' + c.w + 'px">' + twEsc(c.l) + (c.req ? ' <span style="color:var(--err)">*</span>' : '') + '</th>'; }).join('')
     + '<th></th></tr></thead><tbody></tbody></table></div>'
@@ -119,7 +122,7 @@ function twBulkRowHtml(d, vals) {
   vals = vals || {};
   return '<tr><td style="padding:2px 6px;color:var(--t3);text-align:center" class="tw-bulk-n"></td>' + d.cols.map(function (c) {
     var v = vals[c.k] != null ? vals[c.k] : '';
-    return '<td style="padding:1px"><input class="fi" data-k="' + c.k + '" value="' + twEsc(v) + '"' + (c.type === 'vessel' ? ' list="tw-bulk-vessels"' : '') + (c.type === 'date' ? ' placeholder="dd-mm-yyyy"' : '') + (c.type === 'num' ? ' inputmode="decimal"' : '') + ' style="padding:5px 6px;font-size:12px;border-radius:4px;width:100%;min-width:' + (c.w - 6) + 'px"></td>';
+    return '<td style="padding:1px"><input class="fi" data-k="' + c.k + '" value="' + twEsc(v) + '"' + (c.type === 'vessel' ? ' list="tw-bulk-vessels"' : c.vendor ? ' list="tw-bulk-vendors"' : c.list ? ' list="tw-bulk-l-' + c.k + '"' : '') + (c.type === 'date' ? ' placeholder="dd-mm-yyyy"' : '') + (c.type === 'num' ? ' inputmode="decimal"' : '') + ' style="padding:5px 6px;font-size:12px;border-radius:4px;width:100%;min-width:' + (c.w - 6) + 'px"></td>';
   }).join('') + '<td style="padding:1px"><button class="btn btn-ghost btn-sm" title="Remove row" onclick="this.closest(\'tr\').remove();twBulkNumber();twBulkCheck(false)">✕</button></td></tr>';
 }
 function twBulkNumber() { document.querySelectorAll('#tw-bulk-grid tbody tr').forEach(function (tr, i) { tr.querySelector('.tw-bulk-n').textContent = i + 1; }); }
@@ -199,7 +202,7 @@ function twBulkRead() {
 function twBulkCheck(loud) {
   var d = TW_BULK[window.__twBulkKind]; if (!d) return { ok: [], bad: 0 };
   var rows = twBulkRead(), existing = twBulkExisting(window.__twBulkKind), inGrid = {}, ok = [], bad = 0;
-  document.querySelectorAll('#tw-bulk-grid input').forEach(function (i) { i.style.background = ''; i.title = ''; });
+  document.querySelectorAll('#tw-bulk-grid input').forEach(function (i) { i.style.background = ''; i.title = ''; delete i.dataset.sug; });
   rows.forEach(function (raw) {
     var r = {}, probs = 0;
     var flag = function (k, msg) { var i = raw._tr.querySelector('input[data-k="' + k + '"]'); if (i) { i.style.background = 'rgba(250,62,62,.16)'; i.title = msg; } probs++; };
@@ -220,10 +223,14 @@ function twBulkCheck(loud) {
       if (key) inGrid[key] = 1;
     }
     if (probs) bad++; else { r._tr = raw._tr; ok.push(r); }
+    d.cols.forEach(function (c) { if (!c.vendor || !raw[c.k]) return; var sug = twBulkSpell(raw[c.k]); if (sug) { var i = raw._tr.querySelector('input[data-k="' + c.k + '"]'); if (i) { i.style.background = 'rgba(245,158,11,.22)'; i.title = 'Did you mean “' + sug + '”? (click the ✎ button below the grid to fix all)'; i.dataset.sug = sug; } } });
   });
   var st = document.getElementById('tw-bulk-status');
   if (st) st.innerHTML = rows.length ? ('<b style="color:var(--ok)">' + ok.length + ' ready</b>' + (bad ? ' · <b style="color:var(--err)">' + bad + ' with problems</b> (point at a red cell to see why)' : '')) : '<span style="color:var(--t3)">No rows yet</span>';
   if (loud) toast(bad ? bad + ' row(s) need fixing — see the red cells' : ok.length + ' row(s) look good ✓', bad ? 'var(--warn)' : 'var(--ok)');
+  var ns = document.querySelectorAll('#tw-bulk-grid input[data-sug]').length, sb = document.getElementById('tw-bulk-spell');
+  if (st) { if (!sb && ns) { st.insertAdjacentHTML('afterend', '<button class="btn btn-outline btn-sm" id="tw-bulk-spell" style="margin-left:6px" onclick="twBulkFixSpell()"></button>'); sb = document.getElementById('tw-bulk-spell'); } if (sb) { sb.style.display = ns ? '' : 'none'; sb.textContent = '✎ Fix ' + ns + ' name spelling(s)'; } }
+  if (window.__twBulkOnly) twBulkOnlyBad(true);
   return { ok: ok, bad: bad };
 }
 /* what is wrong, counted — shown instead of a bare “every row has a problem” */
@@ -239,13 +246,19 @@ function twBulkSave() {
   var res = twBulkCheck(false);
   if (!res.ok.length) { uiAlert(res.bad ? 'Every row has a problem — fix the red cells first.' + twBulkWhy() : 'Nothing to save yet — type or paste some rows.'); return; }
   if (res.bad && !confirm(res.ok.length + ' row(s) are fine and will be saved.\n' + res.bad + ' row(s) have problems and will stay in the grid for you to fix.\n\nSave the good rows now?')) return;
-  var list = twBkList(d.col), recs = res.ok.map(function (r) { return d.build(r); });
+  var list = twBkList(d.col), batch = 'bk' + Date.now().toString(36), recs = res.ok.map(function (r) { var o = d.build(r); o.bulkBatch = batch; return o; });
   recs.forEach(function (r) { list.push(r); });
   if (d.after) d.after(recs);
+  var kept = twBkList(d.col).filter(function (r) { return r && r.bulkBatch === batch; }).length;
+  DB.bulkImports = Array.isArray(DB.bulkImports) ? DB.bulkImports : [];
+  DB.bulkImports.unshift({ id: batch, kind: kind, col: d.col, title: String(d.title).replace(/^\W+\s*/, ''), at: new Date().toISOString(), by: (window.CU && CU.name) || '', file: window.__twBulkFile || 'typed / pasted', rows: kept, skipped: res.bad });
+  if (DB.bulkImports.length > 300) DB.bulkImports.length = 300;
+  window.__twBulkFile = '';
+  if (typeof syncCollectionToCloud === 'function') { try { syncCollectionToCloud('bulkImports'); } catch (e) {} }
   saveDB();
   if (typeof syncCollectionToCloud === 'function') { try { syncCollectionToCloud(d.col); } catch (e) {} }
   if (typeof updateBadges === 'function') updateBadges();
-  audit('Bulk entry: ' + recs.length + ' ' + (kind === 'bunker' ? 'bunker receipt(s)' : 'running-hours row(s)') + ' added', 'var(--ok)');
+  audit('Bulk entry: ' + recs.length + ' ' + (d.noun || (kind === 'bunker' ? 'bunker receipt(s)' : 'running-hours row(s)')) + ' added', 'var(--ok)');
   res.ok.forEach(function (r) { r._tr.remove(); }); twBulkNumber();
   toast(recs.length + ' row(s) saved ✓', 'var(--ok)');
   if (!res.bad) { var m = document.getElementById('tw-bulk'); if (m) m.remove(); } else twBulkCheck(false);
@@ -253,17 +266,18 @@ function twBulkSave() {
 function twBulkTemplate() {
   var d = TW_BULK[window.__twBulkKind]; if (!d) return;
   var v = (DB.vessels || []).filter(Boolean)[0], ex = {};
-  if (window.__twBulkKind === 'bunker') ex = { date: twNumDateSafe(today()), vessel: v ? v.name : '', receiptNo: 'DN-1001', supplier: 'Supplier name', grade: 'HSD', qty: 5000, rate: 92.5, gst: '', vehicle: 'GJ10 AB 1234', driver: '', rem: '' };
+  if (d.example) ex = d.example(v);
+  else if (window.__twBulkKind === 'bunker') ex = { date: twNumDateSafe(today()), vessel: v ? v.name : '', receiptNo: 'DN-1001', supplier: 'Supplier name', grade: 'HSD', qty: 5000, rate: 92.5, gst: '', vehicle: 'GJ10 AB 1234', driver: '', rem: '' };
   else ex = { date: twNumDateSafe(today()), vessel: v ? v.name : '', hrs: 8.5, note: 'Harbour towage' };
   var vesselRows = [['Vessel names you can use']].concat((DB.vessels || []).filter(Boolean).map(function (x) { return [x.name + (x.officialNo ? '  (Official No. ' + x.officialNo + ')' : '')]; }));
   twExcelDownload([{ name: 'Entries', rows: [d.cols.map(function (c) { return c.l; }), d.cols.map(function (c) { return ex[c.k] != null ? ex[c.k] : ''; })] }, { name: 'Vessels', rows: vesselRows }],
-    'TugWatch_' + (window.__twBulkKind === 'bunker' ? 'Bunker' : 'RunningHours') + '_template');
+    'TugWatch_' + (d.file || (window.__twBulkKind === 'bunker' ? 'Bunker' : 'RunningHours')) + '_template');
 }
 function twNumDateSafe(iso) { var p = String(iso || '').split('-'); return p.length === 3 ? p[2] + '-' + p[1] + '-' + p[0] : iso; }
 function twBulkImport(inp) {
   var f = inp.files && inp.files[0]; if (!f) return;
   if (typeof XLSX === 'undefined') { uiAlert('The Excel reader is still loading — try again in a moment.'); return; }
-  var d = TW_BULK[window.__twBulkKind], rd = new FileReader();
+  var d = TW_BULK[window.__twBulkKind], rd = new FileReader(); window.__twBulkFile = f.name;
   rd.onload = function () {
     try {
       var wb = XLSX.read(new Uint8Array(rd.result), { type: 'array', cellDates: true });
@@ -284,6 +298,59 @@ function twBulkImport(inp) {
   };
   rd.readAsArrayBuffer(f);
 }
+/* ── 9.98.5: supplier names, spelling, problem rows, earlier imports & undo ── */
+function twBulkVendorNames() { var s = {}; (DB.vendors || []).forEach(function (v) { if (v && v.name) s[String(v.name).trim().toUpperCase()] = 1; }); return Object.keys(s).sort(); }
+function twBulkLev(a, b) { if (a === b) return 0; var m = a.length, n = b.length; if (!m || !n) return m || n; var p = [], i, j; for (j = 0; j <= n; j++) p[j] = j; for (i = 1; i <= m; i++) { var prev = p[0]; p[0] = i; for (j = 1; j <= n; j++) { var t = p[j]; p[j] = Math.min(p[j] + 1, p[j - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1)); prev = t; } } return p[n]; }
+/* a name that is close to — but not the same as — a vendor already in TugWatch */
+function twBulkSpell(v) {
+  var k = String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); if (k.length < 4) return '';
+  var best = '', bd = 99; twBulkVendorNames().forEach(function (nm) { var q = nm.replace(/[^A-Z0-9]/g, ''); if (q === k) { bd = -1; return; } if (bd < 0) return; var d = twBulkLev(k, q); if (d < bd) { bd = d; best = nm; } });
+  return bd > 0 && bd <= Math.max(2, Math.round(k.length * 0.22)) ? best : '';
+}
+function twBulkFixSpell() { var n = 0; document.querySelectorAll('#tw-bulk-grid input[data-sug]').forEach(function (i) { i.value = i.dataset.sug; n++; }); twBulkCheck(false); toast('✎ ' + n + ' name(s) corrected', 'var(--ok)'); }
+function twBulkOnlyBad(keep) {
+  if (!keep) window.__twBulkOnly = !window.__twBulkOnly;
+  document.querySelectorAll('#tw-bulk-grid tbody tr').forEach(function (tr) { var bad = [].some.call(tr.querySelectorAll('input[data-k]'), function (i) { return i.title && !i.dataset.sug; }), empty = ![].some.call(tr.querySelectorAll('input[data-k]'), function (i) { return i.value.trim(); }); tr.style.display = window.__twBulkOnly && !bad && !empty ? 'none' : ''; });
+  var b = document.getElementById('tw-bulk-only'); if (b) b.textContent = window.__twBulkOnly ? '☰ Show all rows' : '⚠ Only problem rows';
+}
+function twBulkNextBad() {
+  var all = [].filter.call(document.querySelectorAll('#tw-bulk-grid input[data-k]'), function (i) { return i.title && i.offsetParent; }); if (!all.length) { toast('No problems left ✓', 'var(--ok)'); return; }
+  var cur = document.activeElement, idx = all.indexOf(cur), nx = all[(idx + 1) % all.length]; nx.focus(); nx.select && nx.select(); toast(nx.title, 'var(--warn)');
+}
+function twBulkHistory(kind) {
+  var L = (DB.bulkImports || []).filter(function (x) { return x && (!kind || x.kind === kind); });
+  var boss = window.CU && /^(master|admin)$/i.test(CU.role || '');
+  var old = document.getElementById('tw-bulk-hist'); if (old) old.remove();
+  var m = document.createElement('div'); m.id = 'tw-bulk-hist'; m.className = 'overlay on'; m.style.zIndex = 10070;
+  m.innerHTML = '<div class="modal" style="max-width:860px;width:96vw"><div class="modal-title">📜 Earlier imports' + (kind && TW_BULK[kind] ? ' — ' + twEsc(String(TW_BULK[kind].title).replace(/^\W+\s*/, '').replace(/^Bulk entry — /, '')) : '') + '</div><div class="modal-sub">Every bulk entry is kept here: which file, who, how many rows. A wrong import can be taken back in one go — and put back again.</div>'
+    + (L.length ? '<div style="max-height:60vh;overflow:auto"><table class="tbl" style="width:100%;font-size:12.5px"><thead><tr><th>When</th><th>Register</th><th>File</th><th>By</th><th style="text-align:right">Saved</th><th style="text-align:right">Left with problems</th><th></th></tr></thead><tbody>'
+      + L.map(function (x) { var mine = boss || x.by === ((window.CU && CU.name) || ''); return '<tr style="' + (x.undone ? 'opacity:.6' : '') + '"><td>' + twEsc(new Date(x.at).toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })) + '</td><td>' + twEsc(x.title || x.col) + '</td><td>' + twEsc(x.file || '') + '</td><td>' + twEsc(x.by || '') + '</td><td style="text-align:right">' + (x.rows || 0) + '</td><td style="text-align:right">' + (x.skipped || 0) + '</td><td>'
+        + (!mine ? '' : x.undone ? '<span style="font-size:11px">undone ' + twEsc(new Date(x.undone.at).toLocaleDateString('en-IN')) + '</span> <button class="btn btn-ghost btn-sm" onclick="twBulkRedo(\'' + x.id + '\')">↪ Put back</button>' : '<button class="btn btn-outline btn-sm" onclick="twBulkUndo(\'' + x.id + '\')">↩ Undo this import</button>') + '</td></tr>'; }).join('') + '</tbody></table></div>'
+      : '<div class="empty" style="padding:24px">No bulk imports yet.</div>')
+    + '<div class="modal-footer"><button class="btn btn-ghost" onclick="document.getElementById(\'tw-bulk-hist\').remove()">Close</button></div></div>';
+  document.body.appendChild(m);
+}
+function twBulkAfter(col) { try { var k = Object.keys(TW_BULK).filter(function (q) { return TW_BULK[q].col === col; })[0]; if (k && TW_BULK[k].after) TW_BULK[k].after([]); } catch (e) {} try { if (typeof syncCollectionToCloud === 'function') syncCollectionToCloud(col); } catch (e) {} }
+function twBulkUndo(id) {
+  var x = (DB.bulkImports || []).filter(function (y) { return y && y.id === id; })[0]; if (!x || x.undone) return;
+  var list = twBkList(x.col), take = list.filter(function (r) { return r && r.bulkBatch === id; });
+  if (!take.length) { uiAlert('The rows of this import are not there any more (already deleted).'); return; }
+  if (!confirm('Take back this import?\n\n' + take.length + ' row(s) from “' + (x.file || '') + '” (' + (x.title || x.col) + ') will be removed.\nYou can put them back from this list later.')) return;
+  DB[x.col] = list.filter(function (r) { return !(r && r.bulkBatch === id); });
+  x.undone = { at: new Date().toISOString(), by: (window.CU && CU.name) || '', rows: take };
+  saveDB(); twBulkAfter(x.col); try { syncCollectionToCloud('bulkImports'); } catch (e) {}
+  audit('↩ Bulk import undone: ' + take.length + ' row(s) of ' + (x.title || x.col) + ' (' + (x.file || '') + ')', 'var(--warn)');
+  toast('↩ ' + take.length + ' row(s) taken back', 'var(--ok)'); twBulkHistory(document.getElementById('tw-bulk') ? window.__twBulkKind : '');
+}
+function twBulkRedo(id) {
+  var x = (DB.bulkImports || []).filter(function (y) { return y && y.id === id; })[0]; if (!x || !x.undone) return;
+  var list = twBkList(x.col), have = {}; list.forEach(function (r) { if (r && r.id) have[r.id] = 1; });
+  var back = (x.undone.rows || []).filter(function (r) { return r && !have[r.id]; }); back.forEach(function (r) { list.push(r); });
+  delete x.undone; saveDB(); twBulkAfter(x.col); try { syncCollectionToCloud('bulkImports'); } catch (e) {}
+  audit('↪ Bulk import put back: ' + back.length + ' row(s) of ' + (x.title || x.col), 'var(--ok)');
+  toast('↪ ' + back.length + ' row(s) put back', 'var(--ok)'); twBulkHistory(document.getElementById('tw-bulk') ? window.__twBulkKind : '');
+}
+Object.assign(window, { twBulkSpell: twBulkSpell, twBulkFixSpell: twBulkFixSpell, twBulkOnlyBad: twBulkOnlyBad, twBulkNextBad: twBulkNextBad, twBulkHistory: twBulkHistory, twBulkUndo: twBulkUndo, twBulkRedo: twBulkRedo });
 Object.assign(window, { twBulkEntry: twBulkEntry, twBulkClose: twBulkClose, twBulkAddRows: twBulkAddRows, twBulkFill: twBulkFill, twBulkCheck: twBulkCheck, twBulkSave: twBulkSave, twBulkTemplate: twBulkTemplate, twBulkImport: twBulkImport, twBulkNumber: twBulkNumber, twMatchVessel: twMatchVessel, twParseDate: twParseDate });
 
 /* ───────────── bunker receipts: edit & delete ───────────── */
