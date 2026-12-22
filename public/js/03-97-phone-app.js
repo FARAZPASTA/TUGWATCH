@@ -216,7 +216,8 @@
     var txt = [S.meta.title, S.meta.text, S.meta.url].filter(Boolean).join('\n').trim();
     var list = S.files.map(function (f) { return '<div class="tw-sh-f">' + (/^image\//.test(f.type) ? '🖼' : /pdf/.test(f.type) ? '📄' : /audio/.test(f.type) ? '🎵' : '📎') + ' ' + E(f.name) + ' <span>' + (f.size / 1048576).toFixed(2) + ' MB</span></div>'; }).join('');
     var dest = [['vault', '📁', 'Document Vault', 'Save as a document (choose vessel & category)'], ['chat', '💬', 'Chat', 'Send to a chat'], ['task', '✅', 'New task', 'Text becomes the task'], ['vehicle', '🚗', 'Vehicle document', 'Add to a company vehicle'], ['scan', '📷', 'Scan-to-fill', 'Read it into a form']];
-    if (!S.files.length) dest = dest.filter(function (d) { return d[0] === 'chat' || d[0] === 'task'; });
+    if (/\b(PHM|STBD|HM|MAIN|D\.?G|RPM|ROB|CLOSING)\b/i.test(txt) && /\d/.test(txt) && typeof twQuickDay === 'function') dest.unshift(['quick', '⚡', 'Quick day', 'Fuel & engine reading → the day’s fuel log']);
+    if (!S.files.length) dest = dest.filter(function (d) { return d[0] === 'chat' || d[0] === 'task' || d[0] === 'quick'; });
     if (!(CU.role === 'master' || CU.role === 'admin')) dest = dest.filter(function (d) { return d[0] !== 'task'; });
     o.innerHTML = '<div class="modal" style="max-width:520px"><div class="modal-title">📤 Shared to TugWatch</div><div class="modal-sub">Where should it go?</div>'
       + (list ? '<div class="tw-sh-list">' + list + '</div>' : '') + (txt ? '<div class="tw-sh-t">' + E(txt.slice(0, 400)) + '</div>' : '')
@@ -229,6 +230,7 @@
       b.onclick = function () {
         var d = b.getAttribute('data-d'); done();
         if (d === 'vault') { showPage('vault'); setTimeout(function () { if (typeof openVaultUploadModal === 'function') openVaultUploadModal(); setTimeout(function () { var t = $i('vu-title'); if (t && !t.value) t.value = (S.meta.title || S.files[0].name.replace(/\.[^.]+$/, '')).toUpperCase(); var n = $i('vu-notes'); if (n && S.meta.text) n.value = S.meta.text; var f = $i('vu-file'); if (f) setFiles(f, S.files); }, 400); }, 500); }
+        else if (d === 'quick') { try { go('fuel'); } catch (e) {} setTimeout(function () { twQuickDay(null, null, txt); }, 400); }
         else if (d === 'chat') { showPage('chat'); setTimeout(function () { var i = $i('tw-chat-input'); if (i) i.value = txt; var f = $i('tw-chat-file'); if (f && S.files[0]) setFiles(f, [S.files[0]]); toast('Pick the chat and press Send', 'var(--accent)'); }, 900); }
         else if (d === 'task') { showPage('tasklist'); setTimeout(function () { openModal('m-task-add'); setTimeout(function () { var t = $i('tl-title'), de = $i('tl-desc'); var first = (S.meta.title || txt.split('\n')[0] || '').slice(0, 90); if (t) t.value = first.toUpperCase(); if (de) de.value = txt; }, 300); }, 500); }
         else if (d === 'vehicle') { showPage('vehicles'); setTimeout(function () { var v = (DB.vehicles || []).filter(Boolean); if (!v.length) return uiAlert('No vehicles yet.'); var names = v.map(function (x, i) { return (i + 1) + '. ' + x.regNo; }).join('\n'), k = +window.prompt('Which vehicle?\n' + names, '1'); if (!k || !v[k - 1]) return; var idx = DB.vehicles.indexOf(v[k - 1]); if (typeof twVehDocs === 'function') { twVehDocs(idx); setTimeout(function () { var f = document.querySelector('.overlay.on input[type=file]'); if (f) setFiles(f, [S.files[0]]); }, 600); } }, 700); }

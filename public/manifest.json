@@ -28,6 +28,17 @@
   ],
   "shortcuts": [
     {
+      "name": "Quick day — fuel & engines",
+      "short_name": "Quick day",
+      "url": "/?quick=1",
+      "icons": [
+        {
+          "src": "/icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
       "name": "Daily fuel log",
       "short_name": "Fuel log",
       "url": "/?go=fuel-log",

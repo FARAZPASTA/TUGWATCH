@@ -1,6 +1,6 @@
 {
-  "version": "9.98.5",
+  "version": "9.99.0",
   "minVersion": "9.98.0",
-  "notes": "Faster: one cloud listener per list and less work every second (fixes slow / stuck screens). Alerts now count only real expiries. Tidier alerts on phones. Screen size setting for big screens.",
+  "notes": "Oil change every 350 h (D.G 400 h) with kit and diesel filter checks; on-board stores (confirm deliveries, record use); Fuel watch, monthly diesel report, tug calendar, duplicates; Quick day reads WhatsApp readings.",
   "apk": "https://github.com/FARAZPASTA/TUGWATCH/releases/latest"
 }

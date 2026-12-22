@@ -107,7 +107,7 @@ window.twConvertSavedHeic = twConvertSavedHeic;
 (function () {
   var MAP = [
     [/quick entry/i, '📱'], [/profitab/i, '💹'], [/year on year/i, '📈'],
-    [/transporters/i, '🚚'], [/tug map/i, '🗺️'], [/stamps & signatures/i, '✍️'], [/nautiq/i, '🧭'], [/towing calc/i, '🪝'], [/daily tug report/i, '📝'], [/cash vouchers/i, '🧾'], [/raw material/i, '🏗️'], [/fuel ledger/i, '📒'], [/health check/i, '🩺'], [/off hire/i, '🔴'], [/planned maint/i, '🗓️'], [/engine history/i, '🔧'], [/lube oil/i, '🛢️'], [/attendance/i, '📅'], [/office doc/i, '🏢'],
+    [/transporters/i, '🚚'], [/tug map/i, '🗺️'], [/stamps & signatures/i, '✍️'], [/nautiq/i, '🧭'], [/towing calc/i, '🪝'], [/daily tug report/i, '📝'], [/cash vouchers/i, '🧾'], [/raw material/i, '🏗️'], [/oil change/i, '🛢️'], [/on-board stores/i, '📦'], [/fuel watch/i, '🕵️'], [/tug calendar/i, '📅'], [/^duplicates/i, '🧹'], [/fuel ledger/i, '📒'], [/health check/i, '🩺'], [/off hire/i, '🔴'], [/planned maint/i, '🗓️'], [/engine history/i, '🔧'], [/lube oil/i, '🛢️'], [/attendance/i, '📅'], [/office doc/i, '🏢'],
     [/port of call/i, '⚓'], [/work files/i, '📁'], [/access map/i, '🔷'], [/mobilis/i, '🚩'],
     [/master governance/i, '👑'], [/^dashboard/i, '📊'], [/hiring/i, '🤝'], [/approval/i, '✅'], [/expiry alerts/i, '⏰'], [/email alerts/i, '📧'], [/^alerts/i, '🚨'], [/^chat/i, '💬'],
     [/^vessels/i, '🚢'], [/^certificates/i, '📜'], [/safety equipment/i, '🧯'], [/survey applied/i, '📝'], [/^ndc/i, '🧾'], [/port clearance/i, '🛂'],

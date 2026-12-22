@@ -86,6 +86,7 @@
     return { vid: vid, month: y, opening: op, lines: lines, tot: tot };
   }
   window.twFuelLedger = ledger;
+  window.twFl = { dayOf: dayOf, daysOf: daysOf, readingsBefore: readingsBefore, typedH: typedH, hmT: hmT };
 
   /* ───────── page ───────── */
   (function () {
@@ -193,21 +194,65 @@
   }
 
   /* ───────── F4 quick day ───────── */
-  window.twQuickDay = function (vid, date) {
-    vid = vid || S.vid || (vs()[0] || {}).id; date = date || td();
+  window.twQuickDay = function (vid, date, paste) {
+    vid = vid || S.vid || (function () { try { var l = localStorage.getItem('tw_qd_v_' + ((window.CU && CU.username) || '')); if (l && vs().some(function (v) { return v.id === l; })) return l; } catch (e) {} return window.CU && (CU.vessel || CU.vesselId); })() || (vs()[0] || {}).id; date = date || td();
     var old = $i('tw-qd'); if (old) old.remove();
     var m = document.createElement('div'); m.id = 'tw-qd'; m.className = 'overlay on'; m.style.zIndex = 10060;
     var f = function (id, l, ph, extra) { return '<div class="fg"><label class="fl">' + l + '</label><input class="fi" id="qd-' + id + '" inputmode="decimal"' + (ph ? ' placeholder="' + E(ph) + '"' : '') + (extra || '') + '></div>'; };
     m.innerHTML = '<div class="modal" style="max-width:720px"><div class="modal-title">⚡ Quick day — fuel & engines</div><div class="modal-sub">Just the readings, like your monthly sheet. TugWatch works out running hours, closing stock and the averages.</div>'
       + '<div class="qd-g"><div class="fg"><label class="fl">Tug</label><select class="fi" id="qd-v">' + vs().map(function (v) { return '<option value="' + E(v.id) + '"' + (v.id === vid ? ' selected' : '') + '>' + E(v.name) + '</option>'; }).join('') + '</select></div><div class="fg"><label class="fl">Date</label><input class="fi" type="date" id="qd-d" value="' + E(date) + '"></div><div class="fg" style="grid-column:span 2"><label class="fl">Where / job (optional)</label><input class="fi" id="qd-loc" data-nocaps placeholder="e.g. Kandla — berthing"></div></div>'
-      + '<div class="qd-h">Hour meter</div><div class="qd-g">' + f('phm', 'Port (PHM)') + f('shm', 'STBD') + f('prpm', 'Port RPM counter') + f('srpm', 'STBD RPM counter') + '</div>'
+      + '<div class="fg" style="margin-top:8px"><label class="fl">📲 Paste the WhatsApp reading (optional)</label><textarea class="fi" id="qd-wa" rows="2" data-nocaps placeholder="PHM 133 STBD 235 MAIN 150 DG 22"></textarea><div id="qd-wan" class="fl-note" style="margin:4px 2px 0">Short readings are fine: the last digits of a meter are completed from yesterday’s reading.</div></div>'
+      + '<div class="qd-h">Hour meter</div><div class="qd-g">' + f('phm', 'Port (PHM)') + f('shm', 'STBD') + f('prpm', 'Port RPM counter') + f('srpm', 'STBD RPM counter') + f('dg1', 'D.G 1 hour meter', 'optional') + f('dg2', 'D.G 2 hour meter', 'optional') + '</div>'
       + '<div class="qd-h">Diesel (litres)</div><div class="qd-g">' + f('main', 'Main engines') + f('dg', 'D.G') + f('dgh', 'D.G hours (h:mm)', 'optional', ' inputmode="text"') + f('recv', 'Received') + f('given', 'Given out') + '<div class="fg"><label class="fl">Given to</label><input class="fi" id="qd-gto" placeholder="crane / tug name"></div>' + f('close', 'Closing (auto)', 'auto') + f('hrs', 'M/E running hours (auto)', 'from meters', ' inputmode="text"') + '</div>'
       + '<div id="qd-calc" class="qd-calc"></div>'
       + '<div class="modal-footer"><button class="btn btn-ghost" onclick="document.getElementById(\'tw-qd\').remove()">Cancel</button><button class="btn btn-primary" onclick="twQuickDaySave()">💾 Save day</button></div></div>';
     document.body.appendChild(m);
+    $i('qd-wa').addEventListener('input', function () { twQdPaste(this.value); });
     m.addEventListener('input', qdCalc); $i('qd-v').addEventListener('change', qdCalc); $i('qd-d').addEventListener('change', qdCalc); qdCalc();
+    if (paste) { $i('qd-wa').value = paste; twQdPaste(paste); }
   };
-  function qd() { var g = function (k) { var e = $i('qd-' + k); return e ? e.value.trim() : ''; }; return { vid: g('v'), date: g('d'), loc: g('loc'), phm: g('phm'), shm: g('shm'), prpm: g('prpm'), srpm: g('srpm'), main: g('main'), dg: g('dg'), dgh: g('dgh'), recv: g('recv'), given: g('given'), gto: g('gto'), close: g('close'), hrs: g('hrs') }; }
+  /* N12 — a WhatsApp short reading → the Quick day boxes */
+  var WA = [['dg1', /\b(?:P\.?\s?D\.?\s?G|D\.?\s?G\.?\s?-?\s?1\b)\s*(?:HM|H\.M|METER|MTR)?\s*[:=\-]?\s*(\d[\d,]*(?:\.\d+)?)/i], ['dg2', /\b(?:S\.?\s?D\.?\s?G|D\.?\s?G\.?\s?-?\s?2\b)\s*(?:HM|H\.M|METER|MTR)?\s*[:=\-]?\s*(\d[\d,]*(?:\.\d+)?)/i],
+    ['dgh', /\bD\.?\s?G\.?\s*(?:HRS|HOURS|HR|RUN)\s*[:=\-]?\s*(\d{1,2}(?:[:.]\d{1,2})?)/i],
+    ['prpm', /\b(?:P\.?\s?RPM|PORT\s*RPM)\s*[:=\-]?\s*(\d[\d,]*(?:\.\d+)?)/i], ['srpm', /\b(?:S\.?\s?RPM|STBD\s*RPM|STARBOARD\s*RPM)\s*[:=\-]?\s*(\d[\d,]*(?:\.\d+)?)/i],
+    ['phm', /\b(?:P\.?\s?H\.?\s?M|PORT(?:\s*(?:HM|SIDE|METER|M\/E))?)\b(?!\s*RPM)\s*[:=\-]?\s*(\d[\d,]*(?:\.\d+)?)/i], ['shm', /\b(?:S\.?\s?H\.?\s?M|STBD|STARBOARD|STB)(?:\s*(?:HM|SIDE|METER|M\/E))?\b(?!\s*RPM)\s*[:=\-]?\s*(\d[\d,]*(?:\.\d+)?)/i],
+    ['main', /\b(?:MAIN|M\.?\/?\s?E|ME\s*CONS|MAIN\s*ENG(?:INE)?S?)\b(?!\s*(?:HM|HRS|HOURS))\s*(?:CONS|LTRS?|L)?\s*[:=\-]?\s*(\d[\d,]*(?:\.\d+)?)/i],
+    ['dg', /\bD\.?\s?G\.?(?!\s*-?\s*[12]\b)(?!\s*(?:HRS|HOURS|HR|RUN|HM))\s*(?:CONS|LTRS?|L)?\s*[:=\-]?\s*(\d[\d,]*(?:\.\d+)?)/i],
+    ['recv', /\b(?:RECV?D?|RECEIVED|RCVD|RECD|BUNKER(?:ED)?)\s*[:=\-]?\s*(\d[\d,]*(?:\.\d+)?)/i], ['given', /\b(?:GIVEN|GAVE|OUT|TRANSFER(?:RED)?|SUPPLIED)\s*[:=\-]?\s*(\d[\d,]*(?:\.\d+)?)/i],
+    ['close', /\b(?:CLOSE|CLOSING|ROB|BAL(?:ANCE)?|STOCK)\s*[:=\-]?\s*(\d[\d,]*(?:\.\d+)?)/i], ['hrs', /\b(?:M\.?\/?E\s*)?(?:RUNNING\s*)?(?:HRS|HOURS)\s*[:=\-]?\s*(\d{1,2}(?:[:.]\d{1,2})?)/i]];
+  /* the last digits of a meter → the full reading, from yesterday's (12,120 + "133" → 12,133) */
+  function complete(prev, typed, cap) {
+    if (!prev || !typed) return { v: typed };
+    if (typed >= prev && typed - prev <= cap) return { v: typed };
+    var s = String(Math.floor(typed)), k = Math.pow(10, s.length); if (typed >= prev || s.length >= String(Math.floor(prev)).length) return { v: typed };
+    var c = Math.floor(prev / k) * k + typed; if (c < prev - 0.05) c += k;
+    return c - prev <= cap ? { v: Math.round(c * 10) / 10, from: typed } : { v: typed };
+  }
+  window.twQdParse = function (txt, vid, date) {
+    var T = String(txt || '').toUpperCase().replace(/[–—]/g, '-'), out = {}, notes = [];
+    var V = vs().filter(function (v) { return v.name && T.indexOf(String(v.name).toUpperCase()) >= 0; }).sort(function (a, b) { return b.name.length - a.name.length; })[0];
+    if (V) { out.vid = V.id; T = T.split(String(V.name).toUpperCase()).join(' '); }
+    var dm = T.match(/\b(\d{1,2})[\/.\-](\d{1,2})(?:[\/.\-](\d{2,4}))?\b(?!\s*(?:L|LTR|H))/);
+    if (dm && +dm[1] <= 31 && +dm[2] <= 12) { var y = dm[3] ? (dm[3].length === 2 ? '20' + dm[3] : dm[3]) : String(new Date().getFullYear()); out.date = y + '-' + String(dm[2]).padStart(2, '0') + '-' + String(dm[1]).padStart(2, '0'); T = T.replace(dm[0], ' '); }
+    WA.forEach(function (w) { var m = T.match(w[1]); if (!m) return; out[w[0]] = String(m[1]).replace(/,/g, ''); T = T.replace(m[0], ' '); });
+    var o = readingsBefore(out.vid || vid, out.date || date || td()), last = {};
+    try { var e = TWEngLog.prevDay(out.vid || vid, out.date || date || td()); } catch (x) {}
+    [['phm', 'pHM', 30], ['shm', 'sHM', 30]].forEach(function (k) { if (out[k[0]] == null) return; var c = complete(o[k[1]], n(out[k[0]]), k[2]); if (c.from != null) notes.push(k[0].toUpperCase() + ' ' + c.from + ' → ' + num(c.v) + ' (yesterday ' + num(o[k[1]]) + ')'); out[k[0]] = String(c.v); });
+    [['dg1', 'dgPr'], ['dg2', 'dgSr']].forEach(function (k) { if (out[k[0]] == null) return; var pv = 0; try { var D = daysOf(out.vid || vid, addDs(out.date || date || td(), -60), addDs(out.date || date || td(), -1)); D.forEach(function (d) { (DB.hsd[d.key].trips || []).forEach(function (t) { var x = n((t.dg || {})[k[0] === 'dg1' ? 'pr' : 'sr']); if (x) pv = x; }); }); } catch (x) {} var c = complete(pv, n(out[k[0]]), 30); if (c.from != null) notes.push(k[0].toUpperCase() + ' ' + c.from + ' → ' + num(c.v)); out[k[0]] = String(c.v); });
+    if (out.hrs) out.hrs = out.hrs.replace('.', ':'); if (out.dgh) out.dgh = out.dgh.replace('.', ':');
+    out.notes = notes; return out;
+  };
+  function addDs(d, k) { return new Date(new Date(d + 'T00:00:00').getTime() + k * 864e5).toISOString().slice(0, 10); }
+  window.twQdPaste = function (txt) {
+    var cur = qd(), P = twQdParse(txt, cur.vid, cur.date), got = [], note = $i('qd-wan');
+    if (P.vid && $i('qd-v')) { $i('qd-v').value = P.vid; got.push('tug'); }
+    if (P.date && $i('qd-d')) { $i('qd-d').value = P.date; got.push('date ' + fd(P.date)); }
+    ['phm', 'shm', 'prpm', 'srpm', 'dg1', 'dg2', 'main', 'dg', 'dgh', 'recv', 'given', 'close', 'hrs'].forEach(function (k) { if (P[k] == null) return; var el = $i('qd-' + k); if (el) { el.value = P[k]; got.push(k.toUpperCase() + ' ' + P[k]); } });
+    if (note) note.innerHTML = txt.trim() ? (got.length ? '✓ Read: ' + E(got.join(' · ')) + (P.notes.length ? '<br>🔢 ' + E(P.notes.join(' · ')) : '') : '<span class="fl-w">Could not read it — write it like “PHM 133 STBD 235 MAIN 150 DG 22”</span>') : 'Short readings are fine: the last digits of a meter are completed from yesterday’s reading.';
+    qdCalc();
+  };
+
+  function qd() { var g = function (k) { var e = $i('qd-' + k); return e ? e.value.trim() : ''; }; return { vid: g('v'), date: g('d'), loc: g('loc'), dg1: g('dg1'), dg2: g('dg2'), phm: g('phm'), shm: g('shm'), prpm: g('prpm'), srpm: g('srpm'), main: g('main'), dg: g('dg'), dgh: g('dgh'), recv: g('recv'), given: g('given'), gto: g('gto'), close: g('close'), hrs: g('hrs') }; }
   function qdCalc() {
     var q = qd(), o = readingsBefore(q.vid, q.date), out = [], box = $i('qd-calc'); if (!box) return;
     var ph = has(q.phm) && o.pHM ? n(q.phm) - o.pHM : null, sh = has(q.shm) && o.sHM ? n(q.shm) - o.sHM : null, pr = has(q.prpm) && o.pRPM ? n(q.prpm) - o.pRPM : null, sr = has(q.srpm) && o.sRPM ? n(q.srpm) - o.sRPM : null;
@@ -232,13 +277,14 @@
     if (!has(q.main) && !has(q.dg) && !has(q.phm) && !has(q.recv)) return uiAlert('Fill at least the meters or the litres.');
     var hrs = q.hrs || (c.meterH != null && c.meterH >= 0 ? hmT(c.meterH) : '');
     var Ent = { vesselName: v.name, vid: v.id, date: q.date, location: q.loc, status: q.loc ? '' : (has(q.main) ? 'WORKING' : 'NO MOVEMENT'), purpose: '', assisted: '', route: '', mePeriods: [], dgPeriods: [], meTotalTyped: hrs || '0:00', pdgTyped: q.dgh || undefined,
-      mePr: n(q.phm) || 0, meSr: n(q.shm) || 0, dgPr: 0, dgSr: 0, meCons: n(q.main), dgCons: n(q.dg), open: c.open != null ? c.open : null, recv: n(q.recv), close: has(q.close) ? n(q.close) : (c.close != null ? c.close : null),
+      mePr: n(q.phm) || 0, meSr: n(q.shm) || 0, dgPr: n(q.dg1) || 0, dgSr: n(q.dg2) || 0, meCons: n(q.main), dgCons: n(q.dg), open: c.open != null ? c.open : null, recv: n(q.recv), close: has(q.close) ? n(q.close) : (c.close != null ? c.close : null),
       xferOut: has(q.given) ? [{ to: q.gto || 'Other', qty: n(q.given) }] : [], raw: 'Quick day entry', src: 'quick', remarks: 'Quick day entry', warnings: [] };
     try { TWEngLog.finish(Ent); TWEngLog.save([Ent]); } catch (e) { return uiAlert('Could not save: ' + e.message); }
     var e = (DB.hsd || {})[q.date + '_' + q.vid], t = e && e.trips && e.trips[e.trips.length - 1];
     if (t) { t.me = t.me || {}; if (has(q.prpm)) t.me.prpm = n(q.prpm); if (has(q.srpm)) t.me.srpm = n(q.srpm); }
     try { saveDB(); TWSync.syncNow(['hsd']); } catch (x) {}
     try { audit('⚡ Quick day: ' + v.name + ' ' + fd(q.date) + ' — main ' + n(q.main) + ' L, DG ' + n(q.dg) + ' L', 'var(--accent)'); } catch (x) {}
+    try { localStorage.setItem('tw_qd_v_' + ((window.CU && CU.username) || ''), q.vid); } catch (x) {}
     $i('tw-qd').remove(); toast('⚡ ' + v.name + ' ' + fd(q.date) + ' saved', 'var(--ok)');
     if ($i('p-' + PG) && $i('p-' + PG).classList.contains('on')) { S.vid = q.vid; S.month = ym(q.date); twRenderFuelLedger(); }
   };
