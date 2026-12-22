@@ -39,9 +39,20 @@
       ]
     },
     {
-      "name": "Daily fuel log",
-      "short_name": "Fuel log",
-      "url": "/?go=fuel-log",
+      "name": "Oil changed",
+      "short_name": "Oil changed",
+      "url": "/?do=oil",
+      "icons": [
+        {
+          "src": "/icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Used on board",
+      "short_name": "Used on board",
+      "url": "/?do=use",
       "icons": [
         {
           "src": "/icons/icon-192.png",
@@ -61,9 +72,64 @@
       ]
     },
     {
-      "name": "Tide table",
-      "short_name": "Tides",
-      "url": "/?go=tides",
+      "name": "Daily tug report",
+      "short_name": "Daily report",
+      "url": "/?go=daily-report",
+      "icons": [
+        {
+          "src": "/icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Fuel watch",
+      "short_name": "Fuel watch",
+      "url": "/?go=fuel-watch",
+      "icons": [
+        {
+          "src": "/icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Diesel filter check",
+      "short_name": "Filter check",
+      "url": "/?do=ffc",
+      "icons": [
+        {
+          "src": "/icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Tug calendar",
+      "short_name": "Calendar",
+      "url": "/?go=tug-calendar",
+      "icons": [
+        {
+          "src": "/icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "On-board stores",
+      "short_name": "Stores",
+      "url": "/?go=onboard-stores",
+      "icons": [
+        {
+          "src": "/icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Daily fuel log",
+      "short_name": "Fuel log",
+      "url": "/?go=fuel-log",
       "icons": [
         {
           "src": "/icons/icon-192.png",
@@ -75,6 +141,17 @@
       "name": "HSD / Fuel",
       "short_name": "HSD",
       "url": "/?go=fuel",
+      "icons": [
+        {
+          "src": "/icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Tide table",
+      "short_name": "Tides",
+      "url": "/?go=tides",
       "icons": [
         {
           "src": "/icons/icon-192.png",

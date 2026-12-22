@@ -48,8 +48,9 @@ window.addEventListener('popstate', function(e) {
   }
 });
 
-// 2. Android Pull-To-Refresh Gesture
+// 2. Android Pull-To-Refresh Gesture — replaced in 9.99.1 by the one in 03-99zb-motion.js
 (function() {
+  if (true) return;
   var touchStartY = 0;
   var touchEndY = 0;
   var refreshBanner = null;
@@ -823,7 +824,7 @@ window.openManualJSONInputModal = openManualJSONInputModal;
    Web: tells PCs left open for days that a new version is live (reload).
    Android/iOS app: tells the phone a newer app build is available.
 ══════════════════════════════════════════════════════════════ */
-var TW_APP_VERSION = '9.99.0';
+var TW_APP_VERSION = '9.99.1';
 window.TW_APP_VERSION = TW_APP_VERSION;
 function twIsNativeApp() { try { return !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()); } catch(e) { return false; } }
 function twVerNum(v) { return String(v || '0').split('.').map(function(x){ return parseInt(x, 10) || 0; }).reduce(function(a, n){ return a * 1000 + n; }, 0); }

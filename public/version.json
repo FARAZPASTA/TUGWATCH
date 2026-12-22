@@ -1,6 +1,6 @@
 {
-  "version": "9.99.0",
+  "version": "9.99.1",
   "minVersion": "9.98.0",
-  "notes": "Oil change every 350 h (D.G 400 h) with kit and diesel filter checks; on-board stores (confirm deliveries, record use); Fuel watch, monthly diesel report, tug calendar, duplicates; Quick day reads WhatsApp readings.",
+  "notes": "Phone feel: buttons react to touch, forms slide up and close with a swipe down, \u2713 on save, swipe between tabs, pull down to refresh, pages slide in, new overdue items pulse once. More home-screen shortcuts.",
   "apk": "https://github.com/FARAZPASTA/TUGWATCH/releases/latest"
 }
