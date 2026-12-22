@@ -142,7 +142,7 @@ function twBulkPaste(e) {
   var d = TW_BULK[window.__twBulkKind];
   /* a header row copied with the data: map columns by name */
   var map = null;
-  if (ci === 1 && lines.length > 1 && twBulkHeaderMap(lines[0], d)) { map = twBulkHeaderMap(lines[0], d); lines = lines.slice(1); }
+  if (ci === 1 && lines.length > 1 && twBulkHeaderMap(lines[0], d, lines.slice(1))) { map = twBulkHeaderMap(lines[0], d, lines.slice(1)); twBulkShowMap(twBulkMapText(map, lines[0], d)); lines = lines.slice(1); }
   var need = ri + lines.length - tb.children.length; if (need > 0) twBulkAddRows(need + 3);
   lines.forEach(function (cells, li) {
     var row = tb.children[ri + li];
@@ -151,18 +151,41 @@ function twBulkPaste(e) {
   });
   twBulkCheck(false);
 }
-/* header row → {key: column index}; null when it does not look like a header */
-function twBulkHeaderMap(hdr, d) {
-  var map = {}, hits = 0;
+/* header row → {key: column index}; null when it does not look like a header.
+   9.98.4: scored, not first-come — exact heading wins over a word inside a heading, and the
+   values under a heading must fit (a quantity column must hold numbers, “Unit / UOM / Ltr”
+   columns are never taken as the quantity, a grade column is not a column of numbers). */
+function twBulkHeaderMap(hdr, d, sample) {
+  var H = hdr.map(function (h) { return String(h == null ? '' : h).toLowerCase().replace(/[^a-z0-9₹ ]/g, ' ').replace(/\s+/g, ' ').trim(); });
+  sample = (sample || []).slice(0, 25);
+  var numShare = function (j) { var a = 0, b = 0; sample.forEach(function (r) { var v = r && r[j]; if (v === '' || v == null) return; b++; if (typeof v === 'number' || /^[\s₹]*-?[\d,]+(\.\d+)?\s*(l|ltr|ltrs|litres?|liters?)?\s*$/i.test(String(v))) a++; }); return b ? a / b : -1; };
+  var cand = [];
   d.cols.forEach(function (c) {
-    for (var j = 0; j < hdr.length; j++) {
-      var h = String(hdr[j] == null ? '' : hdr[j]).toLowerCase().trim(); if (!h) continue;
-      if (Object.keys(map).some(function (k) { return map[k] === j; })) continue;
-      if (h === c.l.toLowerCase() || c.alias.some(function (a) { return h.indexOf(a) !== -1; })) { map[c.k] = j; hits++; break; }
-    }
+    H.forEach(function (h, j) {
+      if (!h) return; var words = h.split(' '), sc = 0, lab = c.l.toLowerCase().replace(/[^a-z0-9₹ ]/g, ' ').replace(/\s+/g, ' ').trim();
+      if (h === lab || h === c.k.toLowerCase()) sc = 100;
+      else if (c.alias.some(function (a) { return h === a; })) sc = 90;
+      else if (c.alias.some(function (a) { return words[0] === a || words.indexOf(a) >= 0; })) sc = 70;
+      else if (c.alias.some(function (a) { return h.indexOf(a) !== -1; })) sc = 45;
+      if (!sc) return;
+      var isUnit = /\b(unit|uom|u o m|units)\b/.test(h) || /^(l|ltr|ltrs|litres?|liters?)$/.test(h);
+      if (c.k === 'qty' && isUnit) return;
+      if (c.k === 'qty' && /\b(qty|quantity)\b/.test(h)) sc += 25;
+      if (c.k === 'grade' && /\b(qty|quantity|ltr|litre|liter|amount|rate|price)\b/.test(h)) sc -= 60;
+      if ((c.k === 'rate' || c.k === 'gst') && /\b(qty|quantity)\b/.test(h)) sc -= 60;
+      if (c.k === 'receiptNo' && /\b(remark|note s|comment)\b/.test(h) && !/\b(dn|bdn|receipt)\b/.test(h)) sc -= 40;
+      var ns = numShare(j);
+      if (c.type === 'num' && ns >= 0) sc += ns >= 0.8 ? 15 : ns < 0.3 ? -70 : 0;
+      if ((c.k === 'grade' || c.k === 'supplier' || c.k === 'vessel') && ns >= 0.8) sc -= 70;
+      if (sc > 20) cand.push({ k: c.k, j: j, sc: sc });
+    });
   });
+  cand.sort(function (a, b) { return b.sc - a.sc; });
+  var map = {}, used = {}, hits = 0;
+  cand.forEach(function (x) { if (map[x.k] != null || used[x.j]) return; map[x.k] = x.j; used[x.j] = 1; hits++; });
   return hits >= 2 ? map : null;
 }
+function twBulkMapText(map, hdr, d) { return d.cols.filter(function (c) { return map[c.k] != null; }).map(function (c) { return c.l.replace(/\s*\*$/, '') + ' ← “' + String(hdr[map[c.k]] || '').trim() + '”'; }).join(' · '); }
 function twBulkRead() {
   var out = [];
   document.querySelectorAll('#tw-bulk-grid tbody tr').forEach(function (tr) {
@@ -184,7 +207,7 @@ function twBulkCheck(loud) {
       var v = raw[c.k];
       if (!v) { if (c.def) v = c.def; else if (c.req) { flag(c.k, c.l + ' is required'); return; } else return; }
       if (c.type === 'date') { var dt = twParseDate(v); if (!dt) return flag(c.k, 'Not a date — use dd-mm-yyyy'); if (dt > today()) return flag(c.k, 'Date is in the future'); r[c.k] = dt; }
-      else if (c.type === 'num') { var n = twParseNum(v); if (isNaN(n) || n < 0) return flag(c.k, 'Not a number'); if (c.k === 'hrs' && n > 24) return flag(c.k, 'More than 24 hours in one day'); r[c.k] = n; }
+      else if (c.type === 'num') { var n = twParseNum(String(v).replace(/\s*(l|ltr|ltrs|litres?|liters?|kl)\.?\s*$/i, '').replace(/^₹\s*/, '')); if (isNaN(n) || n < 0) return flag(c.k, 'Not a number'); if (c.k === 'hrs' && n > 24) return flag(c.k, 'More than 24 hours in one day'); r[c.k] = n; }
       else if (c.type === 'vessel') { var id = twMatchVessel(v, d.shore); if (!id) return flag(c.k, 'No vessel called "' + v + '" — pick from the list'); r[c.k] = id; }
       else r[c.k] = v;
     });
@@ -203,10 +226,18 @@ function twBulkCheck(loud) {
   if (loud) toast(bad ? bad + ' row(s) need fixing — see the red cells' : ok.length + ' row(s) look good ✓', bad ? 'var(--warn)' : 'var(--ok)');
   return { ok: ok, bad: bad };
 }
+/* what is wrong, counted — shown instead of a bare “every row has a problem” */
+function twBulkWhy() {
+  var cnt = {}, d = TW_BULK[window.__twBulkKind] || { cols: [] }, lab = {}; d.cols.forEach(function (c) { lab[c.k] = c.l; });
+  document.querySelectorAll('#tw-bulk-grid input[data-k]').forEach(function (i) { if (!i.title) return; var k = lab[i.dataset.k] + ': ' + i.title.replace(/"[^"]*"/, '“…”') + (i.value && i.title === 'Not a number' ? ' (it says “' + i.value.slice(0, 15) + '”)' : ''); cnt[k] = (cnt[k] || 0) + 1; });
+  var top = Object.keys(cnt).sort(function (a, b) { return cnt[b] - cnt[a]; }).slice(0, 4);
+  return top.length ? '\n\nMost common:\n' + top.map(function (k) { return '• ' + k + ' — ' + cnt[k] + ' row(s)'; }).join('\n') + (top.some(function (k) { return /Qty|Grade|Rate/.test(k) && /number/.test(k); }) ? '\n\nIf the columns look shifted, use “Clear grid” and import again — the columns are now matched by their headings.' : '') : '';
+}
+function twBulkShowMap(txt) { var st = document.getElementById('tw-bulk-map'); if (!st) { var s0 = document.getElementById('tw-bulk-status'); if (!s0) return; st = document.createElement('div'); st.id = 'tw-bulk-map'; st.style.cssText = 'font-size:11.5px;color:var(--t3);margin:4px 0;width:100%'; s0.parentNode.insertBefore(st, s0.nextSibling); } st.textContent = 'Columns read from your file: ' + txt; }
 function twBulkSave() {
   var kind = window.__twBulkKind, d = TW_BULK[kind]; if (!d) return;
   var res = twBulkCheck(false);
-  if (!res.ok.length) { uiAlert(res.bad ? 'Every row has a problem — fix the red cells first (point at a cell to see what is wrong).' : 'Nothing to save yet — type or paste some rows.'); return; }
+  if (!res.ok.length) { uiAlert(res.bad ? 'Every row has a problem — fix the red cells first.' + twBulkWhy() : 'Nothing to save yet — type or paste some rows.'); return; }
   if (res.bad && !confirm(res.ok.length + ' row(s) are fine and will be saved.\n' + res.bad + ' row(s) have problems and will stay in the grid for you to fix.\n\nSave the good rows now?')) return;
   var list = twBkList(d.col), recs = res.ok.map(function (r) { return d.build(r); });
   recs.forEach(function (r) { list.push(r); });
@@ -238,7 +269,8 @@ function twBulkImport(inp) {
       var wb = XLSX.read(new Uint8Array(rd.result), { type: 'array', cellDates: true });
       var ws = wb.Sheets[wb.SheetNames[0]], aoa = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: '' });
       var hi = -1, map = null;
-      for (var i = 0; i < Math.min(aoa.length, 15); i++) { map = twBulkHeaderMap(aoa[i], d); if (map) { hi = i; break; } }
+      for (var i = 0; i < Math.min(aoa.length, 15); i++) { map = twBulkHeaderMap(aoa[i], d, aoa.slice(i + 1, i + 26)); if (map) { hi = i; break; } }
+      if (map) twBulkShowMap(twBulkMapText(map, aoa[hi], d));
       if (!map) { uiAlert('Could not find the column headings in this file. Download the Excel template, copy your rows into it, and import that.'); return; }
       var rows = aoa.slice(hi + 1).filter(function (r) { return r.some(function (c) { return String(c).trim() !== ''; }); }).map(function (r) {
         var o = {}; d.cols.forEach(function (c) { var j = map[c.k]; if (j == null) return; var v = r[j];

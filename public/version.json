@@ -1,5 +1,5 @@
 {
-  "version": "9.98.3",
+  "version": "9.98.4",
   "minVersion": "9.98.0",
   "notes": "Faster: one cloud listener per list and less work every second (fixes slow / stuck screens). Alerts now count only real expiries. Tidier alerts on phones. Screen size setting for big screens.",
   "apk": "https://github.com/FARAZPASTA/TUGWATCH/releases/latest"
