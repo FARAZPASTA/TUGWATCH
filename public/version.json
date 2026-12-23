@@ -1,6 +1,6 @@
 {
-  "version": "9.99.6",
+  "version": "9.99.7",
   "minVersion": "9.98.0",
-  "notes": "Anomaly Report corrected: right vessel when clicked, fix buttons, suggestions and correction marks, multi-trip days, given-out diesel, tank capacity and port/stbd D.G capacities. Running hours fill in from start\u2013stop times when correcting old records.",
+  "notes": "Trip Register: defendering trips linked to their STS, advance (planned) trips that fill themselves from the HSD log, and HSD-log jobs missing from the register listed so no billing trip is lost.",
   "apk": "https://github.com/FARAZPASTA/TUGWATCH/releases/latest"
 }
