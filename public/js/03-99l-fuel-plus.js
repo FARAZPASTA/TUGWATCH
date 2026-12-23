@@ -92,10 +92,16 @@
   }
 
   /* ═════════════ 13 · bunker reconciliation ═════════════ */
-  function recvDays(vid) {
-    var out = {};
-    Object.keys(H()).forEach(function (k) { var e = H()[k]; if (!e || e.vessel !== vid || !e.date) return; var r = (e.trips || []).reduce(function (a, t) { return a + num(t && t.hsd && t.hsd.recv); }, 0); if (r > 0) out[e.date] = (out[e.date] || 0) + r; });
-    return out;
+  var RDC = { k: '', t: 0, m: null };
+  function recvDays(vid) {   /* 9.99.2: worked out once for every tug, then reused (it was redone for every bunker receipt) */
+    var key = (window.__twDataRev || 0);
+    if (!RDC.m || RDC.k !== key || RDC.h !== DB.hsd || Date.now() - RDC.t > 60000) {
+      var ks = Object.keys(H());
+      var M = {};
+      var h = H(); ks.forEach(function (k) { var e = h[k]; if (!e || !e.vessel || !e.date || !e.trips) return; var r = 0, T = e.trips; for (var i = 0; i < T.length; i++) { var x = T[i] && T[i].hsd && T[i].hsd.recv; if (x) r += typeof x === 'number' ? x : num(x); } if (r > 0) { var o = M[e.vessel] = M[e.vessel] || {}; o[e.date] = (o[e.date] || 0) + r; } });
+      RDC = { k: key, t: Date.now(), m: M, h: DB.hsd };
+    }
+    return Object.assign({}, RDC.m[vid] || {});
   }
   function paidFor(br) {
     var tot = num(br.total) + num(br.gst), hit = null;

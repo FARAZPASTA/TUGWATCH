@@ -16,16 +16,31 @@
   var addD = function (d, n) { return new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10); };
 
   /* normal L/hour for a vessel: set by Master/Admin, otherwise the median of its own last 90 days */
-  function norm(vid) {
+  var NC = { k: '', t: 0, v: {} };
+  function norm(vid) {   /* 9.99.2: remembered until the fuel log changes */
+    var k = (window.__twDataRev || 0) + '|' + (DB.hsd === NC.h);
+    if (NC.k !== k || Date.now() - NC.t > 60000) NC = { k: (window.__twDataRev || 0) + '|true', t: Date.now(), v: {}, h: DB.hsd };
+    var set = JSON.stringify(((DB.masterConfig || {}).fuelNorms || {})[vid] || {}), c = NC.v[vid];
+    if (c && c.set === set) return c.r;
+    var r = norm0(vid); NC.v[vid] = { set: set, r: r }; return r;
+  }
+  function norm0(vid) {
     var set = ((DB.masterConfig || {}).fuelNorms || {})[vid] || {};
     var me = [], dg = [], cut = addD(today(), -90);
-    Object.keys(H()).forEach(function (k) {
-      var e = H()[k]; if (!e || e.vessel !== vid || !e.date || e.date < cut) return;
-      trips(e).forEach(function (t) {
-        var mh = twHrs(t.me && t.me.hrs), mc = +((t.me || {}).cons) || 0, dh = twHrs(t.dg && t.dg.hrs), dc = +((t.dg || {}).cons) || 0;
-        if (mh >= 0.5 && mc > 0) me.push(mc / mh); if (dh >= 0.5 && dc > 0) dg.push(dc / dh);
+    if (!NC.raw) {   /* one pass over the fuel log for every tug */
+      var R = {}, h = H();
+      Object.keys(h).forEach(function (k) {
+        var e = h[k]; if (!e || !e.vessel || !e.date || e.date < cut) return;
+        var o = R[e.vessel] = R[e.vessel] || { me: [], dg: [] };
+        trips(e).forEach(function (t) {
+          var mc = +((t.me || {}).cons) || 0, dc = +((t.dg || {}).cons) || 0;
+          if (mc > 0) { var mh = twHrs(t.me && t.me.hrs); if (mh >= 0.5) o.me.push(mc / mh); }
+          if (dc > 0) { var dh = twHrs(t.dg && t.dg.hrs); if (dh >= 0.5) o.dg.push(dc / dh); }
+        });
       });
-    });
+      NC.raw = R;
+    }
+    var rw = NC.raw[vid] || { me: [], dg: [] }; me = rw.me; dg = rw.dg;
     return { me: +set.me || (me.length >= 3 ? r1(med(me)) : 0), dg: +set.dg || (dg.length >= 3 ? r1(med(dg)) : 0), meN: me.length, dgN: dg.length, meSet: !!+set.me, dgSet: !!+set.dg };
   }
   /* problems with one day's figures */

@@ -8,7 +8,7 @@
 (function (root) {
   'use strict';
   var arr = function (v) { return (Array.isArray(v) ? v : v && typeof v === 'object' ? Object.keys(v).map(function (k) { return v[k]; }) : []).filter(Boolean); };
-  var num = function (x) { if (x === '' || x == null) return null; var n = +String(x).replace(/,/g, ''); return isFinite(n) ? n : null; };
+  var num = function (x) { if (x === '' || x == null) return null; if (typeof x === 'number') return isFinite(x) ? x : null; var n = +String(x).replace(/,/g, ''); return isFinite(n) ? n : null; };
   var mins = function (h) { if (h == null || h === '') return 0; var s = String(h), m = s.match(/^(\d+)[:.](\d{1,2})$/); if (m) return +m[1] * 60 + +m[2]; var n = +s; return isFinite(n) ? Math.round(n * 60) : 0; };
   var addD = function (d, n) { return new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10); };
   var gap = function (a, b) { return Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 864e5); };
@@ -19,7 +19,14 @@
     var me = num(t.me && t.me.cons) || 0, dg = num(t.dg && t.dg.cons) || 0;
     if (me || dg) return me + dg; return num(t.hsd && t.hsd.cons) || 0;
   }
+  /* 9.99.2: the day list is remembered until the fuel log changes (reports asked for it again for every tug and month) */
+  var DAYC = { h: null, r: -1, t: 0, v: null };
   function days(hsd) {
+    var rev = (typeof window !== 'undefined' && window.__twDataRev) || 0, now = Date.now();
+    if (DAYC.v && DAYC.h === hsd && DAYC.r === rev && now - DAYC.t < 60000) return DAYC.v;
+    var v = days0(hsd); DAYC = { h: hsd, r: rev, t: now, v: v }; return v;
+  }
+  function days0(hsd) {
     var by = {};
     Object.keys(hsd || {}).forEach(function (k) {
       var e = hsd[k]; if (!e || !e.vessel || !e.date || !Array.isArray(e.trips)) return;

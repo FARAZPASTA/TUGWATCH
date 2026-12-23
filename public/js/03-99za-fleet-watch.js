@@ -56,8 +56,8 @@
   /* ═════════════ day lines with meter steps (shared by N1 / N3 / N6) ═════════════ */
   var DC = { t: 0, n: -1, v: {} };
   function allLines(vid) {
-    var ks = Object.keys(DB.hsd || {}).length, now = Date.now();
-    if (DC.n !== ks || now - DC.t > 5000) DC = { t: now, n: ks, v: {} };
+    var ks = (window.__twDataRev || 0), now = Date.now();
+    if (DC.n !== ks || DC.h !== DB.hsd || now - DC.t > 60000) DC = { t: now, n: ks, v: {}, h: DB.hsd };
     if (DC.v[vid]) return DC.v[vid];
     var F = FL(); if (!F) return [];
     var D = F.daysOf(vid, '1990-01-01', td()), prev = { pHM: null, sHM: null, close: null, date: '' }, out = [];
@@ -73,7 +73,7 @@
   }
   function lines(vid, from, to) { return allLines(vid).filter(function (d) { return d.date >= from && d.date <= to; }); }
   var RCN = { t: 0, v: null };
-  function recon() { var now = Date.now(); if (RCN.v && now - RCN.t < 5000) return RCN.v; var r = { rows: [], orphans: [] }; try { r = twBunkerReconData(); } catch (e) {} RCN = { t: now, v: r }; return r; }
+  function recon() { var now = Date.now(), k = (window.__twDataRev || 0); if (RCN.v && RCN.k === k && now - RCN.t < 60000) return RCN.v; var r = { rows: [], orphans: [] }; try { r = twBunkerReconData(); } catch (e) {} RCN = { t: now, k: k, v: r }; return r; }
   function orphansOf(vid, from, to) { try { return (recon().orphans || []).filter(function (o) { return o.vid === vid && o.d >= from && o.d <= to; }); } catch (e) { return []; } }
 
   /* ═════════════ N1 pilferage watch ═════════════ */
@@ -94,7 +94,7 @@
   }
   var WC = { t: 0, v: null };
   function watch(weeks) {
-    weeks = weeks || 8; var now = Date.now(); if (WC.v && WC.w === weeks && now - WC.t < 5000) return WC.v;
+    weeks = weeks || 8; var now = Date.now(), wk = (window.__twDataRev || 0); if (WC.v && WC.w === weeks && WC.k === wk && now - WC.t < 60000) return WC.v;
     var cur = mon(td()), out = {};
     active().forEach(function (v) {
       var W = []; for (var i = weeks + 11; i >= 0; i--) W.push(weekStats(v.id, addD(cur, -7 * i)));
@@ -113,7 +113,7 @@
         w.base = bh; w.score = Math.min(100, sc); w.why = why; return w;
       });
     });
-    WC = { t: now, w: weeks, v: out }; return out;
+    WC = { t: now, w: weeks, k: wk, v: out }; return out;
   }
   function lvl(s) { return s == null ? ['#94a3b8', '—'] : s >= 60 ? ['#dc2626', 'High'] : s >= 35 ? ['#ea580c', 'Watch'] : ['#16a34a', 'OK']; }
   window.twWatchWeek = function (vid, wk) {

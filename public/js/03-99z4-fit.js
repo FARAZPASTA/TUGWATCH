@@ -15,7 +15,7 @@
 
   /* ═════════════ 1 · alerts counted once, reused ═════════════ */
   var REV = 0, AC = { rev: -1, t: 0, v: null };
-  function bump() { REV++; }
+  function bump() { REV++; window.__twDataRev = (window.__twDataRev || 0) + 1; }
   (function () {
     var t = setInterval(function () {
       if (typeof window.twAlertItems !== 'function') return;
@@ -23,11 +23,12 @@
       var o = window.twAlertItems;
       var w = function () {
         var now = Date.now();
-        if (AC.v && AC.rev === REV && now - AC.t < 5000) return AC.v.slice();
+        if (AC.v && AC.rev === REV && now - AC.t < 15000) return AC.v.slice();
         var r = o.apply(this, arguments); AC = { rev: REV, t: now, v: r }; return r.slice();
       };
       w.__cached = 1; window.twAlertItems = w; try { twAlertItems = w; } catch (e) {}
-      ['saveDB', 'twLiveChanged', 'showPage', 'go'].forEach(function (fn) {
+      /* 9.99.2: only real data changes make the alerts count again (moving between pages no longer does — it froze big fleets) */
+      ['saveDB', 'twLiveChanged'].forEach(function (fn) {
         var f = window[fn]; if (typeof f !== 'function' || f.__alBump) return;
         var g = function () { bump(); return f.apply(this, arguments); }; Object.keys(f).forEach(function (k) { g[k] = f[k]; }); g.__alBump = 1;
         window[fn] = g; try { if (fn === 'saveDB') saveDB = g; else if (fn === 'twLiveChanged') twLiveChanged = g; else if (fn === 'showPage') showPage = g; else go = g; } catch (e) {}

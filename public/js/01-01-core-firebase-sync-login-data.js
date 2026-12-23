@@ -105,12 +105,34 @@ var n = id => num(id);
 var fmt = n  => Number(n||0).toLocaleString('en-IN');
 var initials = n  => (n||'?').split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2);
 
+/* 9.99.2: dates and numbers are formatted with one shared formatter and remembered —
+   building a new formatter for every cell made long lists slow */
+var __twDF = null, __twDC = new Map();
 function fmtDate(d) {
   if (!d) return '—';
-  if (/^\d{2}\/\d{2}\/\d{4}$/.test(d)) return d;
-  try { return new Date(d + (d.includes('T') ? '' : 'T00:00:00')).toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'}); }
-  catch(e) { return d; }
+  if (typeof d !== 'string') { try { d = String(d); } catch (e) { return '—'; } }
+  var c = __twDC.get(d); if (c !== undefined) return c;
+  var r;
+  if (/^\d{2}\/\d{2}\/\d{4}$/.test(d)) r = d;
+  else {
+    try { if (!__twDF) __twDF = new Intl.DateTimeFormat('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }); var x = new Date(d + (d.includes('T') ? '' : 'T00:00:00')); r = isNaN(x) ? 'Invalid Date' : __twDF.format(x); }
+    catch (e) { r = d; }
+  }
+  if (__twDC.size > 20000) __twDC.clear(); __twDC.set(d, r); return r;
 }
+(function () {
+  try {
+    var o = Number.prototype.toLocaleString, F = {};
+    Number.prototype.toLocaleString = function (loc, opt) {
+      if ((loc === 'en-IN' || loc === undefined) && (opt === undefined || (opt && typeof opt === 'object' && Object.keys(opt).length <= 2))) {
+        var k = (loc || '') + '|' + (opt ? JSON.stringify(opt) : ''), f = F[k];
+        if (!f) { try { f = F[k] = new Intl.NumberFormat(loc, opt); } catch (e) { return o.call(this, loc, opt); } }
+        return f.format(this);
+      }
+      return o.call(this, loc, opt);
+    };
+  } catch (e) {}
+})();
 
 /* ══════════════════════════════════════════════════════════
    ADVANCED SMART MARITIME DATE INPUT & AUTO-JUMP (DD/MM/YYYY)

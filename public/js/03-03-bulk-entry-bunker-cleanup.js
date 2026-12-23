@@ -38,7 +38,7 @@ var TW_BULK = {
     title: '⛽ Bulk entry — Bunker receipts', col: 'bunkerReceipts', shore: true,
     help: 'One row per bunker receipt. Copy rows from Excel and paste into the first cell (Ctrl+V), or import an Excel / CSV file. Vessel can be the vessel name or its Official No.',
     cols: [
-      { k: 'date', l: 'Date', req: true, type: 'date', w: 110, alias: ['date', 'dt', 'delivery date'] },
+      { k: 'date', l: 'Date', req: true, type: 'date', w: 128, alias: ['date', 'dt', 'delivery date'] },
       { k: 'vessel', l: 'Vessel', req: true, type: 'vessel', w: 150, alias: ['vessel', 'tug', 'boat', 'ship'] },
       { k: 'receiptNo', l: 'Receipt / DN No.', w: 110, alias: ['receipt', 'dn', 'bdn', 'note', 'voucher'] },
       { k: 'supplier', l: 'Supplier', req: true, w: 150, vendor: true, alias: ['supplier', 'vendor', 'party'] },
@@ -101,7 +101,7 @@ function twBulkEntry(kind) {
     + '<label class="btn btn-outline btn-sm" style="cursor:pointer">📂 Import Excel / CSV<input type="file" id="tw-bulk-file" accept=".xlsx,.xls,.csv" style="display:none" onchange="twBulkImport(this)"></label>'
     + '<button class="btn btn-outline btn-sm" onclick="twBulkAddRows(10)">＋ 10 rows</button>'
     + '<button class="btn btn-ghost btn-sm" onclick="if(confirm(\'Clear all rows in this grid?\'))twBulkFill([])">Clear grid</button>'
-    + '<button class="btn btn-ghost btn-sm" id="tw-bulk-only" onclick="twBulkOnlyBad()" title="Hide the rows that are fine">⚠ Only problem rows</button><button class="btn btn-ghost btn-sm" onclick="twBulkNextBad()" title="Jump to the next red cell">→ Next problem</button><button class="btn btn-ghost btn-sm" onclick="twBulkHistory(\'' + kind + '\')">📜 Earlier imports</button>'
+    + '<button class="btn btn-ghost btn-sm" id="tw-bulk-only" onclick="twBulkOnlyBad()" title="Hide the rows that are fine">⚠ Only problem rows</button><button class="btn btn-ghost btn-sm" onclick="twBulkNextBad()" title="Jump to the next red cell">→ Next problem</button><button class="btn btn-ghost btn-sm" onclick="twBulkFixCols(false)" title="Numbers in the wrong column? Put every column where its content belongs">🔀 Fix shifted columns</button><button class="btn btn-ghost btn-sm" onclick="twBulkHistory(\'' + kind + '\')">📜 Earlier imports</button>'
     + '<span style="flex:1"></span><span id="tw-bulk-status" style="font-size:12px;align-self:center"></span></div>'
     + '<datalist id="tw-bulk-vessels">' + vnames + '</datalist>'
     + '<datalist id="tw-bulk-vendors">' + twBulkVendorNames().map(function (x) { return '<option value="' + twEsc(x) + '">'; }).join('') + '</datalist>'
@@ -152,7 +152,7 @@ function twBulkPaste(e) {
     if (map) { d.cols.forEach(function (c) { var j = map[c.k]; if (j != null) { var inp = row.querySelector('input[data-k="' + c.k + '"]'); if (inp) inp.value = (cells[j] || '').trim(); } }); }
     else cells.forEach(function (v, j) { var cell = row.children[ci + j]; var inp = cell && cell.querySelector('input'); if (inp) inp.value = v.trim(); });
   });
-  twBulkCheck(false);
+  if (!map && lines.length && lines[0].length >= 3) twBulkFixCols(true); else twBulkCheck(false);
 }
 /* header row → {key: column index}; null when it does not look like a header.
    9.98.4: scored, not first-come — exact heading wins over a word inside a heading, and the
@@ -202,10 +202,10 @@ function twBulkRead() {
 function twBulkCheck(loud) {
   var d = TW_BULK[window.__twBulkKind]; if (!d) return { ok: [], bad: 0 };
   var rows = twBulkRead(), existing = twBulkExisting(window.__twBulkKind), inGrid = {}, ok = [], bad = 0;
-  document.querySelectorAll('#tw-bulk-grid input').forEach(function (i) { i.style.background = ''; i.title = ''; delete i.dataset.sug; });
+  document.querySelectorAll('#tw-bulk-grid input').forEach(function (i) { i.style.background = ''; i.title = ''; delete i.dataset.sug; delete i.dataset.err; i.classList.remove('tw-bk-bad', 'tw-bk-sug'); var c = i.closest('td'); if (c) c.classList.remove('tw-bk-bad', 'tw-bk-sug'); });
   rows.forEach(function (raw) {
     var r = {}, probs = 0;
-    var flag = function (k, msg) { var i = raw._tr.querySelector('input[data-k="' + k + '"]'); if (i) { i.style.background = 'rgba(250,62,62,.16)'; i.title = msg; } probs++; };
+    var why = [], flag = function (k, msg) { var i = raw._tr.querySelector('input[data-k="' + k + '"]'); if (i) { i.title = msg; i.dataset.err = msg; i.classList.add('tw-bk-bad'); var c = i.closest('td'); if (c) c.classList.add('tw-bk-bad'); } var cl = d.cols.filter(function (x) { return x.k === k; })[0]; why.push((cl ? cl.l.replace(/\s*\(.*\)$/, '') : k) + ': ' + msg + (i && i.value && !/required/.test(msg) && msg.indexOf(i.value) < 0 ? ' (it says “' + i.value.slice(0, 24) + '”)' : '')); probs++; };
     d.cols.forEach(function (c) {
       var v = raw[c.k];
       if (!v) { if (c.def) v = c.def; else if (c.req) { flag(c.k, c.l + ' is required'); return; } else return; }
@@ -223,10 +223,13 @@ function twBulkCheck(loud) {
       if (key) inGrid[key] = 1;
     }
     if (probs) bad++; else { r._tr = raw._tr; ok.push(r); }
-    d.cols.forEach(function (c) { if (!c.vendor || !raw[c.k]) return; var sug = twBulkSpell(raw[c.k]); if (sug) { var i = raw._tr.querySelector('input[data-k="' + c.k + '"]'); if (i) { i.style.background = 'rgba(245,158,11,.22)'; i.title = 'Did you mean “' + sug + '”? (click the ✎ button below the grid to fix all)'; i.dataset.sug = sug; } } });
+    twBulkWhyCell(raw._tr, why);
+    d.cols.forEach(function (c) { if (!c.vendor || !raw[c.k]) return; var sug = twBulkSpell(raw[c.k]); if (sug) { var i = raw._tr.querySelector('input[data-k="' + c.k + '"]'); if (i) { i.classList.add('tw-bk-sug'); if (i.closest('td')) i.closest('td').classList.add('tw-bk-sug'); i.title = 'Did you mean “' + sug + '”? (click the ✎ button below the grid to fix all)'; i.dataset.sug = sug; } } });
   });
+  document.querySelectorAll('#tw-bulk-grid tbody tr').forEach(function (tr) { if (rows.every(function (r) { return r._tr !== tr; })) twBulkWhyCell(tr, []); });
+  twBulkUnknownNames(rows, d);
   var st = document.getElementById('tw-bulk-status');
-  if (st) st.innerHTML = rows.length ? ('<b style="color:var(--ok)">' + ok.length + ' ready</b>' + (bad ? ' · <b style="color:var(--err)">' + bad + ' with problems</b> (point at a red cell to see why)' : '')) : '<span style="color:var(--t3)">No rows yet</span>';
+  if (st) st.innerHTML = rows.length ? ('<b style="color:var(--ok)">' + ok.length + ' ready</b>' + (bad ? ' · <b style="color:var(--err)">' + bad + ' with problems</b> (the reason is in the red “Problem” column at the end of each row)' : '')) : '<span style="color:var(--t3)">No rows yet</span>';
   if (loud) toast(bad ? bad + ' row(s) need fixing — see the red cells' : ok.length + ' row(s) look good ✓', bad ? 'var(--warn)' : 'var(--ok)');
   var ns = document.querySelectorAll('#tw-bulk-grid input[data-sug]').length, sb = document.getElementById('tw-bulk-spell');
   if (st) { if (!sb && ns) { st.insertAdjacentHTML('afterend', '<button class="btn btn-outline btn-sm" id="tw-bulk-spell" style="margin-left:6px" onclick="twBulkFixSpell()"></button>'); sb = document.getElementById('tw-bulk-spell'); } if (sb) { sb.style.display = ns ? '' : 'none'; sb.textContent = '✎ Fix ' + ns + ' name spelling(s)'; } }
@@ -240,11 +243,11 @@ function twBulkWhy() {
   var top = Object.keys(cnt).sort(function (a, b) { return cnt[b] - cnt[a]; }).slice(0, 4);
   return top.length ? '\n\nMost common:\n' + top.map(function (k) { return '• ' + k + ' — ' + cnt[k] + ' row(s)'; }).join('\n') + (top.some(function (k) { return /Qty|Grade|Rate/.test(k) && /number/.test(k); }) ? '\n\nIf the columns look shifted, use “Clear grid” and import again — the columns are now matched by their headings.' : '') : '';
 }
-function twBulkShowMap(txt) { var st = document.getElementById('tw-bulk-map'); if (!st) { var s0 = document.getElementById('tw-bulk-status'); if (!s0) return; st = document.createElement('div'); st.id = 'tw-bulk-map'; st.style.cssText = 'font-size:11.5px;color:var(--t3);margin:4px 0;width:100%'; s0.parentNode.insertBefore(st, s0.nextSibling); } st.textContent = 'Columns read from your file: ' + txt; }
+function twBulkShowMap(txt) { var st = document.getElementById('tw-bulk-map'); if (!st) { var s0 = document.getElementById('tw-bulk-status'); if (!s0) return; st = document.createElement('div'); st.id = 'tw-bulk-map'; st.style.cssText = 'font-size:11.5px;color:var(--t3);margin:4px 0;width:100%'; s0.parentNode.insertBefore(st, s0.nextSibling); } if (/^🔀/.test(txt)) { st.innerHTML = txt; st.style.color = '#b45309'; st.style.fontWeight = '700'; } else { st.textContent = 'Columns read from your file: ' + txt; st.style.color = 'var(--t3)'; st.style.fontWeight = ''; } }
 function twBulkSave() {
   var kind = window.__twBulkKind, d = TW_BULK[kind]; if (!d) return;
   var res = twBulkCheck(false);
-  if (!res.ok.length) { uiAlert(res.bad ? 'Every row has a problem — fix the red cells first.' + twBulkWhy() : 'Nothing to save yet — type or paste some rows.'); return; }
+  if (!res.ok.length) { if (res.bad) { var fx = twBulkFixCols(true); if (fx) { res = twBulkCheck(false); if (res.ok.length) { toast('Columns were shifted — fixed by what is in them. Check and press Save again.', 'var(--warn)'); return; } } } uiAlert(res.bad ? 'Every row has a problem — the red cells show where, and the “Problem” column at the end of each row says why.' + twBulkWhy() : 'Nothing to save yet — type or paste some rows.'); return; }
   if (res.bad && !confirm(res.ok.length + ' row(s) are fine and will be saved.\n' + res.bad + ' row(s) have problems and will stay in the grid for you to fix.\n\nSave the good rows now?')) return;
   var list = twBkList(d.col), batch = 'bk' + Date.now().toString(36), recs = res.ok.map(function (r) { var o = d.build(r); o.bulkBatch = batch; return o; });
   recs.forEach(function (r) { list.push(r); });
@@ -285,7 +288,10 @@ function twBulkImport(inp) {
       var hi = -1, map = null;
       for (var i = 0; i < Math.min(aoa.length, 15); i++) { map = twBulkHeaderMap(aoa[i], d, aoa.slice(i + 1, i + 26)); if (map) { hi = i; break; } }
       if (map) twBulkShowMap(twBulkMapText(map, aoa[hi], d));
-      if (!map) { uiAlert('Could not find the column headings in this file. Download the Excel template, copy your rows into it, and import that.'); return; }
+      if (!map) {   /* 9.99.3: no headings — load the columns in order, then put them right by what is in them */
+        var rows0 = aoa.filter(function (r) { return r.some(function (c) { return String(c).trim() !== ''; }); }).map(function (r) { var o = {}; d.cols.forEach(function (c, j) { var v = r[j]; if (v instanceof Date || (c.type === 'date' && typeof v === 'number')) v = twNumDateSafe(twParseDate(v)); o[c.k] = v == null ? '' : String(v); }); return o; });
+        twBulkFill(rows0); var fx = twBulkFixCols(true); toast(rows0.length + ' row(s) loaded from ' + f.name + (fx ? ' — no headings, so columns were placed by what is in them' : ' — no headings found, check the columns') , 'var(--warn)'); inp.value = ''; return;
+      }
       var rows = aoa.slice(hi + 1).filter(function (r) { return r.some(function (c) { return String(c).trim() !== ''; }); }).map(function (r) {
         var o = {}; d.cols.forEach(function (c) { var j = map[c.k]; if (j == null) return; var v = r[j];
           if (v instanceof Date) v = twNumDateSafe(twParseDate(v)); else if (c.type === 'date' && typeof v === 'number') v = twNumDateSafe(twParseDate(v));
@@ -494,4 +500,110 @@ setInterval(function () { try { twRemoveDemoData(); } catch (e) {} }, 60000);
     var t = Date.now(); nativeAlert(msg);
     if (Date.now() - t < 40) box(msg, false);           // blocked: show it in the page instead
   };
+})();
+
+
+/* ═════════════ 9.99.3 — problem column, shifted-column repair, unknown names ═════════════ */
+function twBulkWhyCell(tr, why) {
+  var tbl = document.getElementById('tw-bulk-grid'); if (!tbl || !tr) return;
+  var hr = tbl.tHead && tbl.tHead.rows[0];
+  if (hr && !hr.querySelector('.tw-bk-whyh')) { var th = document.createElement('th'); th.className = 'tw-bk-whyh'; th.style.cssText = 'padding:6px;text-align:left;min-width:220px;color:var(--err)'; th.textContent = 'Problem'; hr.appendChild(th); }
+  var c = tr.querySelector('td.tw-bk-why'); if (!c) { c = document.createElement('td'); c.className = 'tw-bk-why'; tr.appendChild(c); }
+  c.textContent = why.join(' · '); c.classList.toggle('on', !!why.length);
+}
+/* what a column of values looks like */
+function twBulkColStats(vals, shore) {
+  var n = 0, st = { date: 0, vessel: 0, num: 0, unit: 0, grade: 0, vendor: 0, vehicle: 0, text: 0, blank: 0, big: 0, n: 0 };
+  var vend = {}; try { twBulkVendorNames().forEach(function (x) { vend[twNormName(x)] = 1; }); } catch (e) {}
+  vals.slice(0, 60).forEach(function (v) {
+    v = String(v == null ? '' : v).trim(); if (!v) { st.blank++; return; } n++;
+    var isUnit = /^(l|lt|ltr|ltrs|litres?|liters?|kl|nos|kg|mt)\.?$/i.test(v), isNum = !isUnit && !isNaN(twParseNum(v.replace(/\s*(l|ltr|ltrs|litres?|liters?)\.?$/i, ''))) && /\d/.test(v) && !/[a-z]{3,}/i.test(v.replace(/ltrs?|litres?|liters?/i, ''));
+    var isDate = !!twParseDate(v) && !/^\d{1,6}(\.\d+)?$/.test(v);
+    if (isDate) st.date++; else if (isUnit) st.unit++; else if (isNum) { st.num++; if (twParseNum(v) >= 200) st.big++; }
+    if (!isDate && !isNum && !isUnit) {
+      st.text++;
+      if (twMatchVessel(v, shore)) st.vessel++;
+      if (/^(hsd|diesel|mgo|lsmgo|lshfo|hfo|fo|lube|petrol|ms|lsd)$/i.test(v)) st.grade++;
+      if (vend[twNormName(v)] || /petrol|petroleum|oil|fuel|energ|trader|agenc|enterpris|corporation|ltd|limited|pvt|& co|bunker|marine serv/i.test(v)) st.vendor++;
+      if (/^[a-z]{2}[\s-]?\d{1,2}[\s-]?[a-z]{0,3}[\s-]?\d{3,4}$/i.test(v)) st.vehicle++;
+    }
+  });
+  st.n = n; Object.keys(st).forEach(function (k) { if (k !== 'n' && k !== 'blank' && k !== 'big') st[k] = n ? st[k] / n : 0; }); st.big = n ? st.big / n : 0;
+  return st;
+}
+function twBulkFit(c, st) {
+  if (!st.n) return 0;
+  if (c.type === 'date') return st.date;
+  if (c.type === 'vessel') return st.vessel >= 0.3 ? 0.6 + st.vessel * 0.4 : (st.text > 0.8 && !st.vendor && !st.grade ? 0.35 : 0);
+  if (c.type === 'num') return st.num >= 0.6 ? st.num * (c.k === 'qty' ? 1 + st.big * 0.2 : 1) : 0;
+  if (c.k === 'grade') return st.grade;
+  if (c.vendor) return st.vendor >= 0.3 ? 0.5 + st.vendor * 0.5 : 0;
+  if (c.k === 'vehicle') return st.vehicle;
+  return st.text * 0.3;
+}
+/* put every column where its content belongs (numbers in Grade and “LTR” in Qty, and so on) */
+function twBulkFixCols(auto) {
+  var d = TW_BULK[window.__twBulkKind]; if (!d) return false;
+  var trs = [].filter.call(document.querySelectorAll('#tw-bulk-grid tbody tr'), function (tr) { return [].some.call(tr.querySelectorAll('input[data-k]'), function (i) { return i.value.trim(); }); });
+  if (!trs.length) { if (!auto) toast('No rows yet'); return false; }
+  var vals = {}; d.cols.forEach(function (c) { vals[c.k] = trs.map(function (tr) { var i = tr.querySelector('input[data-k="' + c.k + '"]'); return i ? i.value : ''; }); });
+  var stats = {}; d.cols.forEach(function (c) { stats[c.k] = twBulkColStats(vals[c.k], d.shore); });
+  /* best home for each target field */
+  var cand = []; d.cols.forEach(function (t) { d.cols.forEach(function (s) { var f = twBulkFit(t, stats[s.k]); if (f > 0) cand.push({ t: t.k, s: s.k, f: f + (t.k === s.k ? 0.05 : 0) }); }); });
+  cand.sort(function (a, b) { return b.f - a.f; });
+  var map = {}, used = {};
+  cand.forEach(function (x) { if (map[x.t] != null || used[x.s] || x.f < 0.3) return; map[x.t] = x.s; used[x.s] = 1; });
+  /* fields with nothing that fits keep their own column, if nobody took it and it is not a column of units */
+  d.cols.forEach(function (c) { if (map[c.k] == null && !used[c.k] && stats[c.k].unit < 0.6) { map[c.k] = c.k; used[c.k] = 1; } });
+  var moves = d.cols.filter(function (c) { return map[c.k] !== c.k; });
+  if (!moves.length) { if (!auto) toast('The columns already look right', 'var(--ok)'); twBulkCheck(false); return false; }
+  /* would it be better? count type misfits before and after */
+  var misfit = function (m) { var bad = 0; d.cols.forEach(function (c) { var src = m ? m[c.k] : c.k; if (src == null) return; var st = stats[src]; if (!st.n) return; if (c.type === 'num' && st.num < 0.6) bad += 2; if (c.type === 'date' && st.date < 0.6) bad += 2; if (c.type === 'vessel' && st.vessel < 0.3) bad++; if (c.k === 'grade' && st.num > 0.6) bad++; if (st.unit > 0.6) bad++; }); return bad; };
+  if (misfit(map) >= misfit(null)) { if (!auto) toast('Could not find a better placement — fix the red cells by hand', 'var(--warn)'); twBulkCheck(false); return false; }
+  var before = trs.map(function (tr) { var o = {}; d.cols.forEach(function (c) { var i = tr.querySelector('input[data-k="' + c.k + '"]'); o[c.k] = i ? i.value : ''; }); return o; });
+  window.__twBulkUndoCols = { trs: trs, before: before };
+  trs.forEach(function (tr, r) { d.cols.forEach(function (c) { var i = tr.querySelector('input[data-k="' + c.k + '"]'); if (!i) return; var src = map[c.k]; i.value = src != null ? before[r][src] : ''; }); });
+  var lab = {}; d.cols.forEach(function (c) { lab[c.k] = c.l.replace(/\s*\*$/, ''); });
+  var txt = moves.map(function (c) { return map[c.k] != null ? lab[c.k] + ' ← what was under ' + lab[map[c.k]] : lab[c.k] + ' emptied' + (c.def ? ' (' + c.def + ')' : ''); }).join(' · ');
+  twBulkShowMap('🔀 Columns put right by what is in them: ' + twEsc(txt) + ' <a href="#" onclick="event.preventDefault();twBulkUndoCols()">↩ undo</a>');
+  twBulkCheck(false); if (!auto) toast('Columns put right ✓', 'var(--ok)');
+  return true;
+}
+function twBulkUndoCols() {
+  var u = window.__twBulkUndoCols, d = TW_BULK[window.__twBulkKind]; if (!u || !d) return;
+  u.trs.forEach(function (tr, r) { d.cols.forEach(function (c) { var i = tr.querySelector('input[data-k="' + c.k + '"]'); if (i) i.value = u.before[r][c.k]; }); });
+  window.__twBulkUndoCols = null; var m = document.getElementById('tw-bulk-map'); if (m) m.innerHTML = 'Columns put back as pasted.'; twBulkCheck(false);
+}
+/* names in the Vessel column that are not vessels: pick what each one is, once for all rows */
+function twBulkUnknownNames(rows, d) {
+  var vc = d.cols.filter(function (c) { return c.type === 'vessel'; })[0], box = document.getElementById('tw-bulk-unk'); if (!vc) return;
+  var U = {}; rows.forEach(function (r) { var v = String(r[vc.k] || '').trim(); if (v && !twMatchVessel(v, d.shore)) U[v] = (U[v] || 0) + 1; });
+  var names = Object.keys(U);
+  if (!names.length) { if (box) box.remove(); return; }
+  var st = document.getElementById('tw-bulk-status'); if (!st) return;
+  if (!box) { box = document.createElement('div'); box.id = 'tw-bulk-unk'; var bar = st.parentNode; bar.parentNode.insertBefore(box, bar.nextSibling); }
+  var veh = (DB.vehicles || []).filter(Boolean), isVeh = function (n) { var k = twNormName(n); return veh.some(function (x) { return [x.name, x.model, x.regNo, x.reg, x.no].some(function (y) { return y && twNormName(y) === k; }); }) || /fortuner|innova|bolero|scorpio|creta|swift|dzire|ertiga|xuv|thar|car|jeep|bike|activa|truck|tanker/i.test(n); };
+  var vopt = (DB.vessels || []).filter(Boolean).map(function (v) { return '<option value="' + twEsc(v.name) + '">' + twEsc(v.name) + '</option>'; }).join('');
+  box.innerHTML = '<b>Not a vessel name:</b> ' + names.slice(0, 12).map(function (nm) { return '<span class="tw-bk-unk"><b>' + twEsc(nm) + '</b> (' + U[nm] + ' row' + (U[nm] > 1 ? 's' : '') + ') → <select onchange="twBulkMapName(this)" data-nm="' + twEsc(nm) + '"><option value="">choose…</option>' + vopt + (d.shore ? '<option value="__veh"' + '>' + (isVeh(nm) ? '🚗 It is a vehicle — Shore, vehicle ' + twEsc(nm) : '🏢 Shore / office') + '</option>' : '') + '<option value="__del">✕ remove these rows</option></select></span>'; }).join(' ');
+}
+function twBulkMapName(sel) {
+  var nm = sel.getAttribute('data-nm'), to = sel.value, d = TW_BULK[window.__twBulkKind]; if (!to || !d) return;
+  var vc = d.cols.filter(function (c) { return c.type === 'vessel'; })[0], n = 0;
+  [].slice.call(document.querySelectorAll('#tw-bulk-grid tbody tr')).forEach(function (tr) {
+    var i = tr.querySelector('input[data-k="' + vc.k + '"]'); if (!i || i.value.trim() !== nm) return; n++;
+    if (to === '__del') { tr.remove(); return; }
+    if (to === '__veh') { i.value = 'Shore'; var vh = tr.querySelector('input[data-k="vehicle"]'); if (vh && !vh.value.trim()) vh.value = nm; return; }
+    i.value = to;
+  });
+  try { twBulkNumber(); } catch (e) {}
+  toast(n + ' row(s) changed', 'var(--ok)'); twBulkCheck(false);
+}
+(function () {
+  var st = document.createElement('style');
+  st.textContent = '#tw-bulk-grid td.tw-bk-bad{background:#fecaca!important;box-shadow:inset 0 0 0 2px #dc2626}#tw-bulk-grid input.tw-bk-bad{background:#fee2e2!important;color:#991b1b!important;font-weight:700;border-color:#dc2626!important}'
+    + '#tw-bulk-grid td.tw-bk-sug{background:#fef3c7!important;box-shadow:inset 0 0 0 2px #f59e0b}#tw-bulk-grid input.tw-bk-sug{background:#fffbeb!important}'
+    + '#tw-bulk-grid td.tw-bk-why{font-size:11.5px;padding:2px 8px;white-space:nowrap;color:var(--t3)}#tw-bulk-grid td.tw-bk-why.on{color:#b91c1c;font-weight:700;background:#fef2f2}'
+    + '#tw-bulk-unk{font-size:12px;margin:6px 0;padding:6px 10px;border:1px solid #fca5a5;background:#fef2f2;border-radius:8px;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}#tw-bulk-unk select{font-size:12px;padding:2px 4px;border-radius:6px;border:1px solid var(--b1)}'
+    + '[data-theme=dark] #tw-bulk-grid td.tw-bk-bad{background:#4c0519!important}[data-theme=dark] #tw-bulk-grid input.tw-bk-bad{background:#3b0a14!important;color:#fecaca!important}[data-theme=dark] #tw-bulk-grid td.tw-bk-why.on{background:#3b0a14;color:#fecaca}[data-theme=dark] #tw-bulk-unk{background:#3b0a14;border-color:#7f1d1d}';
+  document.head.appendChild(st);
 })();

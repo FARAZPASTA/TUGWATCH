@@ -81,8 +81,9 @@
   /* ═════════════ readings from the fuel log (cached a few seconds) ═════════════ */
   var RC = { t: 0, v: null, n: -1 };
   function series() {
-    var H = DB.hsd || {}, ks = Object.keys(H), now = Date.now();
-    if (RC.v && RC.n === ks.length && now - RC.t < 4000) return RC.v;
+    var H = DB.hsd || {}, now = Date.now();
+    var rk = (window.__twDataRev || 0); if (RC.v && RC.n === rk && RC.h === H && now - RC.t < 60000) return RC.v;
+    var ks = Object.keys(H);
     var S = {};
     ks.forEach(function (k) {
       var e = H[k]; if (!e || !e.vessel || !e.date) return;
@@ -93,7 +94,7 @@
       });
     });
     Object.keys(S).forEach(function (v) { Object.keys(S[v]).forEach(function (g) { S[v][g].sort(function (a, b) { return a.d < b.d ? -1 : 1; }); }); });
-    RC = { t: now, v: S, n: ks.length }; return S;
+    RC = { t: now, v: S, n: rk, h: H }; return S;
   }
   function meterAt(vid, eng, date) { var a = ((series()[vid] || {})[eng] || []), v = 0; a.forEach(function (x) { if (x.d <= date && x.v) v = x.v; }); return v || null; }
   /* hours run after a start point: meter steps (a meter going back = reset, count from there), typed hours on days without readings */
