@@ -24,11 +24,13 @@
   /* ───────────── 1. real tides ───────────── */
   var PORTS = {
     sikka: ['Sikka (Gulf of Kutch)', 22.47, 69.80], bedi: ['Bedi / Rozi', 22.56, 70.00], kandla: ['Deendayal (Kandla)', 22.93, 70.15],
-    navlakhi: ['Navlakhi', 22.95, 70.40], mundra: ['Mundra', 22.70, 69.70], mumbai: ['Mumbai / JNPT', 18.92, 72.88],
+    navlakhi: ['Navlakhi', 22.95, 70.40], vadinar: ['Vadinar', 22.50, 69.70], okha: ['Okha', 22.47, 69.08], pipavav: ['Pipavav', 20.90, 71.51], dahej: ['Dahej', 21.70, 72.53], mundra: ['Mundra', 22.70, 69.70], mumbai: ['Mumbai / JNPT', 18.92, 72.88],
     cochin: ['Cochin', 9.97, 76.20], chennai: ['Chennai', 13.10, 80.33], vizag: ['Visakhapatnam', 17.68, 83.32], kolkata: ['Haldia (Hooghly)', 21.95, 88.10]
   };
+  window.TW_TIDE_PORTS = PORTS;
   var mem = {};
-  function fetchTide(port, from, to) {
+  function fetchTide(port, from, to) { return fetchTide0(port, addD(from, -2), addD(to, 2)).then(function (d) { return typeof window.twTideCorrect === 'function' ? window.twTideCorrect(port, d, from, to) : d; }); }
+  function fetchTide0(port, from, to) {
     var key = port + '|' + from + '|' + to, P = PORTS[port] || PORTS.sikka;
     if (mem[key] && Date.now() - mem[key].t < 6 * 36e5) return Promise.resolve(mem[key].d);
     try { var c = JSON.parse(localStorage.getItem('tw_tide_' + key) || 'null'); if (c && Date.now() - c.t < 6 * 36e5) { mem[key] = c; return Promise.resolve(c.d); } } catch (e) {}
@@ -105,7 +107,7 @@
         }).join('') + '</table>';
       host.innerHTML = '<div class="card" style="padding:14px 16px">' + head
         + '<div style="font-weight:800;margin:4px 0">' + E(P[0]) + ' — ' + fdt(date) + '</div>' + svg + table
-        + '<div style="font-size:11.5px;color:var(--t3);margin-top:10px;line-height:1.55">Heights are above <b>mean sea level</b> (not chart datum), from the Open-Meteo global tide model for the sea next to the port, updated every few hours. Times are India time. Good for planning; for berthing and under-keel clearance use the port\'s official tide table.</div></div>';
+        + '<div style="font-size:11.5px;color:var(--t3);margin-top:10px;line-height:1.55">' + (d.note || 'Heights are above <b>mean sea level</b> (not chart datum), from the Open-Meteo global tide model for the sea next to the port. Times are India time. Good for planning; for berthing and under-keel clearance use the port\'s official tide table — or enter it with <b>📋 Your tide table</b> so TugWatch matches it.') + '</div></div>';
       window.__twTideLast = { port: port, date: date, ex: ex, d: d };
     }).catch(function (e) {
       if (my !== drawing) return;

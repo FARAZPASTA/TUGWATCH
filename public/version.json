@@ -1,6 +1,6 @@
 {
-  "version": "9.99.7",
+  "version": "9.99.8",
   "minVersion": "9.98.0",
-  "notes": "Trip Register: defendering trips linked to their STS, advance (planned) trips that fill themselves from the HSD log, and HSD-log jobs missing from the register listed so no billing trip is lost.",
+  "notes": "Tide table matches your chart; Quick day jobs go to the Trip Register; ship expected planning; waiting from the log; fender register; arriving crew.",
   "apk": "https://github.com/FARAZPASTA/TUGWATCH/releases/latest"
 }

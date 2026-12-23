@@ -201,6 +201,7 @@
     var f = function (id, l, ph, extra) { return '<div class="fg"><label class="fl">' + l + '</label><input class="fi" id="qd-' + id + '" inputmode="decimal"' + (ph ? ' placeholder="' + E(ph) + '"' : '') + (extra || '') + '></div>'; };
     m.innerHTML = '<div class="modal" style="max-width:720px"><div class="modal-title">⚡ Quick day — fuel & engines</div><div class="modal-sub">Just the readings, like your monthly sheet. TugWatch works out running hours, closing stock and the averages.</div>'
       + '<div class="qd-g"><div class="fg"><label class="fl">Tug</label><select class="fi" id="qd-v">' + vs().map(function (v) { return '<option value="' + E(v.id) + '"' + (v.id === vid ? ' selected' : '') + '>' + E(v.name) + '</option>'; }).join('') + '</select></div><div class="fg"><label class="fl">Date</label><input class="fi" type="date" id="qd-d" value="' + E(date) + '"></div><div class="fg" style="grid-column:span 2"><label class="fl">Where / job (optional)</label><input class="fi" id="qd-loc" data-nocaps placeholder="e.g. Kandla — berthing"></div></div>'
+      + '<div class="fg" style="margin-top:8px"><label class="fl">🧾 Jobs today — one per line (goes into the fuel log and the Trip Register)</label><textarea class="fi" id="qd-job" rows="2" data-nocaps placeholder="STS MV OCEAN / MV SEA 0800-1130\nCREW DV BW LESMES 1300-1700"></textarea><div id="qd-jobn" class="fl-note" style="margin:4px 2px 0"></div></div>'
       + '<div class="fg" style="margin-top:8px"><label class="fl">📲 Paste the WhatsApp reading (optional)</label><textarea class="fi" id="qd-wa" rows="2" data-nocaps placeholder="PHM 133 STBD 235 MAIN 150 DG 22"></textarea><div id="qd-wan" class="fl-note" style="margin:4px 2px 0">Short readings are fine: the last digits of a meter are completed from yesterday’s reading.</div></div>'
       + '<div class="qd-h">Hour meter</div><div class="qd-g">' + f('phm', 'Port (PHM)') + f('shm', 'STBD') + f('prpm', 'Port RPM counter') + f('srpm', 'STBD RPM counter') + f('dg1', 'D.G 1 hour meter', 'optional') + f('dg2', 'D.G 2 hour meter', 'optional') + '</div>'
       + '<div class="qd-h">Diesel (litres)</div><div class="qd-g">' + f('main', 'Main engines') + f('dg', 'D.G') + f('dgh', 'D.G hours (h:mm)', 'optional', ' inputmode="text"') + f('recv', 'Received') + f('given', 'Given out') + '<div class="fg"><label class="fl">Given to</label><input class="fi" id="qd-gto" placeholder="crane / tug name"></div>' + f('close', 'Closing (auto)', 'auto') + f('hrs', 'M/E running hours (auto)', 'from meters', ' inputmode="text"') + '</div>'
@@ -208,9 +209,51 @@
       + '<div class="modal-footer"><button class="btn btn-ghost" onclick="document.getElementById(\'tw-qd\').remove()">Cancel</button><button class="btn btn-primary" onclick="twQuickDaySave()">💾 Save day</button></div></div>';
     document.body.appendChild(m);
     $i('qd-wa').addEventListener('input', function () { twQdPaste(this.value); });
+    $i('qd-job').addEventListener('input', twQdJobs);
     m.addEventListener('input', qdCalc); $i('qd-v').addEventListener('change', qdCalc); $i('qd-d').addEventListener('change', qdCalc); qdCalc();
     if (paste) { $i('qd-wa').value = paste; twQdPaste(paste); }
   };
+  /* T2 — job lines: “STS MV A / MV B 0800-1130”, “CREW DV BW LESMES 1300-1700”, “TOW BARGE X 0600-1400” */
+  var JOBRX = /^\s*(?:\d+[.)]\s*)?(STS|SHIP\s*TO\s*SHIP|CREW(?:\s*TRANSFER|\s*CHANGE)?|TOW(?:ING)?|BERTH(?:ING)?|UN-?BERTH(?:ING)?|SHIFT(?:ING)?|DE-?FENDER(?:ING)?|FENDER(?:ING)?|STAND\s*BY|STANDBY|ASSIST(?:ANCE)?|ESCORT|PILOT(?:AGE)?|MOOR(?:ING)?|UNMOOR(?:ING)?)\b[\s:\-–]*(.*)$/i;
+  window.twJobLines = function (txt) {
+    var out = [];
+    String(txt || '').split(/\n|;/).forEach(function (line) {
+      var m = line.match(JOBRX); if (!m) return;
+      var kind = m[1].toUpperCase().replace(/\s+/g, ' '), rest = m[2], tm = rest.match(/(\d{1,2}[:.]?\d{2})\s*(?:-|–|TO)\s*(\d{1,2}[:.]?\d{2})/i), st = '', sp = '';
+      var t2 = function (x) { x = String(x).replace('.', ':'); if (x.indexOf(':') < 0) x = x.slice(0, -2) + ':' + x.slice(-2); var p = x.split(':'); return String(+p[0]).padStart(2, '0') + ':' + p[1]; };
+      if (tm) { st = t2(tm[1]); sp = t2(tm[2]); rest = rest.replace(tm[0], ' '); }
+      var ships = rest.replace(/\b(FOR|AT|WITH|BY)\b.*$/i, '').split(/\s*(?:\/|⇄|&|\+|\bAND\b|\bX\b)\s*/i).map(function (x) { return x.trim().replace(/[,.]+$/, ''); }).filter(function (x) { return x.length > 1; });
+      var type = /^STS|SHIP TO SHIP/.test(kind) ? 'sts' : /^CREW/.test(kind) ? 'crew' : /FENDER/.test(kind) ? 'fend' : 'one';
+      out.push({ raw: line.trim(), kind: kind, type: type, ships: ships, st: st, sp: sp, defend: /^DE-?FENDER/.test(kind) });
+    });
+    return out;
+  };
+  window.twQdJobs = function () {
+    var J = twJobLines(($i('qd-job') || {}).value), n = $i('qd-jobn'); if (!n) return J;
+    n.innerHTML = J.length ? '✓ ' + J.map(function (j) { return '<b>' + E(j.kind) + '</b> ' + E(j.ships.join(' ⇄ ') || '(vessel?)') + (j.st ? ' ' + j.st + '–' + j.sp : ''); }).join(' · ') : (($i('qd-job') || {}).value.trim() ? '<span class="fl-w">Start each line with the job: STS, CREW, TOW, BERTHING, UNBERTHING, SHIFTING, FENDERING, DEFENDERING, STANDBY…</span>' : '');
+    return J;
+  };
+  /* after the day is saved: the jobs go into the fuel log trip and the Trip Register */
+  function jobsAfterSave(vid, date, loc, J) {
+    if (!J.length) return 0;
+    var e = (DB.hsd || {})[date + '_' + vid], t = e && e.trips && e.trips[e.trips.length - 1];
+    if (t) {
+      t.job = t.job || J.map(function (j) { return j.kind; }).join(' + '); t.assisted = t.assisted || J[0].ships.join(' ⇄ '); t.jobs = J.map(function (j) { return { kind: j.kind, ships: j.ships, st: j.st, sp: j.sp }; });
+      var P = J.filter(function (j) { return j.st && j.sp; }).map(function (j) { return { s: j.st, e: j.sp, note: j.kind + ' ' + j.ships.join(' / ') }; }); t.me = t.me || {}; if (P.length && !(t.me.periods || []).length) { t.me.periods = P; t.me.st = P[0].s; t.me.sp = P[P.length - 1].e; }
+    }
+    if (!Array.isArray(DB.tripRegister)) DB.tripRegister = [];
+    var nm = function (s) { return String(s || '').toUpperCase().replace(/\b(M\.?\s?V|M\.?\s?T|MV|MT|DV|TUG)\b\.?/g, ' ').replace(/[^A-Z0-9]+/g, ' ').trim(); }, same = function (a, b) { a = nm(a); b = nm(b); return !!a && !!b && (a === b || (' ' + a + ' ').indexOf(' ' + b + ' ') >= 0 || (' ' + b + ' ').indexOf(' ' + a + ' ') >= 0); };
+    var made = 0;
+    J.forEach(function (j) {
+      var x = DB.tripRegister.filter(function (r) { return r && !r.cancelled && r.vid === vid && r.date === date && j.ships.some(function (s) { return [r.ship, r.ship1, r.ship2].some(function (q) { return same(q, s); }); }); })[0];
+      if (x) { if (!x.start) x.start = j.st; if (!x.end) x.end = j.sp; if (!x.location) x.location = loc || ''; if (x.plan) { x.plan = 0; x.doneFromHsd = 1; } return; }
+      var r = { id: typeof uid === 'function' ? uid() : '_' + Math.random().toString(36).slice(2, 9), vid: vid, date: date, location: loc || '', purpose: j.kind.charAt(0) + j.kind.slice(1).toLowerCase(), agent: '', start: j.st, end: j.sp, wait: '', remarks: 'From Quick day: ' + j.raw, by: String((window.CU && CU.username) || '').toUpperCase(), byName: (window.CU && CU.name) || '', at: Date.now(), src: 'quick-day', hsdLink: e ? { key: date + '_' + vid, ti: e.trips.length - 1 } : null };
+      if (j.type === 'sts' && j.ships.length >= 2) { r.sts = 1; r.ship1 = j.ships[0]; r.ship2 = j.ships[1]; r.ship = j.ships[0] + ' ⇄ ' + j.ships[1]; } else { r.ship = j.ships.join(' / '); if (j.type === 'crew') { r.crewT = 1; r.crewRoute = 'Jetty → vessel'; } if (j.type === 'fend') { r.fend = 1; r.fendAct = j.defend ? 'Defendering — return with fenders from the vessel' : 'Fendering — taking fenders to the vessel'; } }
+      DB.tripRegister.push(r); made++;
+    });
+    return made;
+  }
+
   /* N12 — a WhatsApp short reading → the Quick day boxes */
   var WA = [['dg1', /\b(?:P\.?\s?D\.?\s?G|D\.?\s?G\.?\s?-?\s?1\b)\s*(?:HM|H\.M|METER|MTR)?\s*[:=\-]?\s*(\d[\d,]*(?:\.\d+)?)/i], ['dg2', /\b(?:S\.?\s?D\.?\s?G|D\.?\s?G\.?\s?-?\s?2\b)\s*(?:HM|H\.M|METER|MTR)?\s*[:=\-]?\s*(\d[\d,]*(?:\.\d+)?)/i],
     ['dgh', /\bD\.?\s?G\.?\s*(?:HRS|HOURS|HR|RUN)\s*[:=\-]?\s*(\d{1,2}(?:[:.]\d{1,2})?)/i],
@@ -245,6 +288,7 @@
   function addDs(d, k) { return new Date(new Date(d + 'T00:00:00').getTime() + k * 864e5).toISOString().slice(0, 10); }
   window.twQdPaste = function (txt) {
     var cur = qd(), P = twQdParse(txt, cur.vid, cur.date), got = [], note = $i('qd-wan');
+    var J = twJobLines(txt); if (J.length && $i('qd-job') && !$i('qd-job').value.trim()) { $i('qd-job').value = J.map(function (j) { return j.raw; }).join('\n'); twQdJobs(); got.push(J.length + ' job' + (J.length > 1 ? 's' : '')); }
     if (P.vid && $i('qd-v')) { $i('qd-v').value = P.vid; got.push('tug'); }
     if (P.date && $i('qd-d')) { $i('qd-d').value = P.date; got.push('date ' + fd(P.date)); }
     ['phm', 'shm', 'prpm', 'srpm', 'dg1', 'dg2', 'main', 'dg', 'dgh', 'recv', 'given', 'close', 'hrs'].forEach(function (k) { if (P[k] == null) return; var el = $i('qd-' + k); if (el) { el.value = P[k]; got.push(k.toUpperCase() + ' ' + P[k]); } });
@@ -279,10 +323,13 @@
     var Ent = { vesselName: v.name, vid: v.id, date: q.date, location: q.loc, status: q.loc ? '' : (has(q.main) ? 'WORKING' : 'NO MOVEMENT'), purpose: '', assisted: '', route: '', mePeriods: [], dgPeriods: [], meTotalTyped: hrs || '0:00', pdgTyped: q.dgh || undefined,
       mePr: n(q.phm) || 0, meSr: n(q.shm) || 0, dgPr: n(q.dg1) || 0, dgSr: n(q.dg2) || 0, meCons: n(q.main), dgCons: n(q.dg), open: c.open != null ? c.open : null, recv: n(q.recv), close: has(q.close) ? n(q.close) : (c.close != null ? c.close : null),
       xferOut: has(q.given) ? [{ to: q.gto || 'Other', qty: n(q.given) }] : [], raw: 'Quick day entry', src: 'quick', remarks: 'Quick day entry', warnings: [] };
+    var JOBS = twJobLines(($i('qd-job') || {}).value); if (JOBS.length) { Ent.purpose = JOBS.map(function (j) { return j.kind; }).join(' + '); Ent.assisted = JOBS[0].ships.join(' ⇄ '); }
     try { TWEngLog.finish(Ent); TWEngLog.save([Ent]); } catch (e) { return uiAlert('Could not save: ' + e.message); }
+    var madeT = 0; try { madeT = jobsAfterSave(q.vid, q.date, q.loc, JOBS); } catch (x) { console.warn('quick day jobs', x); }
     var e = (DB.hsd || {})[q.date + '_' + q.vid], t = e && e.trips && e.trips[e.trips.length - 1];
     if (t) { t.me = t.me || {}; if (has(q.prpm)) t.me.prpm = n(q.prpm); if (has(q.srpm)) t.me.srpm = n(q.srpm); }
-    try { saveDB(); TWSync.syncNow(['hsd']); } catch (x) {}
+    try { saveDB(); TWSync.syncNow(['hsd', 'tripRegister']); } catch (x) {}
+    if (madeT) setTimeout(function () { toast('🧾 ' + madeT + ' trip' + (madeT > 1 ? 's' : '') + ' added to the Trip Register — add the agent there', 'var(--accent)'); }, 900);
     try { audit('⚡ Quick day: ' + v.name + ' ' + fd(q.date) + ' — main ' + n(q.main) + ' L, DG ' + n(q.dg) + ' L', 'var(--accent)'); } catch (x) {}
     try { localStorage.setItem('tw_qd_v_' + ((window.CU && CU.username) || ''), q.vid); } catch (x) {}
     $i('tw-qd').remove(); toast('⚡ ' + v.name + ' ' + fd(q.date) + ' saved', 'var(--ok)');

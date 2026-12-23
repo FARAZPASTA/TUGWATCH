@@ -17,7 +17,7 @@
   function phoneOf(c) { var p = [c.mob, c.mobile, c.phone, c.whatsapp, c.mob2, c.contact].filter(function (x) { return x && /\d{6,}/.test(String(x).replace(/\D/g, '')); })[0]; return p ? String(p).trim() : ''; }
   function tel(p) { var d = String(p || '').replace(/[^\d+]/g, ''); if (/^\d{10}$/.test(d)) d = '+91' + d; else if (/^0\d{10}$/.test(d)) d = '+91' + d.slice(1); else if (/^91\d{10}$/.test(d)) d = '+' + d; return d; }
   function wa(p) { return tel(p).replace(/^\+/, ''); }
-  function signedOff(c) { return /sign(ed)?\s*off|left|resigned|inactive|terminated|ex-?crew/i.test(String(c.status || '')) || (c.sof && c.sof <= (typeof today === 'function' ? today() : '9999')); }
+  function signedOff(c) { if (c && c.arriving && c.arrDate && c.arrDate > (typeof today === 'function' ? today() : '')) return true; return /sign(ed)?\s*off|left|resigned|inactive|terminated|ex-?crew/i.test(String(c.status || '')) || (c.sof && c.sof <= (typeof today === 'function' ? today() : '9999')); }
   window.twCrewOf = function (vid) {
     var v = vs().filter(function (x) { return x.id === vid; })[0]; if (!v) return [];
     var key = nn(v.name);
