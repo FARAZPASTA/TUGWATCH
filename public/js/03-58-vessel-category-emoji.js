@@ -8,7 +8,7 @@
 ═══════════════════════════════════════════════════════════════════════ */
 (function () {
   var EMO = [
-    [/hopper/i, '🪨'], [/crane/i, '🏗️'], [/jack ?up|pontoon|platform/i, '🏗️'], [/dredg/i, '⛏️'],
+    [/hopper/i, '⛴️'], [/crane/i, '🏗️'], [/jack ?up|pontoon|platform/i, '🏗️'], [/dredg/i, '⛏️'],
     [/tug|ahts/i, '🚢'], [/barge/i, '⛴️'], [/survey/i, '🛥️'], [/offshore|supply/i, '🛢️'],
     [/steel boat/i, '⚓'], [/speed|patrol|pilot|crew boat/i, '🚤'], [/boat|craft|frp/i, '🛶'], [/irs|class/i, '📜'],
     [/inland|iwt|river/i, '🏞️'], [/coastal/i, '🌊'], [/specialis/i, '⚙️'], [/other|local/i, '📦']

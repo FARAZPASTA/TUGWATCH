@@ -112,9 +112,9 @@
     var S = shown(), rs = S.rows, pr = S.pr, nWarn = Object.keys(pr).length, pend = pendingFromNdc();
     var vOpts = '<option value="">All vessels</option>' + L('vessels').map(function (v) { return '<option value="' + E(v.id) + '"' + (v.id === ST.vessel ? ' selected' : '') + '>' + E(v.name) + '</option>'; }).join('');
     var pOpts = '<option value="">All ports</option>' + portNames().map(function (p) { return '<option' + (p === ST.port ? ' selected' : '') + '>' + E(p) + '</option>'; }).join('');
-    var h = '<div class="page-hdr" style="flex-wrap:wrap;gap:10px"><div><div class="page-hdr-title">⚓ Port of Call Register</div><div style="font-size:11.5px;color:var(--t3)">Every port each vessel called at — arrived, sailed, why, and the NDC for the sailing.</div></div>'
+    var h = '<div class="page-hdr" style="flex-wrap:wrap;gap:10px"><div><div class="page-hdr-title">⚓ Port of Call Register</div><div style="font-size:11.5px;color:var(--t3)">POC = Port of Call: one line for each stay of a tug at a port — when it arrived, when it sailed, why it was there (charter or own work), and the NDC papers.</div></div>'
       + '<div class="pc-hb"><button class="btn btn-outline btn-sm" onclick="twPcBuild()">⚓ Build from NDCs' + (pend ? ' <b class="pc-n">' + pend + '</b>' : '') + '</button>'
-      + '<button class="btn btn-outline btn-sm" onclick="twPcReport()">🖨 Report from → to</button><button class="btn btn-outline btn-sm" onclick="twPcExcel()">📊 Excel</button>'
+      + (splitPairs().length ? '<button class="btn btn-primary btn-sm" onclick="twPcJoin()" title="One trip saved as two entries">🔗 Join split trips <b class="pc-n">' + splitPairs().length + '</b></button>' : '') + '<button class="btn btn-outline btn-sm" onclick="twPcReport()">🖨 Report from → to</button><button class="btn btn-outline btn-sm" onclick="twPcExcel()">📊 Excel</button>'
       + '<button class="btn btn-ghost btn-sm" onclick="twPcLists()" title="Change the purpose and anchorage/berth lists">⚙️</button><button class="btn btn-primary btn-sm" onclick="twPcEdit()">＋ New port call</button></div></div>';
     /* where now */
     var wn = whereNow();
@@ -154,8 +154,8 @@
         return '<tr' + (w ? ' class="pc-w"' : '') + '><td><b>' + E(vn(r.vessel)) + '</b></td><td><b>' + E(U(r.port)) + '</b>' + (r.berth ? '<small>' + E(r.berth) + '</small>' : '') + '</td>'
           + '<td>' + fd(arrOf(r)) + (r.arrTime ? ' <small>' + E(r.arrTime) + '</small>' : '') + (r.arrEst ? ' <span class="pc-est" title="Not confirmed">≈</span>' : '') + '</td>'
           + '<td>' + (r.departure ? fd(r.departure) + (r.depTime ? ' <small>' + E(r.depTime) + '</small>' : '') : '<span class="pc-open">in port</span>') + '</td>'
-          + '<td>' + dTxt(days(r)) + '</td><td>' + E(r.at || '') + '</td><td>' + E(r.purpose || '') + (r.charterer ? '<small>' + E(r.charterer) + '</small>' : '') + '</td>'
-          + '<td><small>' + E(U(r.lastPort) || '—') + ' → ' + E(U(r.nextPort || (ndc(r.ndcOut) || {}).toPort) || '—') + '</small></td>'
+          + '<td>' + dTxt(days(r)) + '</td><td>' + E(r.at || '') + '</td><td>' + E(r.purpose || '') + (onCh(r) === 'yes' ? '<small class="pc-chb">🤝 ' + E(r.charterer || 'charter') + '</small>' : onCh(r) === 'no' ? '<small>🏠 own work</small>' : '') + (r.job ? '<small>' + E(r.job) + '</small>' : '') + '</td>'
+          + '<td><small>' + E(U(r.lastPort) || '—') + (r.lastDep ? ' (sailed ' + fd(r.lastDep) + ')' : '') + ' → ' + E(U(r.nextPort || (ndc(r.ndcOut) || {}).toPort) || '—') + '</small></td>'
           + '<td class="pc-docs">' + ndcLinks(r) + (w ? '<div class="pc-wt">⚠ ' + w.map(E).join('<br>⚠ ') + '</div>' : '') + '</td>'
           + '<td style="white-space:nowrap">' + (!r.departure ? '<button class="btn btn-ok btn-sm" title="Record sailing" onclick="twPcSail(\'' + r.id + '\')">⛵</button>' : '')
           + '<button class="btn btn-ghost btn-sm" title="Edit" onclick="twPcEdit(\'' + r.id + '\')">✏️</button><button class="btn btn-ghost btn-sm" title="Print this call with its NDC" onclick="twPcReport(\'' + r.id + '\')">🖨</button><button class="btn btn-ghost btn-sm" title="Delete" onclick="twPcDel(\'' + r.id + '\')">🗑</button></td></tr>';
@@ -231,7 +231,8 @@
       + fg('Arrived on <span class="req">*</span>', '<div class="pc-dt">' + inp('pc-arr', arrOf(r), 'date') + inp('pc-arrt', r.arrTime, 'time') + '</div>' + (r.arrEst ? '<label class="pc-chk"><input type="checkbox" id="pc-arrest" checked> date not confirmed yet</label>' : ''))
       + fg('Sailed on <small style="color:var(--t3)">(blank = still in port)</small>', '<div class="pc-dt">' + inp('pc-dep', r.departure, 'date') + inp('pc-dept', r.depTime, 'time') + '</div>')
       + fg('At', sel('pc-at', c.at, r.at)) + fg('Berth / anchorage name', '<input class="fi" id="pc-berth" value="' + E(r.berth || '') + '" placeholder="e.g. Jetty 3, Inner anchorage">')
-      + fg('Purpose', sel('pc-purpose', c.purposes, r.purpose)) + fg('Charterer / job', '<input class="fi" id="pc-charterer" value="' + E(r.charterer || '') + '">')
+      + fg('Purpose', sel('pc-purpose', c.purposes, r.purpose)) + fg('Went there on charter?', '<select class="fi" id="pc-onch" onchange="twPcCh()"><option value="">—</option><option value="yes"' + (onCh(r) === 'yes' ? ' selected' : '') + '>🤝 Yes — on charter</option><option value="no"' + (onCh(r) === 'no' ? ' selected' : '') + '>🏠 No — our own work</option></select>')
+      + fg('Charterer', '<input class="fi" id="pc-charterer" list="pc-chs" value="' + E(r.charterer || '') + '" placeholder="Pick or type the charterer"><datalist id="pc-chs">' + charterers().map(function (x) { return '<option value="' + E(x) + '">'; }).join('') + '</datalist>') + fg('Work / job', '<input class="fi" id="pc-job" value="' + E(r.job || '') + '" placeholder="e.g. AFCONS site support">')
       + fg('Came from (last port)', inp('pc-last', U(r.lastPort))) + fg('Sailing to (next port)', inp('pc-next', U(r.nextPort)))
       + fg('Sailing NDC (issued at this port)', '<select class="fi" id="pc-ndcout" onchange="twPcNdcPick()">' + ndcOptions(r.vessel, r.ndcOut, 'out', r.port) + '</select>')
       + fg('Arrived on NDC (from the last port)', '<select class="fi" id="pc-ndcin" onchange="twPcNdcPick(1)">' + ndcOptions(r.vessel, r.ndcIn, 'in', r.port) + '</select>')
@@ -243,14 +244,32 @@
       + fg('Remarks', '<textarea class="fi" id="pc-rem" rows="2">' + E(r.remarks || '') + '</textarea>', 1)
       + '</div></div><div class="modal-footer"><button class="btn btn-ghost" onclick="document.getElementById(\'pc-ed\').remove()">Cancel</button><button class="btn btn-primary" id="pc-save" onclick="twPcSave(\'' + (id || '') + '\')">💾 Save</button></div></div>';
     document.body.appendChild(m);
+    if (!id && !r.charterer) { var chx = typeof twCharterOf === 'function' && r.vessel ? twCharterOf(r.vessel) : null; if (chx && chx.charterer) { $i('pc-charterer').value = chx.charterer; $i('pc-onch').value = 'yes'; } }
+    twPcCh(); emptyNote();
   };
   window.twPcRefill = function () {
     var v = ($i('pc-vessel') || {}).value, p = ($i('pc-port') || {}).value;
     var o = $i('pc-ndcout'), i = $i('pc-ndcin'), c = $i('pc-pc');
-    if (o) o.innerHTML = ndcOptions(v, o.value, 'out', p); if (i) i.innerHTML = ndcOptions(v, i.value, 'in', p); if (c) c.innerHTML = pcOptions(v, c.value, p);
+    if (o) o.innerHTML = ndcOptions(v, o.value, 'out', p); if (i) i.innerHTML = ndcOptions(v, i.value, 'in', p); if (c) c.innerHTML = pcOptions(v, c.value, p); emptyNote();
+    var chx = typeof twCharterOf === 'function' && v ? twCharterOf(v) : null, ce = $i('pc-charterer'); if (chx && chx.charterer && ce && !ce.value) { ce.value = chx.charterer; $i('pc-onch').value = 'yes'; twPcCh(); }
     /* came from: the last call of this vessel */
     var last = $i('pc-last'); if (last && !last.value && v) { var s = sorted(list().filter(function (r) { return r.vessel === v; })); if (s.length) last.value = U(s[s.length - 1].port); }
   };
+  function onCh(r) { return r.onCharter || (r.charterer ? 'yes' : /charter/i.test(r.purpose || '') ? 'yes' : ''); }
+  function charterers() {
+    var n = {}; list().forEach(function (r) { if (r.charterer) n[U(r.charterer)] = 1; }); L('vesselPOs').forEach(function (p) { if (p.charter) n[U(p.charter)] = 1; }); L('voyages').forEach(function (v) { if (v.charter) n[U(v.charter)] = 1; });
+    try { if (typeof twCharterOf === 'function') L('vessels').forEach(function (v) { var c = twCharterOf(v.id); if (c && c.charterer) n[U(c.charterer)] = 1; (c && c.history || []).forEach(function (x) { if (x.charterer) n[U(x.charterer)] = 1; }); }); } catch (e) {}
+    return Object.keys(n).sort();
+  }
+  window.twPcCh = function () { var v = ($i('pc-onch') || {}).value, f = $i('pc-charterer'); if (!f) return; var fg = f.closest('.fg'); if (fg) fg.style.display = v === 'no' ? 'none' : ''; };
+  /* the dropdowns say why they are empty and how to fill them */
+  function emptyNote() {
+    [['pc-ndcout', 'No NDC issued at this port is in the NDC register yet. Add it there, or upload the NDC copy below.'], ['pc-ndcin', 'No NDC for this vessel is in the NDC register yet.'], ['pc-pc', 'No customs port clearance is in the register yet — leave it as none, or upload the paper below.']].forEach(function (x) {
+      var s = $i(x[0]); if (!s) return; var fg = s.closest('.fg'), n = fg && fg.querySelector('.pc-emp'), empty = s.options.length <= 1;
+      s.options[0].text = empty ? '— nothing recorded yet —' : '— none —';
+      if (empty && !n && fg) fg.insertAdjacentHTML('beforeend', '<div class="pc-emp">' + x[1] + '</div>'); else if (!empty && n) n.remove();
+    });
+  }
   window.twPcNdcPick = function (inb) {
     var r = ndc(($i(inb ? 'pc-ndcin' : 'pc-ndcout') || {}).value); if (!r) return;
     var set = function (id, v) { var e = $i(id); if (e && v && (!e.value || ((id === 'pc-arr' || id === 'pc-dep') && e.value === td()))) e.value = v; };
@@ -261,9 +280,12 @@
   window.twPcDocDel = function (id, k) { var r = byId(id); if (!r || !confirm('Remove this paper from the port call?')) return; r.docs.splice(k, 1); save(); twPcEdit(id); };
   window.twPcSave = function (id) {
     var g = function (k) { var e = $i('pc-' + k); return e ? String(e.value || '').trim() : ''; };
-    var rec = { vessel: g('vessel'), port: U(g('port')), arrival: g('arr'), arrTime: g('arrt'), departure: g('dep'), depTime: g('dept'), at: g('at'), berth: g('berth'), purpose: g('purpose'), charterer: g('charterer'),
+    var rec = { vessel: g('vessel'), port: U(g('port')), arrival: g('arr'), arrTime: g('arrt'), departure: g('dep'), depTime: g('dept'), at: g('at'), berth: g('berth'), purpose: g('purpose'), charterer: g('onch') === 'no' ? '' : U(g('charterer')), onCharter: g('onch'), job: g('job'),
       lastPort: U(g('last')), nextPort: U(g('next')), ndcOut: g('ndcout'), ndcIn: g('ndcin'), pcOut: g('pc'), agent: g('agent'), dues: g('dues'), master: g('master'), remarks: g('rem') };
     rec.arrEst = !!($i('pc-arrest') && $i('pc-arrest').checked);
+    var old0 = id ? byId(id) : null; if (rec.arrEst && old0 && (rec.arrTime && rec.arrTime !== (old0.arrTime || '') || rec.arrival !== arrOf(old0))) rec.arrEst = false;
+    if (rec.onCharter === 'yes' && !rec.charterer) { uiAlert('It went on charter — please pick or type the charterer.'); return; }
+    if (rec.ndcOut && rec.ndcOut === rec.ndcIn) { var nn = ndc(rec.ndcOut) || {}; uiAlert('The same NDC is picked as both the sailing NDC and the arrival NDC.\n\nNDC ' + (nn.ndcNo || '') + ' is ' + U(nn.fromPort) + ' → ' + U(nn.toPort) + ': it is the ' + (U(nn.toPort) === rec.port ? 'ARRIVAL NDC for ' + rec.port + ' — set “Sailing NDC” to none until the tug leaves ' + rec.port : 'SAILING NDC from ' + U(nn.fromPort)) + '.'); return; }
     var miss = []; if (!rec.vessel) miss.push('Vessel'); if (!rec.port) miss.push('Port'); if (!rec.arrival) miss.push('Arrived on');
     if (miss.length) { uiAlert('Please fill in:\n\n• ' + miss.join('\n• ')); return; }
     if (rec.departure && rec.departure < rec.arrival) { uiAlert('The sailing date is before the arrival date.'); return; }
@@ -319,7 +341,7 @@
           var cameOn = prev && U(prev.toPort) === U(n.fromPort) ? prev : null;
           var ex = have.filter(function (r) { return r.vessel === v && U(r.port) === U(n.fromPort) && !r.ndcOut && arrOf(r) <= n.sailDate && (!r.departure || r.departure >= n.sailDate); })[0];
           if (ex) out.push({ kind: 'link', id: ex.id, ndcOut: n.id, departure: ex.departure || n.sailDate, nextPort: U(n.toPort), text: 'Add sailing NDC ' + (n.ndcNo || '') + ' to the call at ' + U(n.fromPort) + ' (sailed ' + fd(n.sailDate) + ')', v: v });
-          else if (!(cameOn && usedIn[cameOn.id]))
+          else if (cameOn && !usedIn[cameOn.id])
             out.push({ kind: 'new', rec: { vessel: v, port: U(n.fromPort), arrival: cameOn ? cameOn.sailDate : n.sailDate, arrEst: 1, departure: n.sailDate, ndcOut: n.id, ndcIn: cameOn ? cameOn.id : '', lastPort: cameOn ? U(cameOn.fromPort) : '', nextPort: U(n.toPort), master: n.master || '', purpose: '', auto: 1 },
               text: 'Call at ' + U(n.fromPort) + ': ' + (cameOn ? 'arrived ≈ ' + fd(cameOn.sailDate) + ' on NDC ' + (cameOn.ndcNo || '') + ', ' : '') + 'sailed ' + fd(n.sailDate) + ' on NDC ' + (n.ndcNo || '') + ' → ' + U(n.toPort), v: v });
         }
@@ -328,7 +350,7 @@
           if (!usedIn[n.id] && !have.some(function (r) { return r.vessel === v && r.ndcIn === n.id; })) {
             var ex2 = have.filter(function (r) { return r.vessel === v && U(r.port) === U(n.toPort) && !r.ndcIn && arrOf(r) >= n.sailDate; })[0];
             if (ex2) out.push({ kind: 'link', id: ex2.id, ndcIn: n.id, text: 'Add arrival NDC ' + (n.ndcNo || '') + ' to the call at ' + U(n.toPort), v: v });
-            else out.push({ kind: 'new', rec: { vessel: v, port: U(n.toPort), arrival: n.sailDate, arrEst: 1, departure: '', ndcIn: n.id, lastPort: U(n.fromPort), master: n.master || '', auto: 1 },
+            else out.push({ kind: 'new', rec: { vessel: v, port: U(n.toPort), arrival: n.sailDate, arrEst: 1, departure: '', ndcIn: n.id, lastPort: U(n.fromPort), lastDep: n.sailDate, master: n.master || '', auto: 1 },
               text: 'Call at ' + U(n.toPort) + ': arrived ≈ ' + fd(n.sailDate) + ' on NDC ' + (n.ndcNo || '') + ' from ' + U(n.fromPort) + ' — still in port', v: v });
           }
         }
@@ -336,6 +358,31 @@
     });
     return out;
   }
+  /* one trip saved as two entries: a guessed call at the port it left (arrival ≈ the sailing day, nothing else filled)
+     + the real call at the port it arrived. Join them: the arrival keeps everything, the guess goes. */
+  function splitPairs() {
+    var out = [];
+    list().forEach(function (st) {
+      if (!st || !st.ndcOut || st.purpose || st.charterer || st.agent || st.dues || (st.docs || []).length || st.remarks) return;
+      if (!(st.arrEst && arrOf(st) === st.departure)) return;
+      if (list().some(function (r) { return r !== st && r.vessel === st.vessel && r.ndcOut && r.ndcOut === st.ndcIn; })) return;
+      var nx = list().filter(function (r) { return r !== st && r.vessel === st.vessel && (r.ndcIn === st.ndcOut || r.ndcOut === st.ndcOut) && U(r.port) !== U(st.port); })[0];
+      if (nx) out.push([st, nx]);
+    });
+    return out;
+  }
+  window.twPcJoin = function () {
+    var P = splitPairs(); if (!P.length) return toast('Nothing to join ✓', 'var(--ok)');
+    if (!confirm(P.map(function (p) { return vn(p[0].vessel) + ': ' + U(p[0].port) + ' → ' + U(p[1].port); }).join('\n') + '\n\nJoin each trip into one entry? The guessed entry at the port it left is removed; the arrival entry keeps “came from … sailed on …” and the NDC.')) return;
+    P.forEach(function (p) {
+      var st = p[0], nx = p[1];
+      if (nx.ndcOut === st.ndcOut) { nx.ndcIn = nx.ndcIn || st.ndcOut; nx.ndcOut = ''; }
+      if (nx.ndcOut && nx.ndcOut === nx.ndcIn) nx.ndcOut = '';
+      nx.ndcIn = nx.ndcIn || st.ndcOut; nx.lastPort = nx.lastPort || U(st.port); nx.lastDep = nx.lastDep || st.departure; if (!nx.master && st.master) nx.master = st.master;
+      DB[COL] = list().filter(function (r) { return r !== st; });
+    });
+    save(); try { audit('Port call register: ' + P.length + ' split trip(s) joined into one entry', 'var(--accent)'); } catch (e) {} twRenderPortCalls(); toast('🔗 ' + P.length + ' joined', 'var(--ok)');
+  };
   window.twPcBuild = function () {
     var items = buildFromNdc(), old = $i('pc-bd'); if (old) old.remove();
     window.__twPcBuild = items;
@@ -487,7 +534,7 @@
     + '.pc-f{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 10px}.pc-f .fi{width:auto}.pc-f label{display:flex;gap:6px;align-items:center;font-size:12px;color:var(--t3)}.pc-cnt{font-size:12px;color:var(--t3)}'
     + '.pc-tabs{display:flex;gap:6px;margin:0 0 10px;flex-wrap:wrap}.pc-tabs button{border:1px solid var(--b2);background:var(--s1,#fff);border-radius:999px;padding:5px 12px;font-size:12.5px;font-weight:700;cursor:pointer;color:inherit}.pc-tabs button.on{background:var(--accent,#2563eb);color:#fff;border-color:transparent}'
     + '.pc-t{width:100%;border-collapse:collapse}.pc-t th,.pc-t td{padding:8px 10px;border-bottom:1px solid var(--b1,#eef0f3);font-size:12.5px;text-align:left;vertical-align:top}.pc-t small{display:block;color:var(--t3);font-size:11px}.pc-t tr.pc-w td{background:#fffbeb}'
-    + '.pc-open{font-weight:800;color:#15803d}.pc-est{color:#b45309;font-weight:800;cursor:help}.pc-docs a{font-size:12px;white-space:nowrap}.pc-docs a.pc-in{color:var(--t3)}.pc-wt{margin-top:4px;font-size:11px;color:#b45309;font-weight:700}'
+    + '.pc-emp{font-size:11px;color:var(--t3);margin-top:4px}.pc-chb{color:#15803d;font-weight:700}.pc-open{font-weight:800;color:#15803d}.pc-est{color:#b45309;font-weight:800;cursor:help}.pc-docs a{font-size:12px;white-space:nowrap}.pc-docs a.pc-in{color:var(--t3)}.pc-wt{margin-top:4px;font-size:11px;color:#b45309;font-weight:700}'
     + '.pc-empty{text-align:center;padding:40px 20px;border:2px dashed var(--b2,#e5e7eb);border-radius:18px;color:var(--t3)}.pc-empty b{color:var(--t1)}.pc-empty>b:first-of-type{display:block;font-size:16px;margin:6px 0}'
     + '.pc-g{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}.pc-dt{display:grid;grid-template-columns:1fr 110px;gap:6px}.pc-chk{display:inline-flex;gap:6px;align-items:center;font-size:12.5px;margin:4px 12px 0 0;cursor:pointer}.pc-vs{display:flex;flex-wrap:wrap}'
     + '.pc-brow{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;padding:7px 4px;border-bottom:1px solid var(--b1,#eef0f3);font-size:12.5px;cursor:pointer}.pc-brow em{font-style:normal;font-size:10.5px;font-weight:800;background:var(--s2,#f1f5f9);border-radius:999px;padding:2px 8px}'

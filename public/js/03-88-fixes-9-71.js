@@ -160,7 +160,7 @@
     document.body.appendChild(o);
     function draw() {
       var h = cardHtml(m, opt);
-      o.innerHTML = '<div class="modal" style="max-width:760px;width:100%;max-height:94vh;overflow:auto;background:var(--s1,#fff);border-radius:16px;padding:18px"><div style="font-size:18px;font-weight:800;margin-bottom:8px">🪪 Crew ID card — ' + E(m.name) + '</div>'
+      o.innerHTML = '<div class="modal" style="max-width:760px;width:100%;max-height:94vh;overflow:auto;background:var(--s1,#fff);border-radius:16px;padding:18px"><div style="font-size:18px;font-weight:800;margin-bottom:8px">🆔 Crew ID card — ' + E(m.name) + '</div>'
         + '<div id="idc-prev" style="display:flex;gap:14px;flex-wrap:wrap;justify-content:center;background:#e2e8f0;border-radius:12px;padding:14px;zoom:1.25">' + h.front + h.back + '</div>'
         + (!m.photo ? '<div style="font-size:12px;color:#b45309;margin-top:6px">No photo yet — add one in the crew profile for the card.</div>' : '')
         + '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;margin-top:10px"><div class="fg" style="margin:0"><label class="fl">Valid till</label><input class="fi" type="date" id="idc-valid" value="' + E(opt.valid) + '"></div><div class="fg" style="margin:0"><label class="fl">Emergency contact (name · relation · phone)</label><input class="fi" id="idc-em" value="' + E(opt.emerg) + '"></div></div>'

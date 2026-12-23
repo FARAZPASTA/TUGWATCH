@@ -1,6 +1,6 @@
 {
-  "version": "9.99.9",
+  "version": "9.99.10",
   "minVersion": "9.98.0",
-  "notes": "Admin-only charter details with extensions; Master controls (field control, rules); access table shows every section; sailing status fixed.",
+  "notes": "Port calls: charter option, one entry per trip, clearer NDC lists; emojis in lists.",
   "apk": "https://github.com/FARAZPASTA/TUGWATCH/releases/latest"
 }

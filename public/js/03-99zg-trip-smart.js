@@ -1,6 +1,6 @@
 /* ═══════════════════════════════════════════════════════════════════════
    9.99.7 — Trip Register: defendering + advance records + HSD log link
-   • 🛟 Fendering / defendering as a job type: return from defendering the
+   • ⭕ Fendering / defendering as a job type: return from defendering the
      vessel (or taking fenders out), no. and type of fenders, linked to the
      STS job it belongs to (vessel + agent filled from it)
    • an STS where fenders were put on shows “↩ defendering not recorded”
@@ -87,7 +87,7 @@
     var b = '';
     if (t.cancelled) b += '<span class="tr-bd" style="background:#fee2e2;color:#991b1b">CANCELLED</span>';
     else if (t.plan) b += '<span class="tr-bd" style="background:#fef3c7;color:#92400e" title="Entered in advance — fills itself from the HSD log">📅 PLANNED</span>';
-    if (t.fend) b += '<span class="tr-bd" style="background:#e0f2fe;color:#075985">' + (/^Defend/i.test(t.fendAct || '') ? '↩ DEFENDERING' : /\+/.test(t.fendAct || '') ? '🛟 FENDER + RETURN' : '🛟 FENDERING') + '</span>';
+    if (t.fend) b += '<span class="tr-bd" style="background:#e0f2fe;color:#075985">' + (/^Defend/i.test(t.fendAct || '') ? '↩ DEFENDERING' : /\+/.test(t.fendAct || '') ? '⭕ FENDER + RETURN' : '⭕ FENDERING') + '</span>';
     return b;
   };
   function fendersOut(t) { return t.sts && !t.cancelled && (t.fendOut || /fender|mooring \(going|mooring \+/i.test(t.stsStage || '')); }
@@ -96,8 +96,8 @@
     var o = '';
     if (t.fend) { var s = t.linkSts && reg().filter(function (x) { return x && x.id === t.linkSts; })[0]; o += '<div class="tr-nt">' + E([t.fendNo ? t.fendNo + ' fender' + (+t.fendNo > 1 ? 's' : '') : '', t.fendType || '', s ? 'for STS of ' + fd(s.date) + ' (' + (s.ship1 || '') + ' ⇄ ' + (s.ship2 || '') + ')' : ''].filter(Boolean).join(' · ')) + '</div>'; }
     if (fendersOut(t)) { var d = defFor(t); o += d ? '<div class="tr-nt" style="color:#15803d">✓ defendering recorded ' + fd(d.date) + '</div>' : '<div class="tr-nt" style="color:#b45309">↩ defendering not recorded yet <a href="#" onclick="event.preventDefault();twTripDefender(\'' + E(t.id) + '\')">+ record it</a></div>'; }
-    if (t.fendLoss && t.fendLoss.length) o += '<div class="tr-nt" style="color:#b91c1c">🛟 ' + E(t.fendLoss.map(function (x) { return 'fender ' + x.no + ' ' + x.what; }).join(', ')) + ' — add to the bill</div>';
-    if (t.fenders && t.fenders.length) o += '<div class="tr-nt">🛟 fenders: ' + E(t.fenders.map(function (id) { var f = fenders().filter(function (x) { return x.id === id; })[0]; return f ? f.no : '?'; }).join(', ')) + '</div>';
+    if (t.fendLoss && t.fendLoss.length) o += '<div class="tr-nt" style="color:#b91c1c">⭕ ' + E(t.fendLoss.map(function (x) { return 'fender ' + x.no + ' ' + x.what; }).join(', ')) + ' — add to the bill</div>';
+    if (t.fenders && t.fenders.length) o += '<div class="tr-nt">⭕ fenders: ' + E(t.fenders.map(function (id) { var f = fenders().filter(function (x) { return x.id === id; })[0]; return f ? f.no : '?'; }).join(', ')) + '</div>';
     if (t.doneFromHsd || (t.hsdFill && t.hsdFill.what)) o += '<div class="tr-nt" style="color:#1d4ed8">⛽ ' + (t.doneFromHsd ? 'done — ' : '') + 'filled from the HSD log' + (t.hsdFill ? ' (' + t.hsdFill.what.filter(function (x) { return x !== 'done'; }).join(', ') + ')' : '') + '</div>';
     if (t.plan && t.date < td()) o += '<div class="tr-nt" style="color:#b45309">⚠ day passed, nothing in the HSD log — <a href="#" onclick="event.preventDefault();twTripMark(\'' + E(t.id) + '\',\'done\')">✓ it was done</a> · <a href="#" onclick="event.preventDefault();twTripMark(\'' + E(t.id) + '\',\'cancel\')">✕ cancelled</a></div>';
     return o;
@@ -124,7 +124,7 @@
     var h = '';
     if (miss.length) h += box('m', '🧾', 'In the HSD logs but not in the register — bill them?', miss.length + ' in the last 60 days', miss.slice(0, 40).map(function (x) { return '<div class="tr-sm-r"><span><b>' + E(vn(x.vid)) + '</b> · ' + fd(x.date) + (x.st ? ' · ' + E(x.st + (x.sp ? '–' + x.sp : '')) : '') + ' · ' + E([x.assisted, x.job, x.loc].filter(Boolean).join(' · ') || 'job') + (x.litres ? ' · ' + Math.round(x.litres) + ' L' : '') + '</span><button class="btn btn-primary btn-sm" onclick="twTripFromHsd(\'' + E(x.key) + '\',' + x.ti + ')">＋ Add</button><button class="btn btn-ghost btn-sm" onclick="twTripIgnore(\'' + E(x.key) + '\',' + x.ti + ')">Not billable</button></div>'; }).join(''), 'warn');
     if (fend.length) h += box('f', '↩', 'Fenders still out — defendering not recorded', fend.length, fend.map(function (t) { return '<div class="tr-sm-r"><span><b>' + E(vn(t.vid)) + '</b> · STS ' + fd(t.date) + ' · ' + E((t.ship1 || '') + ' ⇄ ' + (t.ship2 || '')) + ' · ' + E(t.agent || '') + '</span><button class="btn btn-primary btn-sm" onclick="twTripDefender(\'' + E(t.id) + '\')">＋ Record defendering</button></div>'; }).join(''), 'info');
-    if (FO.length) h += box('o', '🛟', 'Fenders out for more than ' + fendDays() + ' days', FO.length, FO.map(function (f) { return '<div class="tr-sm-r"><span><b>' + E(f.no) + '</b> ' + E([f.size, f.type].filter(Boolean).join(' · ')) + ' — on <b>' + E(f.ship || '?') + '</b> since ' + fd(f.since) + '</span><button class="btn btn-ghost btn-sm" onclick="twFenders()">Open fenders</button></div>'; }).join(''), 'warn');
+    if (FO.length) h += box('o', '⭕', 'Fenders out for more than ' + fendDays() + ' days', FO.length, FO.map(function (f) { return '<div class="tr-sm-r"><span><b>' + E(f.no) + '</b> ' + E([f.size, f.type].filter(Boolean).join(' · ')) + ' — on <b>' + E(f.ship || '?') + '</b> since ' + fd(f.since) + '</span><button class="btn btn-ghost btn-sm" onclick="twFenders()">Open fenders</button></div>'; }).join(''), 'warn');
     if (plan.length) h += box('p', '📅', 'Planned (advance records)', plan.length + (plan.some(function (t) { return t.date < td(); }) ? ' · ' + plan.filter(function (t) { return t.date < td(); }).length + ' past' : ''), plan.map(function (t) { return '<div class="tr-sm-r"><span><b>' + E(vn(t.vid)) + '</b> · ' + fd(t.date) + ' · ' + E([t.agent, names(t).join(' ⇄ '), t.location].filter(Boolean).join(' · ')) + (t.date < td() ? ' · <b style="color:#b45309">no HSD entry yet</b>' : '') + '</span><button class="btn btn-ghost btn-sm" onclick="twTripForm(\'' + E(t.id) + '\')">✏️</button>' + (t.date <= td() ? '<button class="btn btn-ghost btn-sm" onclick="twTripMark(\'' + E(t.id) + '\',\'done\')">✓ Done</button><button class="btn btn-ghost btn-sm" onclick="twTripMark(\'' + E(t.id) + '\',\'cancel\')">✕ Cancelled</button>' : '') + '</div>'; }).join(''), '');
     return '<div class="tr-smart">' + h + '</div>';
   };
@@ -170,14 +170,14 @@
         var r = oF.apply(this, arguments), m = $i('tw-trip'); if (!m) return r;
         var rec = id ? reg().filter(function (x) { return x && x.id === id; })[0] || {} : {};
         var ty = m.querySelector('input[name="tr-ty"]'), row = ty && ty.closest('div');
-        if (row) { var l = document.createElement('label'); l.className = 'tr-ty'; l.innerHTML = '<input type="radio" name="tr-ty" value="fend"' + (rec.fend ? ' checked' : '') + ' onchange="twTripType()"> 🛟 Fendering / defendering'; row.appendChild(l); }
+        if (row) { var l = document.createElement('label'); l.className = 'tr-ty'; l.innerHTML = '<input type="radio" name="tr-ty" value="fend"' + (rec.fend ? ' checked' : '') + ' onchange="twTripType()"> ⭕ Fendering / defendering'; row.appendChild(l); }
         var grid = m.querySelector('#tr-ship') && m.querySelector('#tr-ship').closest('.fg').parentNode;
         if (grid) {
           var S = stsList(), fg = function (lab, inner, wide) { return '<div class="fg tr-fend" style="margin:0' + (wide ? ';grid-column:1/-1' : '') + '"><label class="fl">' + lab + '</label>' + inner + '</div>'; };
           grid.insertAdjacentHTML('beforeend', fg('Fender job', '<select class="fi" id="tr-fact">' + FACT.map(function (x) { return '<option' + (x === rec.fendAct ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select>')
             + fg('For the STS job', '<select class="fi" id="tr-fsts" onchange="twTripFendLink(this.value)"><option value="">— not linked —</option>' + S.map(function (x) { return '<option value="' + E(x.id) + '"' + (x.id === rec.linkSts ? ' selected' : '') + '>' + E(fd(x.date) + ' · ' + vn(x.vid) + ' · ' + (x.ship1 || '') + ' ⇄ ' + (x.ship2 || '') + (x.agent ? ' · ' + x.agent : '')) + '</option>'; }).join('') + '</select>')
             + fg('No. of fenders', '<input class="fi" id="tr-fno" type="number" min="0" value="' + E(rec.fendNo || '') + '">')
-            + '<div class="fg" style="margin:0;grid-column:1/-1" id="tr-fens-wrap"><label class="fl">🛟 Which fenders</label><div id="tr-fens"></div></div>'
+            + '<div class="fg" style="margin:0;grid-column:1/-1" id="tr-fens-wrap"><label class="fl">⭕ Which fenders</label><div id="tr-fens"></div></div>'
             + fg('Fender type', '<input class="fi" id="tr-ftype" list="tr-ftypes" value="' + E(rec.fendType || '') + '" placeholder="e.g. Yokohama 3.3 × 6.5 m"><datalist id="tr-ftypes"><option value="Yokohama pneumatic"><option value="Foam filled"><option value="Tyre fender"><option value="Hose + fenders"></datalist>'));
           var stsStage = $i('tr-stage');
           if (stsStage) { stsStage.closest('.fg').insertAdjacentHTML('afterend', '<div class="fg tr-sts" style="margin:0"><label class="fl">Fenders left on the vessel?</label><select class="fi" id="tr-fout"><option value="">No / not ours</option><option value="1"' + (rec.fendOut ? ' selected' : '') + '>Yes — defendering trip to follow</option></select></div>'); }
@@ -222,7 +222,7 @@
   window.twFenders = function () {
     var F = fenders().sort(function (a, b) { return String(a.no).localeCompare(String(b.no), undefined, { numeric: true }); }), o = $i('tw-fen'); if (o) o.remove();
     var m = document.createElement('div'); m.id = 'tw-fen'; m.className = 'overlay on'; m.style.zIndex = 10070;
-    m.innerHTML = '<div class="modal" style="max-width:720px"><div class="modal-title">🛟 Fender register</div><div class="modal-sub">Every fender: in store or out on which vessel since when. Fendering and defendering trips move them; lost or damaged ones go on that STS bill.</div>'
+    m.innerHTML = '<div class="modal" style="max-width:720px"><div class="modal-title">⭕ Fender register</div><div class="modal-sub">Every fender: in store or out on which vessel since when. Fendering and defendering trips move them; lost or damaged ones go on that STS bill.</div>'
       + '<div style="max-height:46vh;overflow:auto"><table style="width:100%;border-collapse:collapse;font-size:12.5px"><tr style="text-align:left;color:var(--t3)"><th style="padding:5px">No.</th><th>Size / type</th><th>Status</th><th>Where / since</th><th></th></tr>'
       + (F.length ? F.map(function (f) { var c = FST[f.status] || FST.store, late = f.status === 'out' && f.since && f.since <= addD(td(), -fendDays()); return '<tr style="border-top:1px solid var(--b1)"><td style="padding:5px"><b>' + E(f.no) + '</b></td><td>' + E([f.size, f.type].filter(Boolean).join(' · ')) + '</td><td><span class="tr-bd" style="background:' + c[0] + ';color:#fff">' + c[1] + '</span></td><td>' + (f.status === 'out' ? E(f.ship || '') + ' · ' + fd(f.since) + (late ? ' <b style="color:#b91c1c">(' + Math.round((new Date(td()) - new Date(f.since)) / 864e5) + ' days)</b>' : '') : '') + '</td><td style="white-space:nowrap"><select class="fi" style="width:auto;font-size:11.5px;padding:2px 4px" onchange="twFenderSet(\'' + E(f.id) + '\',this.value)"><option value="">change…</option>' + Object.keys(FST).filter(function (k) { return k !== f.status; }).map(function (k) { return '<option value="' + k + '">' + FST[k][1] + '</option>'; }).join('') + '<option value="__del">Remove from register</option></select></td></tr>'; }).join('') : '<tr><td colspan="5" style="padding:10px;color:var(--t3)">No fenders yet — add them below.</td></tr>') + '</table></div>'
       + '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px"><input class="fi" id="fen-no" placeholder="No. / mark (e.g. F-3)" style="width:140px"><input class="fi" id="fen-size" placeholder="Size (e.g. 3.3 × 6.5 m)" style="width:170px"><input class="fi" id="fen-type" list="tr-ftypes2" placeholder="Type" style="width:150px"><datalist id="tr-ftypes2"><option value="Yokohama pneumatic"><option value="Foam filled"><option value="Tyre fender"></datalist><button class="btn btn-outline btn-sm" onclick="twFenderAdd()">＋ Add fender</button></div>'
@@ -285,7 +285,7 @@
     $i('tw-nom').remove(); toast('📅 ' + made.length + ' planned trip' + (made.length > 1 ? 's' : '') + ' saved', 'var(--ok)'); OPEN.p = true; twRenderTrips();
   };
   /* header buttons */
-  setInterval(function () { var p = document.getElementById('p-trip-register'), h = p && p.classList.contains('on') && p.querySelector('.page-header > div:last-child'); if (!h || h.querySelector('.tr-nom-btn')) return; h.insertAdjacentHTML('afterbegin', '<button class="btn btn-outline tr-nom-btn" onclick="twTripNominate()">📥 Ship expected</button><button class="btn btn-outline" onclick="twFenders()">🛟 Fenders</button>'); }, 1000);
+  setInterval(function () { var p = document.getElementById('p-trip-register'), h = p && p.classList.contains('on') && p.querySelector('.page-header > div:last-child'); if (!h || h.querySelector('.tr-nom-btn')) return; h.insertAdjacentHTML('afterbegin', '<button class="btn btn-outline tr-nom-btn" onclick="twTripNominate()">📥 Ship expected</button><button class="btn btn-outline" onclick="twFenders()">⭕ Fenders</button>'); }, 1000);
 
   /* the HSD log matters for alerts too */
   if (typeof window.twAlertItems === 'function') {
@@ -295,7 +295,7 @@
       try {
         var ig = DB.tripIgnore || {}, H = hsdTrips(addD(td(), -14), td()), miss = H.filter(function (h) { return billable(h) && !ig[h.key + '#' + h.ti] && !covered(h); });
         if (miss.length) list.push({ key: 'trmiss|' + miss.map(function (h) { return h.key + h.ti; }).join(','), kind: 'Fuel check', icon: '🧾', who: 'Trip Register', page: 'trip-register', sev: 'soon', date: td(), days: null, what: miss.length + ' job' + (miss.length > 1 ? 's' : '') + ' in the HSD logs (last 14 days) not in the Trip Register — may not be billed', note: miss.slice(0, 3).map(function (h) { return vn(h.vid) + ' ' + fd(h.date) + ' ' + (h.assisted || h.job); }).join(' · ') });
-        fenders().forEach(function (f) { if (f.status === 'out' && f.since && f.since <= addD(td(), -fendDays())) list.push({ key: 'fenout|' + f.id + '|' + f.since, kind: 'Fuel check', icon: '🛟', who: 'Fenders', page: 'trip-register', sev: 'soon', date: f.since, days: null, what: 'Fender ' + f.no + ' out on ' + (f.ship || '?') + ' since ' + fd(f.since) }); });
+        fenders().forEach(function (f) { if (f.status === 'out' && f.since && f.since <= addD(td(), -fendDays())) list.push({ key: 'fenout|' + f.id + '|' + f.since, kind: 'Fuel check', icon: '⭕', who: 'Fenders', page: 'trip-register', sev: 'soon', date: f.since, days: null, what: 'Fender ' + f.no + ' out on ' + (f.ship || '?') + ' since ' + fd(f.since) }); });
         reg().forEach(function (t) { if (t && fendersOut(t) && !defFor(t) && t.date >= addD(td(), -30)) list.push({ key: 'trdef|' + t.id, kind: 'Fuel check', icon: '↩', who: vn(t.vid), vid: t.vid, page: 'trip-register', sev: 'soon', date: t.date, days: null, what: 'Defendering not recorded for the STS of ' + fd(t.date) + ' (' + (t.ship1 || '') + ' ⇄ ' + (t.ship2 || '') + ')' }); });
       } catch (e) {}
       return list;

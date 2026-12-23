@@ -125,7 +125,7 @@
     var links = [['🎨', 'Look, menu & default for everyone', "twCustomise()", 'twCustomise'], ['🧩', 'Dashboard blocks', 'openDashConfig()', 'openDashConfig'], ['☰', 'Sidebar order & hidden items', 'openSidebarConfig()', 'openSidebarConfig'],
       ['👥', 'Users & what each person can do', "go('users')", 'go'], ['🔔', 'Alerts — what, who, when', 'twAlSettings()', 'twAlSettings'], ['⛽', 'Fuel checks & limits', 'twFuelAlertSettings()', 'twFuelAlertSettings'],
       ['⏰', 'Fuel log reminders', 'twFuelRemindSettings()', 'twFuelRemindSettings'], ['🛢', 'Oil change rules (hours / months)', 'twOilSettings()', 'twOilSettings'], ['🖨', 'Letterheads & print', 'twLhSettings()', 'twLhSettings'],
-      ['🧹', 'Swachh settings', 'twSwachhSettings()', 'twSwachhSettings'], ['🛟', 'Fender register', 'twFenders()', 'twFenders'], ['📜', 'Charters (admins only)', 'twCharters()', 'twCharters'],
+      ['🧹', 'Swachh settings', 'twSwachhSettings()', 'twSwachhSettings'], ['⭕', 'Fender register', 'twFenders()', 'twFenders'], ['📜', 'Charters (admins only)', 'twCharters()', 'twCharters'],
       ['⚙️', 'Master settings (company, ticker, branding, security)', "go('godpanel')", 'go'], ['🛡', 'Security log', "go('seclog')", 'go'], ['💾', 'Backups', "go('backup')", 'go']].filter(function (l) { return has(l[3]); });
     var P = window.TW_TIDE_PORTS || {};
     host.innerHTML = '<div class="page-hdr"><div class="page-hdr-title">👑 Master controls</div><div></div></div>'

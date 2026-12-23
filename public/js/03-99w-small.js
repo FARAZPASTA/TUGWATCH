@@ -1,6 +1,6 @@
 /* ═══════════════════════════════════════════════════════════════════════
    9.93.0 — Small things that make daily work easier
-   🪪 Tug profile card (tap any tug name)
+   🆔 Tug profile card (tap any tug name)
    S2 compact / comfortable   S3 colour per company   S4 clear menu badges
    S5 tug name chips          S6 tidy phone top bar   S8 print preview
    S10 sort any column        S13 act on many rows    S14 row colours by date
@@ -42,7 +42,7 @@
   function photoOf(v) { var p = v && ((Array.isArray(v.photos) && v.photos[0]) || v.photo || v.specPhoto); return p ? (typeof twPhotoSrc === 'function' ? twPhotoSrc(p) : (p.url || p.data || p)) : ''; }
   function status(vid) { try { return twTugStatus(vid); } catch (e) { return { color: '#16a34a', text: 'Working', k: 'work' }; } }
 
-  /* ═════════════ 🪪 tug profile card ═════════════ */
+  /* ═════════════ 🆔 tug profile card ═════════════ */
   window.twTugCard = function (vid) {
     var v = vmaps().byId[vid]; if (!v) return;
     var st = status(vid), ph = photoOf(v), co = L('companies').filter(function (c) { return c.id === v.company; })[0];
@@ -72,10 +72,10 @@
     var t = ['🚢 *' + v.name + '*', (v.type || '') + (v.built ? ', built ' + v.built : ''), v.officialNo || v.regNum ? 'Official No.: ' + (v.officialNo || v.regNum) : '', v.imo ? 'IMO: ' + v.imo : '', v.callsign ? 'Call sign: ' + v.callsign : '', v.hp ? 'Engine: ' + v.hp + ' HP' : '', v.bp ? 'Bollard pull: ' + v.bp + ' T' : '', 'Status: ' + st.text, co ? 'Owner: ' + co.name : ''].filter(Boolean).join('\n');
     window.open('https://wa.me/?text=' + encodeURIComponent(t), '_blank');
   };
-  /* 🪪 on every tug card */
+  /* 🆔 on every tug card */
   function tugCardButtons() {
-    [].forEach.call(document.querySelectorAll('.vacc[id^="vc-"] .vacc-hdr-r'), function (r) { if (r.querySelector('.tw-tc-btn')) return; var vid = r.closest('.vacc').id.slice(3); var b = document.createElement('button'); b.className = 'btn btn-ghost btn-sm tw-tc-btn'; b.title = 'Tug card'; b.textContent = '🪪'; b.onclick = function (e) { e.stopPropagation(); twTugCard(vid); }; r.insertBefore(b, r.firstChild); });
-    var vid0; [].forEach.call(document.querySelectorAll('.tw-map-r:not([data-tc])'), function (r, i) { r.setAttribute('data-tc', 1); var rows = window.__twMapRows || []; var rr = rows[i]; if (!rr) return; var b = document.createElement('button'); b.className = 'btn btn-ghost btn-sm'; b.textContent = '🪪'; b.onclick = function (e) { e.stopPropagation(); twTugCard(rr.v.id); }; r.appendChild(b); });
+    [].forEach.call(document.querySelectorAll('.vacc[id^="vc-"] .vacc-hdr-r'), function (r) { if (r.querySelector('.tw-tc-btn')) return; var vid = r.closest('.vacc').id.slice(3); var b = document.createElement('button'); b.className = 'btn btn-ghost btn-sm tw-tc-btn'; b.title = 'Tug card'; b.textContent = '🆔'; b.onclick = function (e) { e.stopPropagation(); twTugCard(vid); }; r.insertBefore(b, r.firstChild); });
+    var vid0; [].forEach.call(document.querySelectorAll('.tw-map-r:not([data-tc])'), function (r, i) { r.setAttribute('data-tc', 1); var rows = window.__twMapRows || []; var rr = rows[i]; if (!rr) return; var b = document.createElement('button'); b.className = 'btn btn-ghost btn-sm'; b.textContent = '🆔'; b.onclick = function (e) { e.stopPropagation(); twTugCard(rr.v.id); }; r.appendChild(b); });
   }
 
   /* ═════════════ S5 · tug name chips  +  S3 company colour on rows ═════════════ */
@@ -390,7 +390,7 @@
 
   /* ═════════════ S34 · tip of the day ═════════════ */
   var TIPS = [
-    'Tap any tug name in a list to see its 🪪 tug card — status, papers due, crew and the last port.',
+    'Tap any tug name in a list to see its 🆔 tug card — status, papers due, crew and the last port.',
     'Click a column heading in any table to sort it. Click again to reverse.',
     'Press ← → in the file viewer to go through all files of a folder.',
     'Swipe an alert to the right on the phone to mark it done, to the left to snooze it.',

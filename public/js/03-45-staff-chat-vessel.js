@@ -1,7 +1,7 @@
 /* ═══════════════════════════════════════════════════════════════════════
    TugWatch v9.36.0 — Office staff, chat with the Master, vessel type
    • Office staff cards tidied: passport photo, name, designation, details, then one row of
-     buttons (👁 View · ✏️ Edit · 🪪 ID · ↪ Out · 🗑). 👁 View shows everything with the photo
+     buttons (👁 View · ✏️ Edit · 🆔 ID · ↪ Out · 🗑). 👁 View shows everything with the photo
      and the ID documents; 🖨 Print ID card.
    • Passport-size photo when adding / editing staff (cropped and made small automatically).
    • Editing a staff member no longer wipes the ID files already uploaded.
@@ -58,7 +58,7 @@
         + '<div><span>Joined:</span> ' + esc(fd(s.doj) || '—') + (s.dol ? ' · <span>Left:</span> ' + esc(fd(s.dol)) : '') + '</div></div>'
         + '<div class="tw-os-act"><button class="btn btn-primary btn-sm tw-ro-ok" onclick="twStaffView(' + i + ')">👁 View</button>'
         + (canAddStaff() ? '<button class="btn btn-outline btn-sm" onclick="twStaffEdit(' + i + ')">✏️ Edit</button>' : '')
-        + (s.govtIdData ? '<button class="btn btn-outline btn-sm tw-ro-ok" onclick="twStaffDoc(' + i + ',\'govt\')">🪪 ID</button>' : '')
+        + (s.govtIdData ? '<button class="btn btn-outline btn-sm tw-ro-ok" onclick="twStaffDoc(' + i + ',\'govt\')">🆔 ID</button>' : '')
         + (tab !== 'prev' && canAddStaff() ? '<button class="btn btn-warn btn-sm" data-os-moveout="' + i + '">↪ Out</button>' : '')
         + (canDelStaff() ? '<button class="btn btn-danger btn-sm" data-os-del="' + i + '" title="Delete">🗑</button>' : '') + '</div></div>';
     }).join('');
