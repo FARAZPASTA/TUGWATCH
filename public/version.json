@@ -1,6 +1,6 @@
 {
-  "version": "9.99.3",
+  "version": "9.99.4",
   "minVersion": "9.98.0",
-  "notes": "Bulk entry: problem cells fully red with the reason written at the end of each row; shifted columns put right by themselves; names that are not vessels can be fixed for all rows at once. Vessel card: call the Master or Driver in one tap, and see every crew member\u2019s number.",
+  "notes": "A bunker receipt can now go straight into the tug\u2019s fuel log: received goes up and the closing (and later days) rise by the same litres.",
   "apk": "https://github.com/FARAZPASTA/TUGWATCH/releases/latest"
 }
