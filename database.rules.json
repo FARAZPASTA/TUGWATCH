@@ -62,6 +62,10 @@
           ".write": "auth != null && (root.child('tugwatch_roles').child(auth.uid).child('role').val() === 'master' || root.child('tugwatch_roles').child(auth.uid).child('role').val() === 'admin') || (auth != null && root.child('tugwatch_roles').child(auth.uid).child('role').exists() && (auth.uid === $uid || root.child('tugwatch_pw').child($id).child('owner').val() === auth.uid || newData.parent().parent().parent().child('tugwatch_pw').child($id).child('owner').val() === auth.uid))"
         }
       }
+    },
+    "tugwatch_admin": {
+      ".read": "auth != null && (root.child('tugwatch_roles').child(auth.uid).child('role').val() === 'master' || root.child('tugwatch_roles').child(auth.uid).child('role').val() === 'admin')",
+      ".write": "auth != null && (root.child('tugwatch_roles').child(auth.uid).child('role').val() === 'master' || root.child('tugwatch_roles').child(auth.uid).child('role').val() === 'admin')"
     }
   }
 }
