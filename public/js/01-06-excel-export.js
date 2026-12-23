@@ -531,7 +531,10 @@ function renderFuelIntel() {
   const cards = $('fi-vessel-cards'); cards.innerHTML = '';
 
   // ── PER VESSEL LOOP ──────────────────────────────────────────────────
+  if (window.__fiVid && !DB.vessels.some(x => x && x.id === window.__fiVid)) window.__fiVid = '';
+  if (window.__fiVid) { const fb = document.createElement('div'); fb.className = 'tw-fi-only'; fb.innerHTML = 'Showing <b>' + esc(vname(window.__fiVid)) + '</b> only · <a href="#" onclick="event.preventDefault();window.__fiVid=\'\';renderFuelIntel()">show all vessels</a>'; cards.appendChild(fb); }
   DB.vessels.forEach(v => {
+    if (!v || (window.__fiVid && v.id !== window.__fiVid)) return;
     const tripData = getVesselTripsInRange(v.id, days);
     if (!tripData.length) {
       // Show empty card
@@ -548,8 +551,9 @@ function renderFuelIntel() {
     let vME = 0, vDG = 0, vFlags = [], vMathOk = 0, vMathChecked = 0;
     const dailyMe = {}, dailyLph = {};
 
-    tripData.forEach(({ date, trip: t }) => {
+    tripData.forEach(({ date, key, trip: t }) => {
       if (!t) return;
+      const ti = (DB.hsd[key] && DB.hsd[key].trips || []).indexOf(t);
       t.me = t.me || {}; t.dg = t.dg || {}; t.hsd = t.hsd || {};
       t.me.cons = Number(t.me.cons)||0; t.dg.cons = Number(t.dg.cons)||0;
       vME += t.me.cons; vDG += t.dg.cons;
@@ -561,13 +565,13 @@ function renderFuelIntel() {
 
       if (t.hsd.open > 0 || t.hsd.close > 0) {
         vMathChecked++; totalMathChecked++;
-        const exp = Math.max(0, t.hsd.open + t.hsd.recv - t.hsd.close);
-        if (Math.abs(exp - t.hsd.cons) <= FI_CONFIG.mathToleranceLtr) { vMathOk++; totalMathOk++; }
+        const exp = Math.max(0, (Number(t.hsd.open)||0) + (Number(t.hsd.recv)||0) - (Number(t.hsd.out)||0) - (Number(t.hsd.close)||0));
+        if (Math.abs(exp - (Number(t.hsd.cons)||0)) <= Math.max(2, FI_CONFIG.mathToleranceLtr)) { vMathOk++; totalMathOk++; }
       }
 
       const flags = analyseTrip(t, v.id, date, vesselAvgLph);
       flags.forEach(f => {
-        vFlags.push({ date, flag: f, by: t._by || '—', loc: t.loc || '' });
+        vFlags.push({ date, flag: f, by: t._by || '—', loc: t.loc || '', key, ti, edits: t.edits || [] });
         if (f.severity === 'critical') { allCritical.push({ vessel: v.name, date, flag: f, by: t._by || '—' }); totalFraudFlags++; }
         else allWarnings.push({ vessel: v.name, date, flag: f, by: t._by || '—' });
       });
@@ -601,12 +605,15 @@ function renderFuelIntel() {
 
     // Flags HTML
     const flagsHtml = vFlags.length
-      ? vFlags.map(({ date, flag: f, by, loc }) => `
+      ? vFlags.slice().sort((a, b) => a.date < b.date ? 1 : -1).map(({ date, flag: f, by, loc, key, ti, edits }) => `
         <div class="fi-alert-row ${f.severity==='critical'?'fi-alert-crit':'fi-alert-warn'}" style="margin-bottom:6px">
           <div class="fi-alert-icon ${f.severity==='critical'?'fi-alert-icon-crit':'fi-alert-icon-warn'}">${f.severity==='critical'?'⚠':'!'}</div>
           <div class="fi-alert-body">
             <div class="fi-alert-title">${f.title}</div>
             <div class="fi-alert-detail" style="margin-top:3px">${f.detail}</div>
+            ${f.suggest ? `<div class="tw-fi-sug">💡 ${f.suggest}</div>` : ''}
+            ${edits && edits.length ? `<div class="tw-fi-ed">✎ Corrected ${edits.length}× — last by ${esc(edits[edits.length-1].by||'')} on ${esc(String(edits[edits.length-1].at||'').split(',')[0])}: ${esc(String(edits[edits.length-1].what||'').slice(0,120))}</div>` : ''}
+            <div class="tw-fi-act"><button class="btn btn-primary btn-sm" onclick="twFiFix('${key}',${ti},'${f.type}')">✏ ${f.type==='CHAIN_BREAK'?'Correct the opening':f.type==='MATH_FRAUD'?'Correct the figures':'Open this log'}</button>${f.prevKey ? `<button class="btn btn-outline btn-sm" onclick="twFiFix('${f.prevKey}',${f.prevTi||0},'PREV')">✏ Open ${f.prevLabel||'previous log'}</button>` : ''}</div>
             <div style="margin-top:5px;display:flex;gap:8px;flex-wrap:wrap">
               <span style="font-size:9px;background:var(--s4);border:1px solid var(--b1);border-radius:4px;padding:2px 6px;color:var(--t3)">📅 ${date}</span>
               ${loc ? `<span style="font-size:9px;background:var(--s4);border:1px solid var(--b1);border-radius:4px;padding:2px 6px;color:var(--t3)">📍 ${loc}</span>` : ''}
@@ -625,6 +632,7 @@ function renderFuelIntel() {
 
     const card = document.createElement('div');
     card.className = 'fi-vessel-card';
+    card.id = 'fi-card-' + v.id;
     card.innerHTML = `
       <div class="fi-vessel-hdr">
         <div class="fi-score-ring ${scoreClass}" title="Data integrity: ${integrity}%">${integrity}%</div>

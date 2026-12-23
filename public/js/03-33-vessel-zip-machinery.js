@@ -201,7 +201,9 @@ function twMachHtml(r) {
     + '<h4 style="margin-top:10px">🔌 Generators (each one separately)</h4><div class="tw-mg">'
     + fg('No. of generators', '<select class="fi" id="twm-dgcount">' + opt(TW_DG_MAX, 0, dgc, 'generator') + '</select>') + '</div>';
   for (var i = 1; i <= TW_DG_MAX; i++) {
+    var sd = r['dg' + i + 'Side'] || (i === 1 ? 'Port' : i === 2 ? 'Stbd' : '');
     h += '<div class="tw-dg" data-dg="' + i + '"' + (i > dgc ? ' style="display:none"' : '') + '><b>Generator ' + i + '</b><div class="tw-mg" style="margin-top:6px">'
+      + fg('Side (as in the fuel log)', '<select class="fi" id="twm-dg' + i + '-side">' + ['Port', 'Stbd', 'Emergency', 'Harbour', 'Other'].map(function (x) { return '<option' + (x === sd ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select>')
       + fg('Make / model', '<input class="fi" id="twm-dg' + i + '-make" value="' + e('dg' + i + 'Make') + '" placeholder="e.g. Kirloskar 4R1040">', 1)
       + fg('Output (KVA)', inp('twm-dg' + i + '-kva', e('dg' + i + 'Kva'), 'e.g. 63'))
       + fg('Output (kW)', inp('twm-dg' + i + '-kw', e('dg' + i + 'Kw'), 'e.g. 50'))
@@ -252,10 +254,10 @@ function twMachRead(root) {
   };
   var dgc = twNum(o.dgcount);
   for (var i = 1; i <= TW_DG_MAX; i++) {
-    var on = i <= dgc, mk = on ? g('twm-dg' + i + '-make') : '', kva = on ? twNum(g('twm-dg' + i + '-kva')) : 0, kw = on ? twNum(g('twm-dg' + i + '-kw')) : 0, rpm = on ? g('twm-dg' + i + '-rpm') : '', fu = on ? twNum(g('twm-dg' + i + '-fuel')) : 0;
-    o['dg' + i + 'Make'] = mk; o['dg' + i + 'Kva'] = kva || ''; o['dg' + i + 'Kw'] = kw || ''; o['dg' + i + 'Rpm'] = rpm; o['dg' + i + 'Fuel'] = fu || '';
+    var on = i <= dgc, mk = on ? g('twm-dg' + i + '-make') : '', kva = on ? twNum(g('twm-dg' + i + '-kva')) : 0, kw = on ? twNum(g('twm-dg' + i + '-kw')) : 0, rpm = on ? g('twm-dg' + i + '-rpm') : '', fu = on ? twNum(g('twm-dg' + i + '-fuel')) : 0, sd = on ? g('twm-dg' + i + '-side') : '';
+    o['dg' + i + 'Side'] = sd; o['dg' + i + 'Make'] = mk; o['dg' + i + 'Kva'] = kva || ''; o['dg' + i + 'Kw'] = kw || ''; o['dg' + i + 'Rpm'] = rpm; o['dg' + i + 'Fuel'] = fu || '';
     o['dg' + i] = on ? [kva ? kva + ' KVA' : (kw ? kw + ' kW' : ''), mk].filter(Boolean).join(' / ') : '';
-    o['dg' + i + 'Spec'] = on ? [mk, kva ? kva + ' KVA' : '', kw ? kw + ' kW' : '', rpm ? rpm + ' RPM' : '', fu ? fu + ' L/hr' : ''].filter(Boolean).join(' · ') : '';
+    o['dg' + i + 'Spec'] = on ? [sd ? sd + ' side' : '', mk, kva ? kva + ' KVA' : '', kw ? kw + ' kW' : '', rpm ? rpm + ' RPM' : '', fu ? fu + ' L/hr' : ''].filter(Boolean).join(' · ') : '';
   }
   o.gensetMake = o.dg1Make; o.gensetKw = o.dg1Kw;
   return o;

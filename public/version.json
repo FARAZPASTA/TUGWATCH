@@ -1,6 +1,6 @@
 {
-  "version": "9.99.5",
+  "version": "9.99.6",
   "minVersion": "9.98.0",
-  "notes": "Rebuilt / converted vessels, Survey Boat category, Master and Driver CoC on the vessel card (attach, view, fill into forms), reminder on fuel pages for bunker receipts not in the log.",
+  "notes": "Anomaly Report corrected: right vessel when clicked, fix buttons, suggestions and correction marks, multi-trip days, given-out diesel, tank capacity and port/stbd D.G capacities. Running hours fill in from start\u2013stop times when correcting old records.",
   "apk": "https://github.com/FARAZPASTA/TUGWATCH/releases/latest"
 }

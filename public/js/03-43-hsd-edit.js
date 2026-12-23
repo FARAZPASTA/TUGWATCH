@@ -16,14 +16,14 @@
   var who = function () { return window.CU ? (CU.name || CU.username || 'User') : 'User'; };
   function isAdmin() { return !!(window.CU && /master|admin/i.test(CU.role || '')); }
   function canEdit(t) { if (!window.CU) return false; if (isAdmin()) return true; var me = String(who()).toUpperCase(); return !!t && String(t._by || '').toUpperCase() === me; }
-  function tmin(s) { var m = String(s || '').trim().match(/^(\d{1,2})\s*[:.]\s*(\d{2})$/); if (!m) return null; var h = +m[1], mi = +m[2]; if (h > 24 || mi > 59) return null; return (h % 24) * 60 + mi; }
+  function tmin(s) { var m = String(s || '').trim().match(/^(\d{1,2})\s*[:.]?\s*(\d{2})$/); if (!m) return null; var h = +m[1], mi = +m[2]; if (h > 24 || mi > 59) return null; return (h % 24) * 60 + mi; }
   function span(a, b) { a = tmin(a); b = tmin(b); if (a == null || b == null || a === b) return 0; var d = b - a; if (d <= 0) d += 1440; return d; }
   function hm(m) { m = Math.round(m || 0); return Math.floor(m / 60) + ':' + pad(m % 60); }
   function n(v) { var x = parseFloat(String(v == null ? '' : v).replace(/,/g, '')); return isNaN(x) ? 0 : x; }
   function periodsText(ps) { return (ps || []).map(function (p) { return (p.s || '') + '-' + (p.e || '') + (p.note ? '  ' + p.note : ''); }).join('\n'); }
   function readPeriods(txt) {
     return String(txt || '').split('\n').map(function (l) {
-      var m = l.trim().match(/^(\d{1,2}\s*[:.]\s*\d{2})\s*(?:-|–|to|\s)\s*(\d{1,2}\s*[:.]\s*\d{2})\s*(.*)$/i); if (!m) return null;
+      var m = l.trim().match(/^(\d{1,2}\s*[:.]\s*\d{2}|\d{3,4})\s*(?:-|–|to|\s)\s*(\d{1,2}\s*[:.]\s*\d{2}|\d{3,4})\b\s*(.*)$/i); if (!m) return null;
       var s = tmin(m[1]), e = tmin(m[2]); if (s == null || e == null) return null;
       var p = { s: pad(Math.floor(s / 60)) + ':' + pad(s % 60), e: pad(Math.floor(e / 60)) + ':' + pad(e % 60) }; if (m[3].trim()) p.note = m[3].trim().replace(/^[=(\s]+|[)\s]+$/g, ''); return p;
     }).filter(Boolean);
@@ -143,8 +143,14 @@
     var calc = function () {
       var mp = readPeriods(v('mep')), dp = readPeriods(v('dgp'));
       var mm = mp.reduce(function (a, p) { return a + span(p.s, p.e); }, 0), dm = dp.reduce(function (a, p) { return a + span(p.s, p.e); }, 0);
-      document.getElementById('he-mecalc').textContent = mp.length ? 'Times add up to ' + hm(mm) : '';
-      document.getElementById('he-dgcalc').textContent = dp.length ? 'Times add up to ' + hm(dm) : '';
+      /* 9.99.6: running hours fill in from the start–stop times, as in new trip records */
+      [['mehrs', mp, mm, 'he-mecalc'], ['dghrs', dp, dm, 'he-dgcalc']].forEach(function (x) {
+        var box = document.getElementById('he-' + x[0]), note = document.getElementById(x[3]), cur = box.value.trim();
+        if (x[1].length && (!cur || box.dataset.auto === cur || cur === '0:00' || cur === '0')) { box.value = hm(x[2]); box.dataset.auto = box.value; cur = box.value; }
+        var typed = cur ? tmin(cur.indexOf(':') < 0 && cur.indexOf('.') < 0 ? cur + ':00' : cur.replace('.', ':')) : null;
+        var hTyped = /^\d+[:.]\d{1,2}$/.test(cur) ? (+cur.split(/[:.]/)[0]) * 60 + (+cur.split(/[:.]/)[1]) : (cur ? parseFloat(cur) * 60 : null);
+        note.innerHTML = x[1].length ? 'Times add up to <b>' + hm(x[2]) + '</b>' + (hTyped != null && Math.abs(hTyped - x[2]) > 5 ? ' — <span style="color:#b45309">running hours say ' + esc(cur) + '</span> <a href="#" onclick="event.preventDefault();var b=document.getElementById(\'he-' + x[0] + '\');b.value=\'' + hm(x[2]) + '\';b.dataset.auto=b.value;b.dispatchEvent(new Event(\'input\',{bubbles:true}))">use ' + hm(x[2]) + '</a>' : '') : '';
+      });
       var tot = n(v('mecons')) + n(v('dgcons')), xo = xRead().reduce(function (a, x) { return a + x.qty; }, 0), exp = n(v('open')) + n(v('recv')) - tot - xo;
       document.getElementById('he-tot').textContent = tot + ' L' + (xo ? ' + ' + xo + ' L given out' : '');
       var W = [], gap = Math.round((exp - n(v('close'))) * 10) / 10;
