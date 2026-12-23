@@ -45,7 +45,7 @@ function twCertWindow(c) {
 window.twCertWindow = twCertWindow;
 function twWinChip(w) {
   if (!w) return '';
-  var col = { grace: ['#ffedd5', '#9a3412', '⏳ Grace'], expired: ['#fee2e2', '#991b1b', 'Expired'], window: ['#fef3c7', '#92400e', '🔲 Window open'], valid: ['#dcfce7', '#166534', 'Valid'] }[w.state];
+  var col = { grace: ['#ffedd5', '#9a3412', '⏳ Grace'], expired: ['#fee2e2', '#991b1b', 'Expired'], window: ['#fef3c7', '#92400e', '🪟 Window open'], valid: ['#dcfce7', '#166534', 'Valid'] }[w.state];
   var h = '<span class="chip" title="' + twEsc(w.text) + '" style="background:' + col[0] + ';color:' + col[1] + ';font-weight:700;white-space:nowrap">' + col[2] + (w.state === 'grace' ? ' ' + w.left + 'd' : w.state === 'window' ? ' ' + w.days + 'd' : '') + '</span>';
   if (w.endorse && (w.endorse.open || w.endorse.days < 0)) h += '<div style="font-size:10px;font-weight:700;color:' + (w.endorse.days < -60 ? '#b91c1c' : '#92400e') + ';margin-top:3px;white-space:normal;max-width:180px">📝 ' + twEsc(w.endorse.text) + '</div>';
   return h;
@@ -55,7 +55,7 @@ function twWinChip(w) {
 function twWinFieldsHtml(c) {
   c = c || {}; var k = twWinPresetOf(c);
   return '<div class="tw-win" style="border:1px dashed var(--b2);border-radius:10px;padding:10px;margin:8px 0">'
-    + '<div style="font-weight:800;font-size:12px;margin-bottom:6px">🔲 Survey window &amp; grace period</div>'
+    + '<div style="font-weight:800;font-size:12px;margin-bottom:6px">🪟 Survey window &amp; grace period</div>'
     + '<select class="fi" id="tw-win-p" onchange="twWinPick(this.value)">' + Object.keys(TW_WIN_PRESETS).map(function (p) { return '<option value="' + p + '"' + (p === k ? ' selected' : '') + '>' + TW_WIN_PRESETS[p].t + '</option>'; }).join('') + '</select>'
     + '<div id="tw-win-c" style="display:' + (k === 'custom' ? 'grid' : 'none') + ';grid-template-columns:1fr 1fr;gap:8px;margin-top:8px">'
     + '<div class="fg" style="margin:0"><label class="fl">Window opens (days before expiry)</label><input class="fi" id="tw-win-b" type="number" min="0" value="' + (+c.winBefore || 0) + '"></div>'

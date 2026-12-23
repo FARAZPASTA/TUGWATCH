@@ -1,6 +1,6 @@
 {
-  "version": "9.99.10",
+  "version": "9.99.11",
   "minVersion": "9.98.0",
-  "notes": "Port calls: charter option, one entry per trip, clearer NDC lists; emojis in lists.",
+  "notes": "ID card and other emojis back as before, with a fallback only on devices that cannot show them.",
   "apk": "https://github.com/FARAZPASTA/TUGWATCH/releases/latest"
 }

@@ -193,7 +193,7 @@
       + '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:8px">' + docRows + '</div>'
       + '<div class="modal-footer" style="flex-wrap:wrap"><button class="btn btn-ghost" onclick="document.getElementById(\'tw-cr-prof\').remove()">Close</button>'
       + (typeof printCrewBioData === 'function' ? '<button class="btn btn-outline" onclick="printCrewBioData(' + crew().indexOf(m) + ')">🖨 Bio-data</button>' : '')
-      + (typeof generateCrewIDCard === 'function' ? '<button class="btn btn-primary" onclick="generateCrewIDCard(' + crew().indexOf(m) + ')">🆔 ID card</button>' : '') + '</div></div>';
+      + (typeof generateCrewIDCard === 'function' ? '<button class="btn btn-primary" onclick="generateCrewIDCard(' + crew().indexOf(m) + ')">🪪 ID card</button>' : '') + '</div></div>';
     document.body.appendChild(w);
     w.addEventListener('click', function (e) { if (e.target === w) w.remove(); });
     if (focus === 'docs') setTimeout(function () { var d = $i('tw-cr-docs'); if (d) d.scrollIntoView({ block: 'start' }); }, 50);

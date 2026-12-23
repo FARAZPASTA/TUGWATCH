@@ -2,7 +2,7 @@
    9.99.10 — Emojis in category / type / purpose lists
    Every dropdown for a category, type, purpose, job, place or mode gets a
    matching emoji in front of each choice, so lists are quick to scan.
-   Only long-supported emojis are used (they show on older phones and on
+   Only long-supported emojis are added here (they show on older phones and on
    Windows too). The saved value never changes — only what you see.
 ═══════════════════════════════════════════════════════════════════════ */
 (function () {
@@ -41,4 +41,32 @@
   setInterval(scan, 1200);
   document.addEventListener('focusin', function (e) { var s = e.target; if (s && s.tagName === 'SELECT' && s.id && IDS.test(s.id)) decorate(s); }, true);
   window.twEmojiFor = emo;
+
+  /* Newer emojis (🪪 ID card, 🛟 ring buoy, 🪝 hook, 🩺, 🪟) look best where the phone or computer can draw
+     them. On an older device that cannot (they would show as an empty box), they are swapped for an
+     older look-alike — only on that device. */
+  var NEW = { '🪪': '💳', '🛟': '⭕', '🪝': '⚓', '🩺': '🏥', '🪟': '🔲', '🪨': '⛰' };
+  function drawable(ch) {
+    try {
+      var c = document.createElement('canvas'); c.width = c.height = 24; var x = c.getContext('2d'); if (!x) return true;
+      x.textBaseline = 'top'; x.font = '20px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; x.fillText(ch, 0, 0);
+      var d = x.getImageData(0, 0, 24, 24).data;
+      for (var i = 0; i < d.length; i += 4) if (d[i + 3] > 0 && (Math.abs(d[i] - d[i + 1]) > 18 || Math.abs(d[i + 1] - d[i + 2]) > 18)) return true;   /* colour = a real emoji */
+      return false;
+    } catch (e) { return true; }
+  }
+  var BAD = Object.keys(NEW).filter(function (ch) { return !drawable(ch); });
+  window.__twEmojiFallback = BAD.slice();
+  if (BAD.length) {
+    var RX = new RegExp(BAD.join('|'), 'g'), fix = function (t) { return t.replace(RX, function (m) { return NEW[m]; }); };
+    var sweep = function (root) {
+      var w = document.createTreeWalker(root || document.body, NodeFilter.SHOW_TEXT, null), n;
+      while ((n = w.nextNode())) if (RX.test(n.nodeValue)) { RX.lastIndex = 0; n.nodeValue = fix(n.nodeValue); }
+      [].forEach.call((root || document.body).querySelectorAll('[title],[placeholder]'), function (e) { ['title', 'placeholder'].forEach(function (a) { var v = e.getAttribute(a); if (v && RX.test(v)) { RX.lastIndex = 0; e.setAttribute(a, fix(v)); } }); });
+      RX.lastIndex = 0;
+    };
+    var busy = false;
+    new MutationObserver(function () { if (busy) return; busy = true; requestAnimationFrame(function () { try { sweep(); } catch (e) {} busy = false; }); }).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
+    setTimeout(sweep, 500);
+  }
 })();

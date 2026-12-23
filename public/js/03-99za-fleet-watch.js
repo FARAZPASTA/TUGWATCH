@@ -197,7 +197,7 @@
   window.twFwSet = function (k, v) { SW[k] = v; twRenderWatch(); };
   window.twRenderWatch = function () {
     var p = $i('p-' + PW); if (!p) return;
-    var tabs = [['watch', '🕵️ Pilferage watch'], ['bunker', '🧾 Bunker ↔ fuel log'], ['health', '🏥 Data health'], ['report', '📄 Monthly report']], h = '';
+    var tabs = [['watch', '🕵️ Pilferage watch'], ['bunker', '🧾 Bunker ↔ fuel log'], ['health', '🩺 Data health'], ['report', '📄 Monthly report']], h = '';
     h += '<div class="page-hdr"><div><div class="page-hdr-title">🕵️ Fuel watch</div><div style="font-size:11.5px;color:var(--t3)">Each tug is compared with its own usual. A high score is a reason to look at those days, not proof.</div></div></div>'
       + '<div class="fl-tabs">' + tabs.map(function (t) { return '<button class="' + (SW.tab === t[0] ? 'on' : '') + '" onclick="twFwSet(\'tab\',\'' + t[0] + '\')">' + t[1] + '</button>'; }).join('') + '</div>';
     if (SW.tab === 'watch') {

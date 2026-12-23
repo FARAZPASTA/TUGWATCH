@@ -83,7 +83,7 @@
       if (!$i('p-' + HP)) { var d = document.createElement('div'); d.className = 'page'; d.id = 'p-' + HP; dash.parentNode.appendChild(d); }
       if (!document.querySelector('.nav-item[data-page="' + HP + '"]')) { var n = document.createElement('div'); n.className = 'nav-item admin-only'; n.setAttribute('data-page', HP); n.textContent = 'Health check'; anchor.parentNode.insertBefore(n, anchor.nextSibling); }
       try { PAGE_HOOKS[HP] = 'twRenderHealth'; PAGE_TITLES[HP] = 'Health check'; } catch (e) {}
-      try { if (typeof SYSTEM_SEARCH_PAGES !== 'undefined') SYSTEM_SEARCH_PAGES.push({ name: 'Health check', keywords: 'health check problems errors sync backup version broken duplicates report', icon: '🏥', page: HP, sub: 'Health check' }); } catch (e) {}
+      try { if (typeof SYSTEM_SEARCH_PAGES !== 'undefined') SYSTEM_SEARCH_PAGES.push({ name: 'Health check', keywords: 'health check problems errors sync backup version broken duplicates report', icon: '🩺', page: HP, sub: 'Health check' }); } catch (e) {}
       clearInterval(t);
     }, 800);
   })();
@@ -118,7 +118,7 @@
     if (latestVer === null) { latestVer = ''; fetchVer(); }
     var C = checks(), bad = C.filter(function (c) { return c.ok === 'bad'; }).length, warn = C.filter(function (c) { return c.ok === 'warn'; }).length;
     var R = L('problemReports').slice().sort(function (a, b) { return a.at < b.at ? 1 : -1; });
-    p.innerHTML = '<div class="page-hdr" style="flex-wrap:wrap;gap:8px"><div><div class="page-hdr-title">🏥 Health check</div><div style="font-size:12px;color:var(--t3)">Everything that can go wrong, checked in one place. Green = fine.</div></div><div style="display:flex;gap:6px"><button class="btn btn-outline btn-sm" onclick="twRenderHealth()">↻ Check again</button><button class="btn btn-outline btn-sm" onclick="twReportProblem()">🐞 Report a problem</button></div></div>'
+    p.innerHTML = '<div class="page-hdr" style="flex-wrap:wrap;gap:8px"><div><div class="page-hdr-title">🩺 Health check</div><div style="font-size:12px;color:var(--t3)">Everything that can go wrong, checked in one place. Green = fine.</div></div><div style="display:flex;gap:6px"><button class="btn btn-outline btn-sm" onclick="twRenderHealth()">↻ Check again</button><button class="btn btn-outline btn-sm" onclick="twReportProblem()">🐞 Report a problem</button></div></div>'
       + '<div class="tw-hc-sum ' + (bad ? 'bad' : warn ? 'warn' : 'ok') + '">' + (bad ? '🔴 ' + bad + ' thing(s) need attention' : warn ? '🟠 ' + warn + ' thing(s) to look at' : '🟢 All good') + '</div>'
       + '<div class="tw-hc">' + C.map(function (c) { return '<div class="tw-hc-r ' + c.ok + '"><span>' + (c.ok === 'ok' ? '✅' : c.ok === 'warn' ? '⚠️' : '⛔') + '</span><div><b>' + E(c.title) + '</b><small>' + E(c.detail) + '</small></div>' + (c.fix ? '<button class="btn btn-outline btn-sm" onclick="' + E(c.fix) + '">Fix / open</button>' : '') + '</div>'; }).join('') + '</div>'
       + (ERR.length ? '<div class="tal-sec">Errors on this device</div><div class="tw-hc-err">' + ERR.slice().reverse().map(function (x) { return '<div><code>' + E(x.at.slice(11, 19)) + '</code> ' + E(x.page.replace('p-', '')) + ' — ' + E(x.msg) + (x.src ? ' <small>' + E(x.src) + '</small>' : '') + '</div>'; }).join('') + '</div>' : '')

@@ -144,7 +144,7 @@ function twDataHealthOpen() {
   var rows = twDataHealth(), old = document.getElementById('tw-health'); if (old) old.remove();
   var col = { 3: ['#fee2e2', '#991b1b', 'Urgent'], 2: ['#ffedd5', '#9a3412', 'Soon'], 1: ['#f1f5f9', '#334155', 'Tidy up'] };
   var m = document.createElement('div'); m.id = 'tw-health'; m.className = 'overlay on'; m.style.zIndex = 10060;
-  m.innerHTML = '<div class="modal" style="max-width:760px;max-height:90vh;display:flex;flex-direction:column"><div style="display:flex;align-items:center;gap:8px"><div class="modal-title" style="flex:1;margin:0">🏥 Data health</div><button class="btn btn-ghost btn-sm" onclick="document.getElementById(\'tw-health\').remove()">✕</button></div>'
+  m.innerHTML = '<div class="modal" style="max-width:760px;max-height:90vh;display:flex;flex-direction:column"><div style="display:flex;align-items:center;gap:8px"><div class="modal-title" style="flex:1;margin:0">🩺 Data health</div><button class="btn btn-ghost btn-sm" onclick="document.getElementById(\'tw-health\').remove()">✕</button></div>'
     + '<div class="modal-sub">' + (rows.length ? rows.length + ' thing(s) to look at. Click a line to go there.' : 'Everything looks complete. 👍') + '</div>'
     + '<div style="overflow:auto;flex:1;min-height:0">' + rows.map(function (r) {
       var c = col[r.sev];
@@ -185,7 +185,7 @@ window.twAccessMatrix = twAccessMatrix;
 setInterval(function () {
   var tm = document.querySelector('#tw-tools .tw-tools-menu');
   if (tm && !tm.querySelector('.tw-dh')) {
-    tm.insertAdjacentHTML('beforeend', '<button class="btn btn-ghost btn-sm tw-dh" onclick="twDataHealthOpen()">🏥 Data health</button>'
+    tm.insertAdjacentHTML('beforeend', '<button class="btn btn-ghost btn-sm tw-dh" onclick="twDataHealthOpen()">🩺 Data health</button>'
       + '<button class="btn btn-ghost btn-sm tw-dh2 admin-only" onclick="twAccessMatrix()">👥 Who can see what</button>'
       + '<button class="btn btn-ghost btn-sm tw-dh3" onclick="twInstallApp()">📲 Install as app</button>');
     var ex = document.getElementById('tw-mob-extra'); if (ex) ex.remove(); /* phone menu rebuilds with the new buttons */

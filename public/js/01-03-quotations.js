@@ -2350,7 +2350,7 @@ function renderCrew(){
         <button class="btn btn-outline btn-sm" onclick="renameCrewMember(${i})" style="font-size:9px" title="Rename Crew Member">✏️ Rename</button>
         <button class="edit-btn" onclick="openEdit('crew',${i})"><svg viewBox="0 0 24 24" fill="none"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>Edit</button>
         <button class="btn btn-primary btn-sm" onclick="printCrewBioData(${i})" style="font-size:9px" title="Print Standard Maritime CV / Bio-Data">🖨️ Bio-Data</button>
-        <button class="btn btn-outline btn-sm" onclick="generateCrewIDCard(${i})" style="font-size:9px">🆔 ID Card</button>
+        <button class="btn btn-outline btn-sm" onclick="generateCrewIDCard(${i})" style="font-size:9px">🪪 ID Card</button>
         <button class="btn btn-sm" style="background:#25D366;color:#fff;font-size:9px" onclick="shareCrewWhatsApp(${i})" title="Share on WhatsApp">📲 WA</button>
         <button class="btn btn-outline btn-sm" onclick="openCrewTransfer(${i})" style="font-size:9px">⇄ Transfer</button>
         <button class="btn btn-warn btn-sm" onclick="openSignOff(${i})" style="font-size:9px">Sign Off</button>
@@ -2401,7 +2401,7 @@ function printCrewBioData(idx) {
     + crow('Mobile Number', esc(c.mob || '—'))
     + crow('Date of Birth / Blood Group', esc(c.dob || '—') + (c.blood ? ' · Blood Group: ' + esc(c.blood) : ''))
     + crow('Current Vessel Attachment', '<strong>' + esc(vname(c.vessel)) + '</strong> (Signed on: ' + fmtDate(c.son) + ')')
-    + csec('Maritime Identity &amp; Documentation', '🆔')
+    + csec('Maritime Identity &amp; Documentation', '🪪')
     + crow('INDoS Number', esc(c.indos || '—'))
     + crow('CDC Number &amp; Expiry', esc(c.cdc || '—') + (c.cdcexp ? ' (Valid to: ' + fmtDate(c.cdcexp) + ')' : ''))
     + crow('Passport Number &amp; Expiry', esc(c.passno || c.passport || '—') + (c.pexp ? ' (Valid to: ' + fmtDate(c.pexp) + ')' : ''))
@@ -2427,7 +2427,7 @@ function shareCrewWhatsApp(idx) {
   if (!c) return;
   var text = '⚓ *TugWatch Seafarer Profile*: ' + c.name + '\n'
     + '🎖️ Rank: ' + (c.role||'—') + ' | Vessel: ' + vname(c.vessel) + '\n'
-    + '🆔 INDoS: ' + (c.indos||'—') + ' | CDC: ' + (c.cdc||'—') + '\n'
+    + '🪪 INDoS: ' + (c.indos||'—') + ' | CDC: ' + (c.cdc||'—') + '\n'
     + '📜 COC: ' + (c.coc||'—') + ' (Exp: ' + fmtDate(c.cexp) + ')\n'
     + '📞 Mobile: ' + (c.mob||'—');
   var waUrl = 'https://api.whatsapp.com/send?text=' + encodeURIComponent(text);
