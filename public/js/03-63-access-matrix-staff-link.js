@@ -80,7 +80,7 @@
     box.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;border-left:3px solid var(--accent);padding-left:6px"><div style="font-size:11.5px;font-weight:800;color:var(--accent);text-transform:uppercase;letter-spacing:.5px">🔑 Access — what ' + E(U || 'this user') + ' can do</div><span class="chip chip-accent" style="font-size:9.5px;font-weight:800">' + n + ' / ' + mods.length + ' sections</span></div>'
       + '<div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:6px"><button type="button" class="btn btn-outline btn-sm" onclick="twAccX(\'preset\',\'view\')">👁 View all</button><button type="button" class="btn btn-outline btn-sm" onclick="twAccX(\'preset\',\'work\')">✍️ View + Add + Edit all</button><button type="button" class="btn btn-outline btn-sm" onclick="twAccX(\'preset\',\'full\')">⚡ Full</button><button type="button" class="btn btn-ghost btn-sm" style="color:var(--err)" onclick="twAccX(\'preset\',\'none\')">✕ None</button>'
       + '<input class="fi" data-nocaps autocomplete="off" style="flex:1;min-width:160px;font-size:12px" placeholder="🔍 Find a section…" value="' + E(M.q) + '" oninput="twAccX(\'q\',this.value)"></div>'
-      + '<div class="tw-accx-scroll" style="max-height:42vh;overflow:auto;border:1px solid var(--b2);border-radius:8px;background:var(--bg2)"><table style="width:100%;border-collapse:collapse;font-size:12px"><tr><th ' + th + ' style="text-align:left;padding:5px 8px;position:sticky;top:0;background:var(--bg2,#f8fafc);font-size:10px;color:var(--t3)">Section</th>'
+      + '<div class="tw-accx-scroll" style="max-height:62vh;overflow:auto;border:1px solid var(--b2);border-radius:8px;background:var(--bg2)"><table style="width:100%;border-collapse:collapse;font-size:12px"><tr><th ' + th + ' style="text-align:left;padding:5px 8px;position:sticky;top:0;background:var(--bg2,#f8fafc);font-size:10px;color:var(--t3)">Section</th>'
       + ACTS.map(function (a) { return '<th ' + th + '><a href="#" onclick="event.preventDefault();twAccX(\'col\',\'' + a[0] + '\')" title="Tick / untick the whole column" style="color:inherit">' + a[1] + '</a></th>'; }).join('') + '<th ' + th + '>All</th></tr>'
       + shown.map(function (m) {
           var r = pages[m.page] || {}, head = m.sec !== lastSec ? '<tr><td colspan="' + (ACTS.length + 2) + '" style="padding:6px 8px 3px;font-size:10px;font-weight:800;color:var(--accent);text-transform:uppercase;letter-spacing:.6px">' + E(m.sec) + '</td></tr>' : ''; lastSec = m.sec;
@@ -88,12 +88,23 @@
           return head + '<tr style="border-top:1px solid var(--b2)"><td style="padding:4px 8px">' + E(m.label) + (m.page === 'trip-register' ? ' <span title="Add without View = record trips and see only their own" style="color:var(--t3)">ⓘ</span>' : '') + '</td>'
             + ACTS.map(function (a) { return '<td style="text-align:center"><input type="checkbox" ' + (r[a[0]] ? 'checked ' : '') + 'onchange="twAccX(\'tick\',\'' + m.page + '\',\'' + a[0] + '\',this.checked)"></td>'; }).join('')
             + '<td style="text-align:center"><input type="checkbox" ' + (all ? 'checked ' : '') + 'onchange="twAccX(\'row\',\'' + m.page + '\',null,this.checked)"></td></tr>';
-        }).join('') + '</table></div>'
+        }).join('') + extraRows(q) + '</table></div>'
       + '<div style="margin-top:8px;font-size:12px"><div style="font-weight:800;font-size:11px;color:var(--t3);margin-bottom:4px">SENSITIVE INFORMATION</div>'
       + (typeof TW_ACC_SENSITIVE !== 'undefined' ? TW_ACC_SENSITIVE : []).map(function (s) { return '<label style="display:flex;gap:6px;align-items:center;margin:3px 0"><input type="checkbox" ' + ((s[0] === 'stamp' ? M.data.sens[s[0]] === true : M.data.sens[s[0]] !== false) ? 'checked ' : '') + 'onchange="twAccX(\'sens\',\'' + s[0] + '\',null,this.checked)">' + E(s[1]) + '</label>'; }).join('')
       + (role === 'admin' ? '<label style="display:flex;gap:6px;align-items:center;margin:3px 0"><input type="checkbox" ' + (M.data.approve ? 'checked ' : '') + 'onchange="twAccX(\'approve\',null,null,this.checked)">✅ Can approve requests (Approval Panel)</label>' : '')
       + '</div><div style="font-size:11px;color:var(--t3);margin-top:6px">Ticking Add, Edit, Delete, Upload or Open files also ticks View. Saved with the user and sent to the cloud at once.</div>';
     keep.forEach(function (k) { var el = k[0](); if (el) el.scrollTop = k[1]; });
+  }
+  /* sections that are not in the table above: open to everyone (can be switched off per person) and Master / admin only */
+  function regLabel(p) { var m = REG.filter(function (x) { return x.page === p; })[0]; var t = (typeof PAGE_TITLES !== 'undefined' && PAGE_TITLES[p]) || ''; return (m && m.label) || t || p; }
+  function extraRows(q) {
+    var FREE = (typeof TW_ACC_FREE !== 'undefined' ? TW_ACC_FREE : []).filter(function (p) { return p !== 'dashboard'; }), NEV = typeof TW_ACC_NEVER !== 'undefined' ? TW_ACC_NEVER : [], off = M.data.off || {}, n = ACTS.length + 2, h = '';
+    var match = function (l, sec) { return !q || (l + ' ' + sec).toLowerCase().indexOf(q) >= 0; };
+    var fr = FREE.filter(function (p) { return match(regLabel(p), 'open to everyone'); });
+    if (fr.length) h += '<tr><td colspan="' + n + '" style="padding:6px 8px 3px;font-size:10px;font-weight:800;color:var(--accent);text-transform:uppercase;letter-spacing:.6px">Open to everyone</td></tr>' + fr.map(function (p) { var on = !off[p]; return '<tr style="border-top:1px solid var(--b2)"><td style="padding:4px 8px">' + E(regLabel(p)) + '</td><td style="text-align:center"><input type="checkbox" ' + (on ? 'checked ' : '') + 'onchange="twAccX(\'free\',\'' + p + '\',null,this.checked)"></td><td colspan="' + (n - 2) + '" style="font-size:11px;color:var(--t3);padding:0 8px">' + (on ? '✓ open — ' + (p === 'pw-vault' ? 'each person sees only their own passwords and the ones shared with them' : 'everyone has it') + '; untick to hide it from this person' : '🚫 hidden from this person') + '</td></tr>'; }).join('');
+    var nv = NEV.filter(function (p) { return p !== 'passwords' && match(regLabel(p), 'master admin only'); });
+    if (nv.length) h += '<tr><td colspan="' + n + '" style="padding:6px 8px 3px;font-size:10px;font-weight:800;color:var(--accent);text-transform:uppercase;letter-spacing:.6px">Master &amp; admins only</td></tr>' + nv.map(function (p) { var ap = p === 'approvals'; return '<tr style="border-top:1px solid var(--b2);color:var(--t3)"><td style="padding:4px 8px">' + E(regLabel(p)) + '</td><td colspan="' + (n - 1) + '" style="font-size:11px;padding:0 8px">🔒 ' + (ap ? 'admins with “Can approve requests” ticked' : 'never for staff — only the Master' + (p === 'users' ? ' and admins' : '')) + '</td></tr>'; }).join('');
+    return h;
   }
   window.twAccX = function (k, p, a, on) {
     if (!M) return; var P = M.data.pages, mods = twAccModules();
@@ -104,7 +115,7 @@
       var ql = String(p || '').toLowerCase().trim(), sec = null, secs = [];
       [].forEach.call(sc.querySelectorAll('tr'), function (tr) {
         if (tr.querySelector('th')) return;
-        if (tr.cells.length === 1) { sec = { tr: tr, any: false }; secs.push(sec); return; }
+        if (tr.cells.length === 1 && tr.cells[0].colSpan > 1) { sec = { tr: tr, any: false }; secs.push(sec); return; }
         var show = !ql || ((tr.cells[0].textContent || '') + ' ' + (sec ? sec.tr.textContent : '')).toLowerCase().indexOf(ql) >= 0;
         tr.style.display = show ? '' : 'none'; if (show && sec) sec.any = true;
       });
@@ -117,6 +128,7 @@
     if (k === 'preset') mods.forEach(function (m) { P[m.page] = p === 'none' ? {} : p === 'view' ? { v: 1 } : p === 'work' ? { v: 1, a: 1, e: 1 } : { v: 1, a: 1, e: 1, d: 1, u: 1, f: 1 }; });
     if (k === 'sens') M.data.sens[p] = !!on;
     if (k === 'approve') M.data.approve = !!on;
+    if (k === 'free') { M.data.off = M.data.off || {}; if (on) delete M.data.off[p]; else M.data.off[p] = 1; }
     build();
   };
   function clean(d) {

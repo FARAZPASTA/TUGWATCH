@@ -37,7 +37,7 @@ function twAccModLabel(p) { var m = twAccModules().filter(function (x) { return 
 function twAccRights(page) {
   if (!CU || CU.role === 'master' || (typeof isTempMaster === 'function' && isTempMaster())) return { v: 1, a: 1, e: 1, d: 1, u: 1, f: 1 };
   var acc = twAccOf(); if (!acc) return null;
-  if (TW_ACC_FREE.indexOf(page) >= 0) return { v: 1, a: 1, e: 1, d: 1, u: 1, f: 1 };
+  if (TW_ACC_FREE.indexOf(page) >= 0) return acc.off && acc.off[page] && page !== 'dashboard' ? {} : { v: 1, a: 1, e: 1, d: 1, u: 1, f: 1 };
   return acc.pages[page] || {};
 }
 (function () {
@@ -84,6 +84,7 @@ function twAccApplyPage(page) {
 (function () {
   var o = showPage;
   showPage = window.showPage = function (page) {
+    if (CU && CU.role !== 'master' && twAccOf() && page && TW_ACC_FREE.indexOf(page) >= 0 && (twAccOf().off || {})[page] && page !== 'dashboard') { toast('🔒 The Master has switched this section off for you', 'var(--warn)'); return; }
     if (CU && CU.role !== 'master' && twAccOf() && page && TW_ACC_FREE.indexOf(page) < 0 && page !== 'approvals' && twAccModules().some(function (m) { return m.page === page; }) && !canAccessPage(page)) { twRequestAccess(page); return; }
     var r = o.apply(this, arguments); try { twAccApplyPage(page); } catch (e) {} return r;
   };

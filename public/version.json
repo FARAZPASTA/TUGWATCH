@@ -1,6 +1,6 @@
 {
-  "version": "9.99.8",
+  "version": "9.99.9",
   "minVersion": "9.98.0",
-  "notes": "Tide table matches your chart; Quick day jobs go to the Trip Register; ship expected planning; waiting from the log; fender register; arriving crew.",
+  "notes": "Admin-only charter details with extensions; Master controls (field control, rules); access table shows every section; sailing status fixed.",
   "apk": "https://github.com/FARAZPASTA/TUGWATCH/releases/latest"
 }

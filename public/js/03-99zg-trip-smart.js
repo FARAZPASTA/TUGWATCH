@@ -57,7 +57,7 @@
   function tm(x) { var m = String(x || '').match(/^(\d{1,2})[:.]?(\d{2})$/); return m ? +m[1] * 60 + +m[2] : null; }
   function waitOf(t) {
     var P = ((t && t.me && t.me.periods) || []).filter(function (p) { return p && tm(p.s) != null && tm(p.e) != null; }); if (P.length < 2) return '';
-    var w = 0; for (var i = 1; i < P.length; i++) { var g = tm(P[i].s) - tm(P[i - 1].e); if (g < 0) g += 1440; if (g >= 15 && g < 720) w += g; }
+    var w = 0; for (var i = 1; i < P.length; i++) { var g = tm(P[i].s) - tm(P[i - 1].e); if (g < 0) g += 1440; if (g >= (+(((DB.masterConfig || {}).rules || {}).waitGap) || 15) && g < 720) w += g; }
     return w ? Math.floor(w / 60) + ':' + String(w % 60).padStart(2, '0') : '';
   }
   window.twTripWaitOf = waitOf;

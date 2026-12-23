@@ -42,26 +42,43 @@
     var k = (oh && /breakdown/i.test(oh.reason || '')) || /breakdown|not operational|under repair/i.test(s) ? 'down'
       : oh || /off.?hire|lay.?up|dry.?dock|idle/i.test(s) ? 'off'
       : bd ? 'down' : null;
-    var w = whereMap()[vid];
+    var w = whereMap()[vid], why = '';
     if (!k) k = w && w.t === 'at' ? 'port' : 'work';
-    var text = ST[k][1] + (k === 'port' && w ? ' · ' + w.port : k === 'work' && w && w.t === 'sail' ? ' · sailing to ' + w.port : k === 'off' && oh ? ' · ' + (oh.reason || '') : '');
-    return { k: k, color: ST[k][0], label: ST[k][1], dot: ST[k][2], text: text, where: w };
+    /* “sailing” only while the port clearance is fresh: once the voyage is older than the set days,
+       or the fuel log has a later day, the tug has got there — the arrival just was not entered */
+    var sail = k === 'work' && w && w.t === 'sail', lastLog = lastLogOf(vid), sd = +(((DB.masterConfig || {}).rules || {}).sailDays) || 2;
+    if (sail && (w.since < addD(td(), -sd) || (lastLog && lastLog.date > w.since))) { sail = false; why = 'The last port clearance (' + w.since + ') says ' + (w.from ? w.from + ' → ' : '') + w.port + ', but no arrival is entered in Port calls.'; }
+    else if (sail) why = 'From the port clearance of ' + w.since + (w.from ? ' (' + w.from + ' → ' + w.port + ')' : '') + ' — becomes “at port” when the arrival is entered in Port calls.';
+    var at = !sail && k === 'work' && lastLog && lastLog.loc && lastLog.date >= addD(td(), -2) ? lastLog.loc : '';
+    if (at && !why) why = 'From the fuel log of ' + lastLog.date + '.';
+    var text = ST[k][1] + (k === 'port' && w ? ' · ' + w.port : sail ? ' · sailing to ' + w.port : at ? ' · ' + at : k === 'off' && oh ? ' · ' + (oh.reason || '') : '');
+    return { k: k, color: ST[k][0], label: ST[k][1], dot: ST[k][2], text: text, where: w, why: why };
   }
   window.twTugStatus = tugStatus;
+  function addD(d, n) { var x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10); }
+  var logCache = { rev: -1, h: null, m: {} };
+  function lastLogOf(vid) {
+    var H = (window.DB && DB.hsd) || {};
+    if (logCache.h !== H || logCache.rev !== window.__twDataRev) {
+      var m = {}; Object.keys(H).forEach(function (k) { var e = H[k]; if (!e || !e.vessel || !e.date) return; var c = m[e.vessel]; if (c && c.date >= e.date) return; var tr = (e.trips || []).filter(Boolean), t = tr[tr.length - 1] || {}; m[e.vessel] = { date: e.date, loc: String(t.loc || t.location || e.location || '').trim() }; });
+      logCache = { rev: window.__twDataRev, h: H, m: m };
+    }
+    return logCache.m[vid] || null;
+  }
   function dot(st, size) { return '<i class="tw-sdot" style="background:' + st.color + ';width:' + (size || 10) + 'px;height:' + (size || 10) + 'px" title="' + E(st.text) + '"></i>'; }
 
   /* U3 + U8 on the tug list */
   function decorateTugCards() {
     [].forEach.call(document.querySelectorAll('.vacc[id^="vc-"]'), function (el) {
       var vid = el.id.slice(3), v = L('vessels').filter(function (x) { return x.id === vid; })[0]; if (!v) return;
-      var st = tugStatus(vid), ph = photoOf(v), sig = st.k + '|' + st.text + '|' + ph.slice(0, 60);
+      var st = tugStatus(vid), ph = photoOf(v), sig = st.k + '|' + st.text + '|' + st.why + '|' + ph.slice(0, 60);
       if (el.dataset.twSt === sig) return; el.dataset.twSt = sig;
       el.style.borderLeft = '5px solid ' + st.color;
       var ic = el.querySelector('.vacc-icon');
       if (ic) { ic.classList.add('tw-vph'); ic.innerHTML = (ph ? '<img src="' + E(ph) + '" alt="" loading="lazy">' : '<span>🚢</span>') + dot(st, 12); }
       var desc = el.querySelector('.vacc-desc'), chip = el.querySelector('.tw-st-chip');
       if (!chip && desc) { chip = document.createElement('span'); chip.className = 'tw-st-chip'; desc.parentNode.appendChild(chip); }
-      if (chip) { chip.style.color = st.color; chip.style.borderColor = st.color; chip.textContent = st.dot + ' ' + st.text; }
+      if (chip) { chip.style.color = st.color; chip.style.borderColor = st.color; chip.textContent = st.dot + ' ' + st.text; chip.title = st.why || ''; }
     });
   }
 
