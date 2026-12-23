@@ -133,7 +133,18 @@
     if (!b) { var hdr = pg.querySelector('.page-hdr'); if (!hdr) return; var host = hdr.children.length > 1 ? hdr.lastElementChild : hdr; host.insertAdjacentHTML('beforeend', '<button class="btn btn-outline btn-sm tw-b2l-btn" style="margin-left:6px" onclick="twBunkerMissing()"></button>'); b = pg.querySelector('.tw-b2l-btn'); }
     var t = '⛽ Add to fuel logs' + (c ? ' (' + c + ')' : ''); if (b.textContent !== t) b.textContent = t; b.style.display = c ? '' : 'none';
   }, 1500);
+  /* a reminder on the fuel / HSD pages while a receipt is not in the log */
+  setInterval(function () {
+    var pg = document.querySelector('#p-fuel.on,#p-hsd-balance.on,#p-fuel-ledger.on'); if (!pg) return;
+    var C = L().filter(candidate), b = pg.querySelector('.tw-b2l-bar');
+    if (!C.length) { if (b) b.remove(); return; }
+    var sig = C.map(function (r) { return r.id; }).join(); if (b && b.dataset.sig === sig) return;
+    if (!b) { b = document.createElement('div'); b.className = 'tw-b2l-bar'; var hdr = pg.querySelector('.page-hdr'); if (hdr) hdr.insertAdjacentElement('afterend', b); else pg.insertBefore(b, pg.firstChild); }
+    b.dataset.sig = sig;
+    b.innerHTML = '⛽ <b>' + C.length + ' bunker receipt' + (C.length > 1 ? 's are' : ' is') + ' not in the fuel log yet</b> — ' + C.slice(0, 4).map(function (r) { return E(vn(r.vessel)) + ' ' + fd(r.date) + ' ' + nf(n(r.qty)) + ' L'; }).join(', ') + (C.length > 4 ? '…' : '') + ' <button class="btn btn-primary btn-sm" onclick="twBunkerMissing()">Add to fuel log</button>';
+  }, 1500);
   var st = document.createElement('style');
   st.textContent = '.tw-b2l-l{display:grid;gap:6px;max-height:50vh;overflow:auto;margin:8px 0}.tw-b2l-l label{display:block;border:1px solid var(--b1);border-radius:10px;padding:8px 10px;font-size:13px}.tw-b2l-l span{display:block;font-size:11px;color:var(--t3);margin:2px 0 0 22px}';
+  st.textContent += '.tw-b2l-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:#fff7ed;border:1px solid #fdba74;color:#9a3412;border-radius:12px;padding:8px 12px;margin:0 0 10px;font-size:12.5px}[data-theme=dark] .tw-b2l-bar{background:#431407;color:#fed7aa;border-color:#9a3412}';
   document.head.appendChild(st);
 })();

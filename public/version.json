@@ -1,6 +1,6 @@
 {
-  "version": "9.99.4",
+  "version": "9.99.5",
   "minVersion": "9.98.0",
-  "notes": "A bunker receipt can now go straight into the tug\u2019s fuel log: received goes up and the closing (and later days) rise by the same litres.",
+  "notes": "Rebuilt / converted vessels, Survey Boat category, Master and Driver CoC on the vessel card (attach, view, fill into forms), reminder on fuel pages for bunker receipts not in the log.",
   "apk": "https://github.com/FARAZPASTA/TUGWATCH/releases/latest"
 }

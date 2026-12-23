@@ -1552,6 +1552,8 @@ function printVesselSpec(vid) {
     + row('Official No. / IMO / Call Sign', [v.imo ? 'IMO: ' + v.imo : '', v.regNum ? 'Official: ' + v.regNum : '', v.call ? 'Call Sign: ' + v.call : '', v.mmsi ? 'MMSI: ' + v.mmsi : ''].filter(Boolean).join(' · '))
     + row('Port of Registry / Flag', esc(v.portreg || '—') + ' / ' + esc(v.flag || 'India'))
     + row('Year Built / Builder', esc(v.built || '—') + (v.builder ? ' by ' + esc(v.builder) : ''))
+    + (v.rebuilt || v.rebuiltYard || v.rebuiltWhat ? row('Rebuilt / Converted', esc(v.rebuilt || '—') + (v.rebuiltYard ? ' at ' + esc(v.rebuiltYard) : '') + (v.rebuiltWhat ? ' — ' + esc(v.rebuiltWhat) : '') + (v.rebuiltRef ? ' (' + esc(v.rebuiltRef) + ')' : '')) : '')
+    + (window.twKeyCrewRow ? twKeyCrewRow(v, row) : '')
     + row('Classification / Notation', esc(v.notation || v.desc || 'IRS Classed / RSV Type IV'))
     + row('Operational Status', esc(v.status || 'Operational'))
     + sec('Principal Dimensions &amp; Tonnage', '📐')

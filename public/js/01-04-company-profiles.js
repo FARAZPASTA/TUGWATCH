@@ -2148,7 +2148,7 @@ function shareVesselSpec(vesselIdx) {
     'Engine HP: ' + (v.hp||'-') + ' HP (' + (v.engmodel||'') + ')\n' +
     'Bollard Pull: ' + (v.bp||'-') + ' T\n' +
     'Speed: ' + (v.spd||'-') + ' kn\n' +
-    'Year Built: ' + (v.built||'-') + '\n' +
+    'Year Built: ' + (v.built||'-') + '\n' + (v.rebuilt ? 'Rebuilt: ' + v.rebuilt + (v.rebuiltYard ? ' at ' + v.rebuiltYard : '') + '\n' : '') +
     'Status: ' + (v.status||'-') + '\n' +
     (v.insurer ? 'Insurance: ' + v.insurer + ' (Exp: ' + (v.insexp||'-') + ')\n' : '');
 
@@ -2175,7 +2175,7 @@ function printSpecSheet(vesselIdx) {
     row('Beam', v.bre ? v.bre + ' MTR' : ''), row('Height', v.hgt ? v.hgt + ' MTR' : ''),
     row('Draft', v.dra ? v.dra + ' MTR' : ''), row('Engine HP', v.hp ? v.hp + ' HP' : ''),
     row('Engine Model', v.engmodel), row('Bollard Pull', v.bp ? v.bp + ' T' : ''),
-    row('Speed', v.spd ? v.spd + ' kn' : ''), row('Year Built', v.built),
+    row('Speed', v.spd ? v.spd + ' kn' : ''), row('Year Built', v.built), row('Rebuilt', [v.rebuilt, v.rebuiltYard ? 'at ' + v.rebuiltYard : '', v.rebuiltWhat].filter(Boolean).join(' ')),
     row('Status', v.status), row('Insurer', v.insurer),
     row('Policy No.', v.policy), row('Insurance Value', v.insval ? 'Rs. ' + Number(v.insval).toLocaleString('en-IN') : ''),
     row('Insurance Expiry', v.insexp),

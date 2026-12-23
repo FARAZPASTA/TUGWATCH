@@ -187,7 +187,7 @@
   }
 
   /* ───────────── edit vessel: full type list ───────────── */
-  var TYPES = [['Tug Boats', ['Harbour Tug', 'Ocean Tug', 'Anchor Handling Tug', 'Salvage Tug', 'River Tug', 'Push Tug', 'Tug']], ['Barges', ['Cargo Barge', 'Deck Barge', 'Split Hopper Barge', 'Dumb Barge', 'Self-Propelled Barge', 'Barge']], ['Jack Up / Pontoon', ['Jack Up Barge', 'Pontoon', 'Spud Pontoon', 'Self-Elevating Platform', 'Work Platform']], ['Small Craft', ['Steel Boat', 'Wooden Boat', 'Fiber / FRP Boat', 'Speed Boat', 'Crew Boat', 'Survey Boat', 'Pilot Boat', 'Patrol Boat']], ['Specialised', ['Dredger', 'Crane Barge', 'Floating Crane', 'Survey Vessel', 'Offshore Support Vessel', 'Supply Vessel', 'AHTS']], ['Other', ['IRS Classed Vessel', 'Inland Vessel (IWT)', 'Coastal Vessel', 'Non-IRS / Local Craft', 'Other']]];
+  var TYPES = [['Tug Boats', ['Harbour Tug', 'Ocean Tug', 'Anchor Handling Tug', 'Salvage Tug', 'River Tug', 'Push Tug', 'Tug']], ['Barges', ['Cargo Barge', 'Deck Barge', 'Split Hopper Barge', 'Dumb Barge', 'Self-Propelled Barge', 'Barge']], ['Jack Up / Pontoon', ['Jack Up Barge', 'Pontoon', 'Spud Pontoon', 'Self-Elevating Platform', 'Work Platform']], ['Small Craft', ['Steel Boat', 'Wooden Boat', 'Fiber / FRP Boat', 'Speed Boat', 'Crew Boat', 'Survey Boat', 'Pilot Boat', 'Patrol Boat']], ['Survey Boats', ['Survey Boat', 'Survey Launch', 'Hydrographic Survey Boat']], ['Specialised', ['Dredger', 'Crane Barge', 'Floating Crane', 'Survey Vessel', 'Offshore Support Vessel', 'Supply Vessel', 'AHTS']], ['Other', ['IRS Classed Vessel', 'Inland Vessel (IWT)', 'Coastal Vessel', 'Non-IRS / Local Craft', 'Other']]];
   window.TW_VESSEL_TYPES = TYPES;
   function fixTypeSelect(sel, cur) {
     if (!sel || sel.__twTypes) return; sel.__twTypes = 1;

@@ -30,7 +30,7 @@
   function rows(vid, list) {
     if (!list.length) return '<div class="tw-cl-empty">No crew on this vessel in the crew list. Add crew with their vessel set to this one, and their numbers show here.</div>';
     return '<div class="tw-cl-list">' + list.map(function (x) {
-      return '<div class="tw-cl-r"><div class="tw-cl-n"><b>' + E(x.name) + '</b><span>' + E(x.role || '—') + (x.ph ? ' · ' + E(x.ph) : '') + '</span></div>'
+      return '<div class="tw-cl-r"><div class="tw-cl-n"><b>' + E(x.name) + '</b><span>' + E(x.role || '—') + (x.ph ? ' · ' + E(x.ph) : '') + '</span>' + (window.twCocLine ? twCocLine(x.c, x.r) : '') + '</div>'
         + (x.ph ? '<a class="tw-cl-b" href="tel:' + E(tel(x.ph)) + '" onclick="event.stopPropagation()">📞 Call</a><a class="tw-cl-b wa" href="https://wa.me/' + E(wa(x.ph)) + '" target="_blank" rel="noopener" onclick="event.stopPropagation()">💬 WhatsApp</a>'
           : '<button class="tw-cl-b none" onclick="event.stopPropagation();try{openEdit(\'crew\',' + x.idx + ')}catch(e){go(\'crew\')}">＋ add number</button>') + '</div>';
     }).join('') + '</div>';
@@ -50,24 +50,25 @@
     var list = $i('vessel-list'); if (!list || !list.offsetParent) return;
     var cards = list.querySelectorAll('.vacc');
     for (var i = 0; i < cards.length; i++) {
-      var card = cards[i], vid = card.id.replace(/^vc-/, ''), L = twCrewOf(vid), sig = L.map(function (x) { return x.name + x.role + x.ph; }).join('|');
+      var card = cards[i], vid = card.id.replace(/^vc-/, ''), L = twCrewOf(vid), sig = L.map(function (x) { var c = x.c; return x.name + x.role + x.ph + (c.coc || '') + (c.cexp || '') + (c.cocGrade || '') + ((c.docs || []).length); }).join('|');
       if (card.getAttribute('data-twc') === sig) continue;
-      if (card.hasAttribute('data-twc')) { [].forEach.call(card.querySelectorAll('.tw-cl-h,#vt-crew-' + vid), function (x) { x.remove(); }); [].forEach.call(card.querySelectorAll('.tab-bar .tab'), function (x) { if (/Crew & contacts/.test(x.textContent)) x.remove(); }); }
+      if (card.hasAttribute('data-twc')) { [].forEach.call(card.querySelectorAll('.tw-cl-h,#vt-crew-' + vid), function (x) { x.remove(); }); [].forEach.call(card.querySelectorAll('.tab-bar .tab'), function (x) { if (/Crew & contacts|CoC & contacts/.test(x.textContent)) x.remove(); }); }
       card.setAttribute('data-twc', sig);
       var K = key(L), hr = card.querySelector('.vacc-hdr-r');
       if (hr) {
         var h = document.createElement('span'); h.className = 'tw-cl-h';
         h.innerHTML = callBtn(K.m, K.m && K.m.r === 1 ? 'Master' : (K.m ? K.m.role || 'Master' : '')) + K.d.slice(0, 2).map(function (d, j) { return callBtn(d, K.d.length > 1 ? 'Driver ' + (j + 1) : 'Driver'); }).join('')
-          + '<button class="tw-cl-b crew" onclick="event.stopPropagation();twCallSheet(\'' + E(vid) + '\')" title="Everyone on board, with numbers">👥 Crew ' + L.length + '</button>';
+          + '<button class="tw-cl-b crew" onclick="event.stopPropagation();twCallSheet(\'' + E(vid) + '\')" title="Everyone on board, with numbers">👥 Crew ' + L.length + '</button>'
+          + (function () { if (!window.twCocState) return ''; var bad = L.filter(function (x) { return (x.r === 1 || x.r === 2 || x.r === 4) && /missing|expired/.test(twCocState(x.c)[0]); }); return bad.length ? '<button class="tw-cl-b" style="border-color:#dc2626;color:#b91c1c;background:#fef2f2" onclick="event.stopPropagation();VC.tab[\'' + E(vid) + '\']=\'crew\';VC.open[\'' + E(vid) + '\']=true;renderVessels()" title="' + E(bad.map(function (x) { return x.name + ': ' + twCocState(x.c)[2]; }).join('\n')) + '">⚠ CoC ' + bad.length + '</button>' : ''; })();
         hr.insertBefore(h, hr.firstChild);
       }
       var bar = card.querySelector('.vacc-body .tab-bar'), body = card.querySelector('.vacc-body');
       if (bar && body && !card.querySelector('#vt-crew-' + vid)) {
         var on = false; try { on = VC.tab[vid] === 'crew'; } catch (e) {}
-        var t = document.createElement('div'); t.className = 'tab' + (on ? ' on' : ''); t.textContent = '📞 Crew & contacts'; t.setAttribute('onclick', "setVCTab(event,'" + vid + "','crew')");
+        var t = document.createElement('div'); t.className = 'tab' + (on ? ' on' : ''); t.textContent = '👥 Crew, CoC & contacts'; t.setAttribute('onclick', "setVCTab(event,'" + vid + "','crew')");
         bar.insertBefore(t, bar.children[1] || null);
         var p = document.createElement('div'); p.className = 'tab-panel' + (on ? ' on' : ''); p.id = 'vt-crew-' + vid;
-        p.innerHTML = '<div class="tw-cl-top"><b>Crew on board</b><span>' + L.filter(function (x) { return x.ph; }).length + ' of ' + L.length + ' have a number</span>' + (L.some(function (x) { return x.ph; }) ? '<button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();twCopyNums(\'' + E(vid) + '\')">📋 Copy all</button>' : '') + '</div>' + rows(vid, L);
+        p.innerHTML = '<div class="tw-cl-top"><b>Crew on board</b><span>' + L.filter(function (x) { return x.ph; }).length + ' of ' + L.length + ' have a number</span>' + (L.some(function (x) { return x.ph; }) ? '<button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();twCopyNums(\'' + E(vid) + '\')">📋 Copy all numbers</button>' : '') + (window.twKeyCrewCopy ? '<button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();twKeyCrewCopy(\'' + E(vid) + '\')" title="Name, CoC grade, number, validity, INDoS and mobile — for letters and forms">📋 Master & driver details</button>' : '') + '</div>' + rows(vid, L);
         body.appendChild(p);
         if (on) { [].forEach.call(bar.querySelectorAll('.tab'), function (x) { if (x !== t) x.classList.remove('on'); }); [].forEach.call(body.querySelectorAll('.tab-panel'), function (x) { if (x !== p) x.classList.remove('on'); }); }
       }

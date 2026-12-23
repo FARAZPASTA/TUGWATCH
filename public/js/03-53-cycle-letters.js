@@ -103,12 +103,12 @@
     var v = cyc.vesselId ? (DB.vessels || []).filter(function (x) { return x && x.id === cyc.vesselId; })[0] || {} : {};
     var co = null; try { co = (DB.companies || []).filter(function (c) { return c && v.company && (c.id === v.company || c.name === v.company); })[0] || getActiveOrFirstCompany(); } catch (e) {}
     co = co || {};
-    return {
+    return Object.assign({
       VESSEL_NAME: v.name, VESSEL: v.name, IMO: v.imo, OFFICIAL_NO: v.officialNo || v.regNum, REG_NO: v.regNum || v.officialNo, FLAG: v.flag, PORT_OF_REGISTRY: v.portreg, PORT: v.portreg,
       GRT: v.grt, NRT: v.nrt, DWT: v.dwt, LOA: v.len, BREADTH: v.bre, DEPTH: v.hgt, BUILT: v.built, CALLSIGN: v.callsign, MMSI: v.mmsi, CLASS: v.classSociety,
       OWNER_NAME: v.ownerName || co.name, OWNER: v.ownerName || co.name, MANAGER: v.managerName, COMPANY: co.name, COMPANY_ADDRESS: co.address || co.addr, GST: co.gst, PAN: co.pan, COMPANY_EMAIL: co.email, COMPANY_PHONE: co.phone,
       AUTHORITY: cyc.authority, CYCLE: cyc.name, STEP: step && step.title, DATE: fd(todayS()), CURRENT_DATE: fd(todayS()), MASTER: (function () { var m = (DB.crew || []).filter(function (c) { return c && c.vessel === v.id && /master|captain/i.test(c.role || '') && !c.signOff; })[0]; return m ? m.name : ''; })()
-    };
+    }, typeof twCocFills === 'function' && v.id ? twCocFills(v.id) : {});
   }
   function apply(text, map) {
     return String(text || '').replace(/\{\{\s*([A-Z0-9_ ]+)\s*\}\}|\[([A-Z][A-Z0-9_]+)\]/g, function (all, a, b) { var k = (a || b).trim().replace(/\s+/g, '_'); return map[k] != null && map[k] !== '' ? String(map[k]) : all; });

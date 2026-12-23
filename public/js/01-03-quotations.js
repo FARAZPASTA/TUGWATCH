@@ -1526,6 +1526,9 @@ function doSaveVessel(mandatoryDocs) {
     portreg: val('v-portreg') || 'Mumbai',
     status: val('v-status') || 'Operational',
     built: val('v-built') || '',
+    rebuilt: (document.getElementById('v-isrebuilt') || {}).checked ? val('v-rebuilt') || '' : '',
+    rebuiltYard: (document.getElementById('v-isrebuilt') || {}).checked ? val('v-rebuiltYard') || '' : '',
+    rebuiltWhat: (document.getElementById('v-isrebuilt') || {}).checked ? val('v-rebuiltWhat') || '' : '',
     builder: val('v-builder') || '',
     hp: val('v-hp') || '',
     engmodel: val('v-engmodel') || '',
@@ -1634,7 +1637,7 @@ function doSaveVessel(mandatoryDocs) {
   audit('Added vessel "' + name + '" (' + vesselType + ')', 'var(--ok)');
   toast('Vessel "' + name + '" added to fleet ✓', 'var(--ok)');
   
-  clearFields(['v-name','v-desc','v-notation','v-callsign','v-yardno','v-len','v-lwl','v-bre','v-hgt','v-dra','v-scandraft','v-grt','v-nrt','v-dwt','v-flag','v-portreg','v-built','v-stationed','v-dg1','v-dg2','v-dg3','v-hp','v-engmodel','v-gearbox','v-bp','v-spd','v-pro','v-rudder','v-steer','v-fire-equip','v-sha','v-sha-thk','v-imo','v-insval','v-nav-radar','v-nav-gps','v-nav-ais','v-nav-gmdss','v-nav-vhf','v-nav-mfhf','v-nav-epirb','v-nav-sart','v-nav-echo','v-winch','v-towhook','v-tank-fuel','v-tank-fw','v-accommodation','v-reg-issue','v-reg-num','v-reg-auth','v-surv-issue','v-surv-expiry','v-surv-auth','v-fire-issue','v-fire-expiry','v-fire-auth','v-ins-issue','v-ins-expiry-doc','v-ins-auth','v-ins-polno','v-pi-issue','v-pi-expiry','v-pi-club','v-pi-polno']);
+  clearFields(['v-name','v-desc','v-notation','v-callsign','v-yardno','v-len','v-lwl','v-bre','v-hgt','v-dra','v-scandraft','v-grt','v-nrt','v-dwt','v-flag','v-portreg','v-built','v-rebuilt','v-rebuiltYard','v-rebuiltWhat','v-stationed','v-dg1','v-dg2','v-dg3','v-hp','v-engmodel','v-gearbox','v-bp','v-spd','v-pro','v-rudder','v-steer','v-fire-equip','v-sha','v-sha-thk','v-imo','v-insval','v-nav-radar','v-nav-gps','v-nav-ais','v-nav-gmdss','v-nav-vhf','v-nav-mfhf','v-nav-epirb','v-nav-sart','v-nav-echo','v-winch','v-towhook','v-tank-fuel','v-tank-fw','v-accommodation','v-reg-issue','v-reg-num','v-reg-auth','v-surv-issue','v-surv-expiry','v-surv-auth','v-fire-issue','v-fire-expiry','v-fire-auth','v-ins-issue','v-ins-expiry-doc','v-ins-auth','v-ins-polno','v-pi-issue','v-pi-expiry','v-pi-club','v-pi-polno']);
   ['v-reg-file','v-surv-file','v-fire-file','v-ins-file','v-pi-file'].forEach(function(id){ if($(id))$(id).value=''; });
   if (typeof onVesselTypeChange === 'function') onVesselTypeChange('');
   if ($('v-type')) $('v-type').value = '';

@@ -1840,6 +1840,7 @@ function onVesselCatChange(cat) {
     'Barge':              ['Cargo Barge','Deck Barge','Split Hopper Barge','Dumb Barge','Self-Propelled Barge'],
     'Jack Up / Pontoon':  ['Jack Up Barge','Pontoon','Spud Pontoon','Self-Elevating Platform','Work Platform'],
     'Steel Boat':         ['Steel Boat'],
+    'Survey Boat':        ['Survey Boat','Survey Launch','Hydrographic Survey Boat'],
     'Small Craft / Boat': ['Steel Boat','Wooden Boat','Fiber / FRP Boat','Speed Boat','Crew Boat','Survey Boat','Pilot Boat','Patrol Boat'],
     'Specialised Vessel': ['Dredger','Crane Barge','Floating Crane','Survey Vessel'],
     'Offshore Support':   ['Offshore Support Vessel','Supply Vessel','AHTS','Platform Supply'],
@@ -2126,7 +2127,7 @@ function renderVessels() {
             ${v.engmodel?`<div class="spec-card" style="grid-column:span 2"><div class="spec-lbl">Engine Model</div><div class="spec-val" style="font-size:12px">${v.engmodel}</div></div>`:''}
             <div style="font-size:9px;color:var(--accent);font-weight:600;text-transform:uppercase;letter-spacing:.7px;margin:8px 0 6px;grid-column:1/-1">Registry &amp; Particulars</div>
             <div class="spec-card" style="grid-column:span 2"><div class="spec-lbl">Flag / Port of Registry</div><div class="spec-val" style="font-size:12px">${v.flag||'—'} / ${v.portreg||'—'}</div></div>
-            <div class="spec-card"><div class="spec-lbl">Year Built</div><div class="spec-val" style="font-size:14px">${v.built||'—'}</div></div>
+            <div class="spec-card"><div class="spec-lbl">Year Built${v.rebuilt?' / Rebuilt':''}</div><div class="spec-val" style="font-size:14px">${v.built||'—'}${v.rebuilt?' · rebuilt '+String(v.rebuilt).replace(/[<>&]/g,'')+(v.rebuiltYard?' ('+String(v.rebuiltYard).replace(/[<>&]/g,'')+')':''):''}</div></div>
             <div class="spec-card"><div class="spec-lbl">Status</div><div class="spec-val" style="font-size:11px;color:${v.status==='Operational'?'var(--ok)':v.status==='Dry Dock'?'var(--warn)':'var(--err)'}">${v.status||'Operational'}</div></div>
             ${v.callsign?'<div class="spec-card"><div class="spec-lbl">Call Sign</div><div class="spec-val" style="font-size:13px">'+v.callsign+'</div></div>':''}
             ${v.notation?'<div class="spec-card"><div class="spec-lbl">Class Notation</div><div class="spec-val" style="font-size:11px">'+v.notation+'</div></div>':''}
