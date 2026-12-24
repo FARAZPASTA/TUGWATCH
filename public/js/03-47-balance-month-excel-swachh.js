@@ -369,11 +369,11 @@
     document.getElementById('tw-fxl').remove(); toast(n + ' line(s) saved ✓', 'var(--ok)'); try { renderHSD(); } catch (e) {}
   };
   /* button on HSD / Fuel */
-  setInterval(function () {
+  TWUI.ensure('fuel-excel-btn', function () {
     var hdr = document.querySelector('#p-fuel .page-hdr > div:last-child'); if (!hdr || document.getElementById('tw-fxl-btn')) return;
     var b = document.createElement('button'); b.id = 'tw-fxl-btn'; b.className = 'btn btn-outline btn-sm'; b.textContent = '📊 Excel bulk entry'; b.onclick = window.twFuelExcelBulk;
     hdr.appendChild(b);
-  }, 1500);
+  });
 
   /* ───────────── 5. Swachh Sagar reminders ───────────── */
   function ssCfg() { var c = (DB.masterConfig && DB.masterConfig.swachh) || {}; return { on: c.on == null ? true : c.on, dueDay: c.dueDay || 10, skip: c.skip || {}, since: c.since, chosen: !!c.chosen, vessels: c.vessels || null }; }

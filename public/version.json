@@ -1,6 +1,6 @@
 {
-  "version": "9.99.14",
+  "version": "9.99.15",
   "minVersion": "9.98.0",
-  "notes": "Pages no longer blink: the open page redraws only when its own data changes. Sync activity readout.",
+  "notes": "Clean-up part 2: port papers linked to port calls, warnings on planned trips, oil record book from bunker receipts, far less work while idle.",
   "apk": "https://github.com/FARAZPASTA/TUGWATCH/releases/latest"
 }

@@ -116,6 +116,36 @@
     }
   };
 
+  /* ═════════ TWUI.ensure — “add my button / hint when its page or form is on screen” ═════════
+     Many add-ons used a timer (every 0.7–2.5 s, forever) just to check whether their button or hint
+     was still there. Now they register here and are run together only when something happened:
+     a page opened, a form/window opened or its content changed, data changed, or someone typed. */
+  var ENS = [], ensT = null, ensRunning = false, mo = null;
+  function ensRun() {
+    ensT = null; if (!window.DB) return; ensRunning = true;
+    for (var i = 0; i < ENS.length; i++) { try { ENS[i].fn(); } catch (e) { if (!ENS[i].err) { ENS[i].err = 1; console.warn('TWUI · ' + ENS[i].name, e); } } }
+    ensRunning = false; if (mo) mo.takeRecords();   /* our own changes do not trigger another round */
+  }
+  function ensSoon(ms) { if (ensT) return; ensT = setTimeout(ensRun, ms == null ? 120 : ms); }
+  window.TWUI = {
+    ensure: function (name, fn) { ENS = ENS.filter(function (x) { return x.name !== name; }); ENS.push({ name: name, fn: fn }); ensSoon(400); },
+    now: function () { ensRun(); },
+    list: function () { return ENS.map(function (x) { return x.name; }); }
+  };
+  function startObs() {
+    if (mo || !document.body) return;
+    mo = new MutationObserver(function (recs) {
+      if (ensRunning) return;
+      for (var i = 0; i < recs.length; i++) { var t = recs[i].target; if (t && t.closest && t.closest('#fleet-live-ticker-bar,.tw-toast,#toast,#tw-clock,.tw-clock')) continue; ensSoon(); return; }
+    });
+    mo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+  }
+  if (document.body) startObs(); else document.addEventListener('DOMContentLoaded', startObs);
+  ['input', 'change'].forEach(function (ev) { document.addEventListener(ev, function () { ensSoon(200); }, true); });
+  TWBus.on('page', function () { ensSoon(30); });
+  TWBus.on('data', function () { ensSoon(250); });
+  setInterval(function () { if (!document.hidden) ensSoon(0); }, 30000);   /* safety net: once every 30 s */
+
   /* tell everyone when a page opens */
   window.addEventListener('load', function () {
     var o = window.showPage; if (typeof o !== 'function' || o.__twBus) return;

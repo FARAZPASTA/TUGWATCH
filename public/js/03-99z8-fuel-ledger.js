@@ -337,7 +337,7 @@
     if ($i('p-' + PG) && $i('p-' + PG).classList.contains('on')) { S.vid = q.vid; S.month = ym(q.date); twRenderFuelLedger(); }
   };
   /* ⚡ Quick day next to the daily-log button on the Fuel page */
-  setInterval(function () { var b = document.querySelector('.tw-eng-btn'); if (b && !document.querySelector('.tw-qd-btn')) b.insertAdjacentHTML('afterend', '<button class="btn btn-outline btn-sm tw-qd-btn" style="margin-left:6px" onclick="twQuickDay()">⚡ Quick day</button><button class="btn btn-ghost btn-sm tw-qd-btn2" style="margin-left:4px" onclick="go(\'fuel-ledger\')">📒 Ledger & averages</button>'); }, 1500);
+  TWUI.ensure('quick-day-btn', function () { var b = document.querySelector('.tw-eng-btn'); if (b && !document.querySelector('.tw-qd-btn')) b.insertAdjacentHTML('afterend', '<button class="btn btn-outline btn-sm tw-qd-btn" style="margin-left:6px" onclick="twQuickDay()">⚡ Quick day</button><button class="btn btn-ghost btn-sm tw-qd-btn2" style="margin-left:4px" onclick="go(\'fuel-ledger\')">📒 Ledger & averages</button>'); });
 
   var st = document.createElement('style');
   st.textContent = '.fl-tabs{display:flex;gap:6px;margin:6px 0 10px}.fl-tabs button{border:1px solid var(--b2);background:transparent;border-radius:999px;padding:7px 14px;cursor:pointer;font-weight:600;font-size:13px;color:inherit}.fl-tabs button.on{background:#1877f2;color:#fff;border-color:#1877f2}'

@@ -239,5 +239,5 @@
     if (box.getAttribute('data-h') !== date + links) { box.innerHTML = links; box.setAttribute('data-h', date + links); }
   }
   hook();
-  setInterval(function () { hook(); if (document.getElementById('hsd-date')) decorate(); }, 1200);
+  TWUI.ensure('hsd-form', function () { hook(); if (document.getElementById('hsd-date')) decorate(); });
 })();

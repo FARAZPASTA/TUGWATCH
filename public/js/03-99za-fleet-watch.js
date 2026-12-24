@@ -439,7 +439,7 @@
     if (mem && P.indexOf(mem) >= 0) { sel.value = mem; sel.onchange(); }
   }
   function scan() { if (!window.CU || document.hidden) return; var pg = document.querySelector('.page.on'); if (!pg) return; var T = pg.querySelectorAll('table'); for (var i = 0; i < T.length && i < 40; i++) if (!T[i].__twBy) try { enhance(T[i]); } catch (e) { T[i].__twBy = 1; } }
-  setInterval(scan, 1500);
+  TWUI.ensure('by-filter', scan);
   window.twByScan = scan;
 
   /* ═════════════ N11 — Quick day from the home screen ═════════════ */
@@ -471,7 +471,7 @@
     ['tugCost', 'dupNot', 'dupBackup'].forEach(function (col) { twFbWatch(col, function (sn) { var before = TWSync.hashOf(DB[col]); TWSync.applyIncoming(col, sn.val()); if (TWSync.hashOf(DB[col]) === before) return; try { twLiveChanged(col); } catch (e) {} }, null, true); });
   }, 1500); })();
   /* 📲 link next to ⚡ Quick day on the Fuel page */
-  setInterval(function () { var b = document.querySelector('.tw-qd-btn'); if (b && !document.querySelector('.tw-qh-btn')) b.insertAdjacentHTML('afterend', '<button class="btn btn-ghost btn-sm tw-qh-btn" style="margin-left:4px" title="Quick day on the phone home screen" onclick="twQuickHome()">📲</button>'); }, 1500);
+  TWUI.ensure('quick-hint-btn', function () { var b = document.querySelector('.tw-qd-btn'); if (b && !document.querySelector('.tw-qh-btn')) b.insertAdjacentHTML('afterend', '<button class="btn btn-ghost btn-sm tw-qh-btn" style="margin-left:4px" title="Quick day on the phone home screen" onclick="twQuickHome()">📲</button>'); });
 
   var st = document.createElement('style');
   st.textContent = '.fw-t td,.fw-t th{text-align:center}.fw-t td:first-child,.fw-t th:first-child{text-align:left}.fw-c{cursor:pointer}.fw-c:hover{background:var(--s2,#f1f5f9)}.fw-c span{display:inline-block;min-width:34px;color:#fff;font-weight:800;border-radius:8px;padding:3px 6px}.fw-c small{display:block;font-size:10px;color:var(--t3);margin-top:2px}'

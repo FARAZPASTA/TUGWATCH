@@ -188,13 +188,13 @@
   window.twFuelCostRate = function (v) { if (!isBoss()) return; var c0 = cfg(); c0.fuelCost = Object.assign({}, c0.fuelCost || {}, { rate: +v || 0 }); saveCfg(); twFuelCost($i('fco-f').value, $i('fco-t').value); };
 
   /* header buttons on HSD / Fuel */
-  setInterval(function () {
+  TWUI.ensure('fuel-lph-btns', function () {
     var hdr = document.querySelector('#p-fuel .page-hdr > div:last-child'); if (!hdr) return;
     if (!$i('tw-lph-btn')) { var b = document.createElement('button'); b.id = 'tw-lph-btn'; b.className = 'btn btn-outline btn-sm'; b.textContent = '📈 Litres / hour'; b.onclick = function () { twFuelLph(); }; hdr.appendChild(b); }
     var c = $i('tw-fcost-btn');
     if (isBoss() && !c) { c = document.createElement('button'); c.id = 'tw-fcost-btn'; c.className = 'btn btn-outline btn-sm'; c.textContent = '💰 Fuel cost'; c.onclick = function () { twFuelCost(); }; hdr.appendChild(c); }
     if (!isBoss() && c) c.remove();
-  }, 2000);
+  });
 
   /* ───────────── 3. crew Excel upload ───────────── */
   var CX = [['Name *', 'name'], ['Rank', 'role'], ['Vessel *', 'vessel'], ['Crew No', 'crewno'], ['Mobile', 'mob'], ['Date of birth', 'dob', 'd'], ['Sign-on date', 'son', 'd'], ['Home station', 'station'],
@@ -282,7 +282,7 @@
       w.remove(); toast(added + ' added, ' + filled + ' updated ✓', 'var(--ok)'); try { renderCrew(); } catch (e) {}
     };
   }
-  setInterval(function () {
+  TWUI.ensure('crew-excel-btn', function () {
     var hdr = document.querySelector('#p-crew .page-hdr > div:last-child'); if (!hdr || $i('tw-crxl-btn')) return;
     var r = isBoss() ? { a: 1 } : (typeof twAccRights === 'function' && twAccRights('crew')) || (window.CU && (CU.permissions || []).indexOf('crew') >= 0 ? { a: 1 } : {});
     if (!r.a) return;
@@ -292,7 +292,7 @@
         + '<div class="modal-footer"><button class="btn btn-ghost" onclick="document.getElementById(\'tw-crxl0\').remove()">Close</button><button class="btn btn-outline" onclick="twCrewTemplate()">⬇ Template</button><button class="btn btn-primary" onclick="document.getElementById(\'tw-crxl0\').remove();twCrewExcel()">⬆ Upload filled file</button></div>');
     };
     hdr.insertBefore(b, hdr.firstChild);
-  }, 2000);
+  });
 
   /* ───────────── 4. log-only logins for vessel Masters ───────────── */
   function accMap() { return typeof twAccMap === 'function' ? twAccMap() : ((cfg().access = cfg().access || {})); }
@@ -329,11 +329,11 @@
     setInterval(function () { if (!$i('tw-eng') && !document.querySelector('.overlay.on')) { var bar = $i('tw-lo-bar'); if (!bar) { bar = document.createElement('div'); bar.id = 'tw-lo-bar'; bar.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:9000;padding:12px;background:var(--accent);text-align:center'; bar.innerHTML = '<button class="btn" style="background:#fff;color:var(--accent);font-weight:800;font-size:16px;padding:12px 22px" onclick="this.parentNode.remove()">📋 Enter today\'s fuel log — ' + E(vn(vid)) + '</button>'; bar.firstChild.addEventListener('click', open); document.body.appendChild(bar); } } }, 1500);
   }, 2000);
   /* button for Master in the Users page header */
-  setInterval(function () {
+  TWUI.ensure('log-logins-btn', function () {
     if (!window.CU || CU.role !== 'master' && CU.role !== 'admin' || $i('tw-lo-btn')) return;
     var hdr = document.querySelector('#p-users .page-hdr > div:last-child') || document.querySelector('#p-accounts .page-hdr > div:last-child') || document.querySelector('#p-fuel .page-hdr > div:last-child');
     if (!hdr) return; var b = document.createElement('button'); b.id = 'tw-lo-btn'; b.className = 'btn btn-outline btn-sm'; b.textContent = '📱 Masters\' log logins'; b.onclick = twLogOnlySetup; hdr.appendChild(b);
-  }, 2500);
+  });
 
   /* ───────────── 5. hold incoming updates while someone is typing ───────────── */
   var lastKey = 0, held = {}, heldT = null;
@@ -368,9 +368,9 @@
         : '<div style="padding:14px;color:var(--t3)">No nightly backup yet. The first one is made the night after the cloud jobs are updated (UPDATE_DAILY_EMAIL).</div>')
       + '<div class="modal-footer"><button class="btn btn-ghost" onclick="document.getElementById(\'tw-nbk\').remove()">Close</button></div>');
   };
-  setInterval(function () {
+  TWUI.ensure('nightly-backups-btn', function () {
     if (!isBoss() || $i('tw-nbk-btn')) return;
     var hdr = document.querySelector('#p-backup .page-hdr > div:last-child') || document.querySelector('#p-master .page-hdr > div:last-child') || document.querySelector('#p-dashboard .page-hdr > div:last-child');
     if (!hdr) return; var b = document.createElement('button'); b.id = 'tw-nbk-btn'; b.className = 'btn btn-outline btn-sm'; b.textContent = '☁️ Nightly backups'; b.onclick = twNightlyBackups; hdr.appendChild(b);
-  }, 2500);
+  });
 })();

@@ -114,7 +114,8 @@
     ['sailDays', 'Show “sailing to …” on a tug for how many days after its port clearance', 2, 'days'],
     ['charterWarn', 'Warn before a charter’s validity ends', 15, 'days'],
     ['fendDays', 'Flag fenders left out on a vessel for more than', 7, 'days', 1],
-    ['waitGap', 'Count a stop between engine runs as waiting when it is at least', 15, 'minutes']
+    ['waitGap', 'Count a stop between engine runs as waiting when it is at least', 15, 'minutes'],
+    ['tideMin', 'Warn on a planned trip when the tide at its start time is below', 1, 'm']
   ];
   function rv(r) { return r[4] ? cfg()[r[0]] : RU()[r[0]]; }
   function render() {

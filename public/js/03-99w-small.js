@@ -122,7 +122,7 @@
     var rules = { due: tone(A), certificates: tone(A.filter(function (i) { return /Certificate|Endorsement|Insurance|Survey/.test(i.kind); })), crew: tone(A.filter(function (i) { return /^Crew/.test(i.kind); })), vehicles: tone(A.filter(function (i) { return /Vehicle/.test(i.kind); })), tasklist: L('taskList').some(function (t) { return t.status !== 'Done' && t.due && t.due < td(); }) ? 'red' : 'grey', signs: (DB.sigRequests || []).some(function (r) { return r && r.status === 'Pending'; }) ? 'amb' : 'grey' };
     [].forEach.call(document.querySelectorAll('#sidebar .nav-item[data-page] .nav-badge'), function (b) {
       var n = parseInt(String(b.textContent).replace(/\D/g, ''), 10) || 0, pg = b.closest('.nav-item').getAttribute('data-page');
-      b.setAttribute('data-tone', !n ? 'zero' : rules[pg] || 'grey');
+      var tn = !n ? 'zero' : rules[pg] || 'grey'; if (b.getAttribute('data-tone') !== tn) b.setAttribute('data-tone', tn);
     });
   }
 

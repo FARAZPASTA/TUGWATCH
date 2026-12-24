@@ -142,7 +142,7 @@
       }
     }
     /* which groups have something the person can see */
-    [].forEach.call(root.querySelectorAll('.tw-ngc'), function (x) { x.classList.remove('tw-ngc'); });
+    var hadC = [].slice.call(root.querySelectorAll('.tw-ngc'));   /* 10.0: change only what differs (it used to remove and re-add the class on every menu item every 0.7 s) */
     var vis = {}, active = '';
     blocks.forEach(function (b) { b.items.forEach(function (it) { if (it.matches('.nav-item[data-page]') && !hiddenByOthers(it)) { vis[b.g] = (vis[b.g] || 0) + 1; if (it.classList.contains('active') || it.classList.contains('on') || it.getAttribute('data-page') === curPage()) active = b.g; } }); });
     var open = openSet(); if (!open) { open = { home: 1 }; }
@@ -165,7 +165,9 @@
     }
     [].forEach.call(root.querySelectorAll(':scope > .tw-ng'), function (h) { var g = h.getAttribute('data-g'); h.classList.toggle('tw-ng-open', !!open[g]); h.style.display = vis[g] ? '' : 'none'; });
     /* close: hide sections & items of closed groups */
-    blocks.forEach(function (b) { if (open[b.g]) return; b.s.classList.add('tw-ngc'); b.items.forEach(function (it) { it.classList.add('tw-ngc'); }); });
+    var wantC = new Set(); blocks.forEach(function (b) { if (open[b.g]) return; wantC.add(b.s); b.items.forEach(function (it) { wantC.add(it); }); });
+    hadC.forEach(function (x) { if (!wantC.has(x)) x.classList.remove('tw-ngc'); });
+    wantC.forEach(function (x) { if (!x.classList.contains('tw-ngc')) x.classList.add('tw-ngc'); });
   }
   window.twNavOpenAll = function (on) { var o = {}; if (on) GROUPS.forEach(function (g) { o[g[0]] = 1; }); else o.home = 1; saveOpen(o); navSig = ''; arrangeNav(); };
 
@@ -258,13 +260,25 @@
     s.style.transform = 'translate3d(' + x.toFixed(1) + 'px,0,0)';
     TK.raf = requestAnimationFrame(tkStep);
   }
+  /* 10.0: the ticker moves by CSS animation (the browser does it) — it used to be moved by script 60 times a second */
+  var tkKey = '', tkSt = null;
   function tkStart() {
     var s = $i('ticker-content-stream'); if (!s) return;
-    s.classList.remove('tw-tick', 'tw-tick-paused'); s.style.animation = 'none'; s.style.webkitAnimation = 'none';
-    tkFill(s); if (TK.w) TK.pos = TK.pos % TK.w;
-    try { window._tickerAnimId = -1; } catch (e) {}
-    if (!TK.raf) { TK.last = performance.now(); TK.raf = requestAnimationFrame(tkStep); }
+    if (TK.raf) { cancelAnimationFrame(TK.raf); TK.raf = 0; }
+    s.classList.remove('tw-tick', 'tw-tick-paused');
+    tkFill(s); try { window._tickerAnimId = -1; } catch (e) {}
+    if (!TK.w) { setTimeout(function () { if ($i('ticker-content-stream')) tkStart(); }, 800); return; }
+    var C = tkCfg(), dur = Math.max(4, TK.w / Math.max(1, C.px)), key = TK.w + '|' + dur.toFixed(2) + '|' + C.ltr;
+    if (!tkSt) { tkSt = document.createElement('style'); tkSt.id = 'tw-tk2-kf'; document.head.appendChild(tkSt); }
+    if (key !== tkKey) {
+      tkSt.textContent = '@keyframes twTk2{from{transform:translate3d(' + (C.ltr ? -TK.w : 0) + 'px,0,0)}to{transform:translate3d(' + (C.ltr ? 0 : -TK.w) + 'px,0,0)}}'
+        + '#ticker-content-stream.tw-tk2{animation:twTk2 ' + dur.toFixed(2) + 's linear infinite!important;will-change:transform}'
+        + '#ticker-content-stream.tw-tk2.tw-tk2-p,#fleet-live-ticker-bar:hover #ticker-content-stream.tw-tk2{animation-play-state:paused!important}';
+      tkKey = key; s.style.transform = ''; s.style.animation = ''; s.style.webkitAnimation = ''; s.classList.remove('tw-tk2'); void s.offsetWidth;
+    }
+    if (!s.classList.contains('tw-tk2')) s.classList.add('tw-tk2');
   }
+  if (window.TWUI) TWUI.ensure('ticker-pause', function () { var s = $i('ticker-content-stream'); if (!s) return; var p = !!window.tickerIsPaused || document.hidden; if (s.classList.contains('tw-tk2-p') !== p) s.classList.toggle('tw-tk2-p', p); if (!s.classList.contains('tw-tk2') && window.startTickerLoop === tkStart) tkStart(); });
   function hookTickerLoop() { if (window.startTickerLoop && window.startTickerLoop.__tw) return; tkStart.__tw = 1; window.startTickerLoop = tkStart; try { startTickerLoop = tkStart; } catch (e) {} }
   function tickerFilter() {
     var s = $i('ticker-content-stream'); if (!s) return;

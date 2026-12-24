@@ -211,7 +211,7 @@ setInterval(function () {
     _tickerAnimId = -1;   /* tells older code the ticker is running */
   };
   /* follow the pause button in Ticker Settings */
-  setInterval(function () { var el = document.getElementById('ticker-content-stream'); if (el) el.classList.toggle('tw-tick-paused', !!window.tickerIsPaused && !document.querySelector('#fleet-live-ticker-bar:hover')); }, 500);
+  /* 10.0: the pause follows from TWUI (no 0.5 s timer) */
   /* speed / direction changed in settings: restart with the new values */
   var lastCfg = '';
   setInterval(function () { var c = DB.masterConfig || {}, k = c.tickerSpeed + '|' + c.tickerDir; if (lastCfg && k !== lastCfg) startTickerLoop(); lastCfg = k; }, 3000);

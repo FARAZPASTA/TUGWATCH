@@ -525,7 +525,7 @@
     clearInterval(addNav);
   }, 700);
   var lastSig = '';
-  setInterval(function () { var p = $i('p-' + PG); if (!p || !p.classList.contains('on') || document.querySelector('#pc-ed,#pc-bd,#pc-rp,#pc-ls') || document.activeElement && /pc-q/.test(document.activeElement.id || '')) return; var s = JSON.stringify(DB[COL] || []).length + '|' + (DB.ndcRecords || []).length; if (s !== lastSig) { var first = !lastSig; lastSig = s; if (!first) twRenderPortCalls(); } }, 3000);
+  TWUI.ensure('port-calls-refresh', function () { var p = $i('p-' + PG); if (!p || !p.classList.contains('on') || document.querySelector('#pc-ed,#pc-bd,#pc-rp,#pc-ls') || document.activeElement && /pc-q/.test(document.activeElement.id || '')) return; var s = JSON.stringify(DB[COL] || []).length + '|' + (DB.ndcRecords || []).length; if (s !== lastSig) { var first = !lastSig; lastSig = s; if (!first) twRenderPortCalls(); } });
 
   var st = document.createElement('style');
   st.textContent = '.pc-hb{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.pc-n{display:inline-block;background:var(--err,#dc2626);color:#fff;border-radius:999px;padding:0 6px;font-size:10.5px;margin-left:3px}'

@@ -116,5 +116,5 @@
     var dp = $i('lunar-date-picker'); if (dp && ks.length === 1) dp.value = ks[0]; try { renderTides(); } catch (e) {}
   };
   window.twTideOffDel = function (port, date) { var O = off()[port] || {}; delete O[date]; delete cals()[port]; try { saveDB(); } catch (e) {} twTideOfficial(); try { renderTides(); } catch (e) {} };
-  setInterval(function () { var s = $i('lunar-port-sel'); if (!s || !s.offsetParent || $i('tw-tdo-btn')) return; s.insertAdjacentHTML('afterend', '<button class="btn btn-outline btn-sm" id="tw-tdo-btn" style="margin-left:6px" onclick="twTideOfficial()">📋 Your tide table</button>'); }, 1200);
+  TWUI.ensure('tide-table-btn', function () { var s = $i('lunar-port-sel'); if (!s || !s.offsetParent || $i('tw-tdo-btn')) return; s.insertAdjacentHTML('afterend', '<button class="btn btn-outline btn-sm" id="tw-tdo-btn" style="margin-left:6px" onclick="twTideOfficial()">📋 Your tide table</button>'); });
 })();

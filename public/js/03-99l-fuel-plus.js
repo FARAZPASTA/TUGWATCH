@@ -60,7 +60,7 @@
       };
     });
   }
-  setInterval(hintBar, 700);
+  TWUI.ensure('day-hint', hintBar);
   if (typeof twTripSave === 'function') {
     var oTS = twTripSave;
     twTripSave = window.twTripSave = function (id) {
@@ -316,7 +316,7 @@
   }
   function attachTo(inputId, file) { var el = $i(inputId); if (!el || (el.files && el.files.length)) return; try { var dt = new DataTransfer(); dt.items.add(file); el.files = dt.files; el.dispatchEvent(new Event('change', { bubbles: true })); } catch (e) {} }
   function pickFile(cb) { var i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*,.pdf'; i.onchange = function () { if (i.files[0]) cb(i.files[0]); }; i.click(); }
-  setInterval(function () {
+  TWUI.ensure('ocr-btn', function () {
     var ed = $i('tw-reg-ed'), t = ed && ed.querySelector('.modal-title');
     if (ed && t && !ed.querySelector('.tw-ocr-btn')) {
       var isN = $i('trg-ndcNo'), isP = $i('trg-pcNo');
@@ -340,7 +340,7 @@
     if (bh && !bh.querySelector('.tw-brc-btn')) bh.insertAdjacentHTML('afterbegin', '<button class="btn btn-outline btn-sm tw-brc-btn" onclick="twBunkerRecon()">🔍 Reconcile</button>');
     var fp = $i('p-fuel'), fh = fp && fp.querySelector('.page-hdr > div:last-child, .page-header > div:last-child');
     if (fh && !fh.querySelector('.tw-frs-btn') && window.CU && /master|admin/i.test(CU.role || '')) fh.insertAdjacentHTML('beforeend', '<button class="btn btn-ghost btn-sm tw-frs-btn" onclick="twFuelRemindSettings()" title="Fuel log reminders">⏰ Reminders</button>');
-  }, 800);
+  });
   window.twParseDoc = parseDoc; window.twBunkerReconData = recon; window.twLubeStats = lubeStats;
 
   /* menu + page */

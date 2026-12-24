@@ -565,7 +565,7 @@
   }, 700);
   /* live: re-draw when another device changes a work file */
   var lastSig = '';
-  setInterval(function () { var p = $i('p-' + PG); if (!p || !p.classList.contains('on') || document.querySelector('#wf-let,#wf-new,#wf-sub,#wf-eng,#wf-ports,#wf-vd,#wf-nd')) return; var s = JSON.stringify(DB.workFiles || []).length + '|' + (DB.workFiles || []).map(function (f) { return f && f._ts; }).join(); if (lastSig && s !== lastSig) renderPage(); lastSig = s; }, 4000);
+  TWUI.ensure('work-files-refresh', function () { var p = $i('p-' + PG); if (!p || !p.classList.contains('on') || document.querySelector('#wf-let,#wf-new,#wf-sub,#wf-eng,#wf-ports,#wf-vd,#wf-nd')) return; var s = JSON.stringify(DB.workFiles || []).length + '|' + (DB.workFiles || []).map(function (f) { return f && f._ts; }).join(); if (lastSig && s !== lastSig) renderPage(); lastSig = s; });
 
   var st = document.createElement('style');
   st.textContent = '.wf-hb{display:flex;gap:6px;flex-wrap:wrap;align-items:center}#p-work-files .page-hdr{flex-wrap:wrap;gap:10px}'

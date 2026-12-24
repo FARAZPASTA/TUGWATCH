@@ -128,15 +128,15 @@
     setTimeout(function () { try { renderFuelIntel(); } catch (e) {} var c = document.getElementById('fi-card-' + vid); if (!c) return; var rows = [].filter.call(c.querySelectorAll('.fi-alert-row'), function (r) { return r.textContent.indexOf(date) >= 0; }); var tgt = rows[0] || c; tgt.scrollIntoView({ block: 'center' }); rows.forEach(function (r) { r.style.outline = '2px solid #f59e0b'; r.style.outlineOffset = '2px'; }); }, 500);
   };
   /* the vessel filter on the report page */
-  setInterval(function () {
+  TWUI.ensure('fi-vessel-select', function () {
     var p = document.getElementById('p-fuel-intel'); if (!p || !p.classList.contains('on') || p.querySelector('#tw-fi-vsel')) return;
     var r = document.getElementById('fi-range'); if (!r) return;
     var s = document.createElement('select'); s.id = 'tw-fi-vsel'; s.className = r.className || 'fi'; s.style.marginLeft = '6px'; s.style.width = 'auto';
     s.innerHTML = '<option value="">All vessels</option>' + (DB.vessels || []).filter(Boolean).map(function (v) { return '<option value="' + v.id + '"' + (v.id === window.__fiVid ? ' selected' : '') + '>' + String(v.name).replace(/</g, '') + '</option>'; }).join('');
     s.onchange = function () { window.__fiVid = s.value; renderFuelIntel(); }; r.insertAdjacentElement('afterend', s);
-  }, 1200);
+  });
   /* the fuel log edit form: what each D.G should burn */
-  setInterval(function () {
+  TWUI.ensure('dg-expected', function () {
     var m = document.getElementById('tw-hsd-ed'); if (!m) return; var box = document.getElementById('he-dgcalc'), vs = document.getElementById('he-vessel'); if (!box || !vs) return;
     var D = twDgOf(vs.value), lab = function (id, d, side) { var l = document.getElementById(id); l = l && l.closest('div') && l.closest('div').querySelector('.fl'); if (l) { var t = side + ' D.G hours' + (d ? ' (' + [d.kva ? d.kva + ' KVA' : d.kw ? d.kw + ' kW' : '', d.lph ? d.lph + ' L/h' : ''].filter(Boolean).join(' · ') + ')' : ''); if (l.textContent !== t) l.textContent = t; } };
     lab('he-dgph', D.port, 'Port'); lab('he-dgsh', D.stbd, 'Stbd');
@@ -145,7 +145,7 @@
     if (!x) { x = document.createElement('div'); x.id = id; x.style.cssText = 'font-size:12px;margin-top:2px'; box.insertAdjacentElement('afterend', x); }
     var t = ex ? 'Normal for these hours ≈ ' + nf(ex) + ' L' + (n(document.getElementById('he-dgcons').value) > ex * 1.3 + 10 ? ' — ⚠ more than normal' : '') : '';
     if (x.textContent !== t) { x.textContent = t; x.style.color = /⚠/.test(t) ? '#b45309' : 'var(--t3)'; }
-  }, 800);
+  });
   var st = document.createElement('style');
   st.textContent = '.tw-fi-sug{margin-top:5px;font-size:12px;color:#1e40af;background:#eff6ff;border-radius:8px;padding:5px 8px}.tw-fi-ed{margin-top:4px;font-size:11px;color:#15803d}.tw-fi-act{margin-top:6px;display:flex;gap:6px;flex-wrap:wrap}.tw-fi-only{font-size:12.5px;margin:0 0 10px;padding:8px 12px;border-radius:10px;background:#eff6ff;color:#1e3a8a}'
     + '[data-theme=dark] .tw-fi-sug{background:#172554;color:#bfdbfe}[data-theme=dark] .tw-fi-only{background:#172554;color:#bfdbfe}';

@@ -500,10 +500,10 @@
     ['oilKits', 'oilCfg', 'filterChecks'].forEach(function (col) { twFbWatch(col, function (sn) { var before = TWSync.hashOf(DB[col]); TWSync.applyIncoming(col, sn.val()); if (TWSync.hashOf(DB[col]) === before) return; try { twLiveChanged(col); } catch (e) {} if (!document.querySelector('#tw-ocr,#tw-ock,#tw-ocs,#tw-ffc,#tw-stu,#tw-stc')) rr(); }, null, true); });
   }, 1500); })();
   /* ➖ Used on board + 🛢 Oil changed on the Spares and Lube Oil pages */
-  setInterval(function () {
+  TWUI.ensure('stores-btns', function () {
     var sp = $i('p-spares'); if (sp && sp.classList.contains('on') && !sp.querySelector('.tw-stu-btn')) { var h = sp.querySelector('.page-hdr'); if (h) (h.children.length > 1 ? h.lastElementChild : h).insertAdjacentHTML('afterbegin', '<button class="btn btn-outline btn-sm tw-stu-btn" onclick="twStUse()">➖ Used on board</button> '); }
     var lo = $i('p-lube-oil'); if (lo && lo.classList.contains('on') && !lo.querySelector('.tw-ocl-btn')) { var g = lo.querySelector('.page-hdr'); if (g) (g.children.length > 1 ? g.lastElementChild : g).insertAdjacentHTML('afterbegin', '<button class="btn btn-outline btn-sm tw-ocl-btn" onclick="go(\'' + PO + '\')">🛢 Oil change due list</button> '); }
-  }, 1300);
+  });
 
   var st = document.createElement('style');
   st.textContent = '.oc-card{padding:0;margin-bottom:10px}.oc-ch{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:9px 12px;border-bottom:1px solid var(--b1)}.oc-ch span{display:flex;gap:4px;flex-wrap:wrap}'
