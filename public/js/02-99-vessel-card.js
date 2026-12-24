@@ -65,10 +65,61 @@
   }
   hook();
   window.__twCardHook = hook;
+  /* ═════════ which data each page shows (fixes pages redrawing on unrelated changes) ═════════
+     Every top-level list in DB gets a light “reading” marker: while a page draws (and for 1.5 s
+     after, for parts drawn a moment later) we note which lists it reads. When data arrives from
+     the cloud, the open page is redrawn only if one of ITS lists changed. Lists we cannot tell
+     about (new ones, or a page we have not seen draw yet) still redraw as before. */
+  var TRACK = null, DEPS = {}, STORE = {};
+  function instrument() {
+    var D = window.DB; if (!D || typeof D !== 'object') return;
+    if (D.__twInst !== STORE) { STORE = {}; try { Object.defineProperty(D, '__twInst', { value: STORE, configurable: true, enumerable: false, writable: true }); } catch (e) { return; } }
+    Object.keys(D).forEach(function (k) {
+      var d = Object.getOwnPropertyDescriptor(D, k); if (!d || d.get || !d.configurable) return;
+      STORE[k] = d.value;
+      try { Object.defineProperty(D, k, { enumerable: true, configurable: true, get: function () { if (TRACK) TRACK.add(k); return STORE[k]; }, set: function (v) { STORE[k] = v; } }); } catch (e) {}
+    });
+  }
+  window.__twInstrument = instrument;
+  setInterval(instrument, 3000);
+  /* parts a page draws a moment later (setTimeout / requestAnimationFrame started while it draws) count as the page too */
+  (function () {
+    var st0 = window.setTimeout, raf0 = window.requestAnimationFrame;
+    window.setTimeout = function (f) { if (TRACK && typeof f === 'function') { var tk = TRACK, g = f; arguments[0] = function () { var p = TRACK; TRACK = tk; try { return g.apply(this, arguments); } finally { TRACK = p; } }; } return st0.apply(this, arguments); };
+    if (raf0) window.requestAnimationFrame = function (f) { if (TRACK && typeof f === 'function') { var tk = TRACK, g = f; return raf0.call(window, function (t) { var p = TRACK; TRACK = tk; try { return g(t); } finally { TRACK = p; } }); } return raf0.apply(window, arguments); };
+  })();
+  function track(page, fn) {
+    instrument();
+    var set = DEPS[page] && DEPS[page].__fresh ? DEPS[page] : new Set(), prev = TRACK; set.__fresh = 1; DEPS[page] = set; TRACK = set;
+    try { return fn(); } finally { TRACK = prev || null; }
+  }
+  window.twPageDeps = function (p) { return DEPS[p] ? Array.from(DEPS[p]) : null; };
+  /* asked by the sync code before it redraws the open page */
+  window.twPageNeedsRedraw = function (page, cols) {
+    if (!cols || !cols.length || !DEPS[page]) return true;
+    var D = window.DB || {}, inst = D.__twInst || {};
+    return cols.some(function (c) { return !(c in inst) || DEPS[page].has(c); });
+  };
+  window.twTrackRender = track;
+
+  /* sync activity: which lists change in the cloud, how often (Master controls shows it; a list that
+     changes all the time is reported once a day as a problem, with its name) */
+  var ACT = window.__twSyncAct = {};
+  window.twSyncSeen = function (col) {
+    var now = Date.now(), a = ACT[col] = ACT[col] || []; a.push(now); while (a.length && now - a[0] > 120000) a.shift();
+    if (a.length >= 20 && window.DB && window.CU) {
+      var key = 'twBusyCol_' + col + '_' + new Date().toISOString().slice(0, 10);
+      try { if (localStorage.getItem(key)) return; localStorage.setItem(key, '1'); } catch (e) { return; }
+      var R = DB.problemReports = Array.isArray(DB.problemReports) ? DB.problemReports : [];
+      R.push({ id: '_' + Math.random().toString(36).slice(2, 10), at: new Date().toISOString(), by: (CU.name || CU.username || ''), what: 'Data “' + col + '” changed in the cloud ' + a.length + ' times in 2 minutes (pages may blink)', auto: 1, status: 'Open', files: [], tech: ['Version: ' + (window.TW_APP_VERSION || '?'), 'Page: ' + ((document.querySelector('.page.on') || {}).id || ''), 'List: ' + col] });
+      try { saveDB(); TWSync.syncNow(['problemReports']); } catch (e) {}
+    }
+  };
+
   /* tell everyone when a page opens */
   window.addEventListener('load', function () {
     var o = window.showPage; if (typeof o !== 'function' || o.__twBus) return;
-    var w = function (p) { var r = o.apply(this, arguments); try { TWBus.emit('page', p); } catch (e) {} return r; };
+    var w = function (p) { var self = this, args = arguments, r = track(String(p || ''), function () { return o.apply(self, args); }); try { TWBus.emit('page', p); } catch (e) {} return r; };
     w.__twBus = 1; Object.keys(o).forEach(function (k) { w[k] = o[k]; }); window.showPage = w; try { showPage = w; } catch (e) {}
   });
 })();

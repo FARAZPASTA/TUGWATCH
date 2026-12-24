@@ -1,6 +1,6 @@
 {
-  "version": "9.99.13",
+  "version": "9.99.14",
   "minVersion": "9.98.0",
-  "notes": "Clean-up part 1: vessel cards finished in one place, Today strip on every vessel card.",
+  "notes": "Pages no longer blink: the open page redraws only when its own data changes. Sync activity readout.",
   "apk": "https://github.com/FARAZPASTA/TUGWATCH/releases/latest"
 }

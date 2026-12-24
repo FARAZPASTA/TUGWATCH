@@ -1759,14 +1759,16 @@ var TWSync = (function () {
         if (typeof sanitizeDB === 'function') sanitizeDB();
         if (typeof updateBadges === 'function') updateBadges();
         if (typeof renderLiveTickerBar === 'function') { try { renderLiveTickerBar(); } catch (e) {} }
-        var activePage = document.querySelector('.page.on');
+        var activePage = document.querySelector('.page.on'), inCols = Object.keys(window.__twInCols || {}); window.__twInCols = {};
+        /* 10.0: only redraw the open page when a list it shows has changed */
+        if (activePage && inCols.length && window.twPageNeedsRedraw && !twPageNeedsRedraw(activePage.id.replace('p-', ''), inCols)) activePage = null;
         if (activePage && typeof PAGE_HOOKS !== 'undefined') {
           var hook = PAGE_HOOKS[activePage.id.replace('p-', '')];
           // never redraw under the person: while a box, list or dropdown has focus, or a window is open, wait until they leave it
           var ae = document.activeElement, busy = (ae && (/INPUT|TEXTAREA|SELECT/.test(ae.tagName) || ae.isContentEditable)) || document.querySelector('.overlay.on, #tw-reg-ed, #tw-bulk, #tw-doc-editor');
           if (busy) {
             if (!window.__twDeferredRender) { window.__twDeferredRender = true; var again = function () { document.removeEventListener('focusout', again, true); setTimeout(function () { window.__twDeferredRender = false; afterIncomingRender(); }, 1500); }; document.addEventListener('focusout', again, true); setTimeout(again, 60000); }
-          } else if (hook && typeof window[hook] === 'function') window[hook]();
+          } else if (hook && typeof window[hook] === 'function') { var pgn = activePage.id.replace('p-', ''); if (window.twTrackRender) twTrackRender(pgn, function () { window[hook](); }); else window[hook](); }
         }
       } catch (e) {}
     }, 250);
@@ -2070,7 +2072,7 @@ function twFbWatch(col, fn, onErr, persist) {
 function __twWatchReset() { Object.keys(__twWatch).forEach(function (k) { var st = __twWatch[k]; if (!st.persist) { clearTimeout(st.t); delete __twWatch[k]; } }); }
 window.twFbWatch = twFbWatch; window.__twWatchList = function () { return Object.keys(__twWatch); };
 function twLiveChanged(col) {
-  __twLiveCols[col] = 1;
+  __twLiveCols[col] = 1; (window.__twInCols = window.__twInCols || {})[col] = 1; try { if (window.twSyncSeen) twSyncSeen(col); } catch (e) {}
   clearTimeout(__twIdbT); __twIdbT = setTimeout(function () { try { if (typeof saveToIDB === 'function') saveToIDB(DB); } catch (e) {} }, 4000);
   if (__twLiveT) return;
   __twLiveT = setTimeout(function () {
