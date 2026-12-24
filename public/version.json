@@ -1,6 +1,6 @@
 {
-  "version": "9.99.19",
+  "version": "9.99.20",
   "minVersion": "9.98.0",
-  "notes": "Ticker no longer gets stuck.",
+  "notes": "Search everything, Undo, forms remember typing, My day, colours and animations, phone bar, smaller photos, voice.",
   "apk": "https://github.com/FARAZPASTA/TUGWATCH/releases/latest"
 }
