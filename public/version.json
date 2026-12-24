@@ -1,6 +1,6 @@
 {
-  "version": "9.99.12",
+  "version": "9.99.13",
   "minVersion": "9.98.0",
-  "notes": "Clean-up step 0: Trip Register by hand for chosen vessels, diesel fetched from the fuel log, record links, agents & clients list, restore point before each version, automatic error reports.",
+  "notes": "Clean-up part 1: vessel cards finished in one place, Today strip on every vessel card.",
   "apk": "https://github.com/FARAZPASTA/TUGWATCH/releases/latest"
 }

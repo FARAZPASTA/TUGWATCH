@@ -15,7 +15,7 @@
 
   /* ═════════════ 1 · alerts counted once, reused ═════════════ */
   var REV = 0, AC = { rev: -1, t: 0, v: null };
-  function bump() { REV++; window.__twDataRev = (window.__twDataRev || 0) + 1; }
+  function bump() { REV++; window.__twDataRev = (window.__twDataRev || 0) + 1; try { if (window.TWBus) TWBus.emit('data'); } catch (e) {} }
   (function () {
     var t = setInterval(function () {
       if (typeof window.twAlertItems !== 'function') return;

@@ -175,18 +175,20 @@ function twSpecGroupsHtml(v, compact) {
 window.twSpecGroupsHtml = twSpecGroupsHtml;
 /* the vessel card's Specifications tab shows everything, grouped */
 (function () {
-  if (typeof renderVessels !== 'function') return;
+  if (typeof renderVessels !== 'function' || !window.TWCard) return;
   var o = renderVessels;
   renderVessels = window.renderVessels = function () {
     var ch = 0; (DB.vessels || []).forEach(function (v) { if (twVesselMigrate(v)) ch++; }); if (ch) saveDB();
-    var r = o.apply(this, arguments);
-    (DB.vessels || []).forEach(function (v) {
-      var p = v && document.getElementById('vt-specs-' + v.id); if (!p) return;
+    return o.apply(this, arguments);
+  };
+  /* 10.0: drawn by the shared vessel-card finisher, only for open cards */
+  TWCard.use('specs', function (card, v) {
+    (function () {
+      var p = card.querySelector('#vt-specs-' + CSS.escape(v.id)); if (!p) return;
       var html = twSpecGroupsHtml(v, true);
       p.innerHTML = '<div style="display:flex;justify-content:flex-end;gap:6px;margin-bottom:8px"><button class="btn btn-outline btn-sm" onclick="event.stopPropagation();openEdit(\'vessel\',DB.vessels.findIndex(function(x){return x&&x.id===\'' + v.id + '\'}))">✏️ Edit details</button><button class="btn btn-primary btn-sm" onclick="event.stopPropagation();twSpecSheet(\'' + v.id + '\')">🖨️ Spec sheet</button></div>' + (html || '<div class="empty">No details yet — click ✏️ Edit details.</div>');
-    });
-    return r;
-  };
+    })();
+  }, { on: 'render' });
 })();
 
 /* ───────────── 5. Survey Applied → Approved ───────────── */

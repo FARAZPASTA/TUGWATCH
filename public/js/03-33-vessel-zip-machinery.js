@@ -440,12 +440,10 @@ function twPrepAddVessel() {
 
 /* vessel cards: Drive button gone; “⬇ All documents” button */
 (function () {
-  if (typeof renderVessels !== 'function') return;
-  var o = renderVessels;
-  renderVessels = window.renderVessels = function () {
-    var r = o.apply(this, arguments);
+  if (!window.TWCard) return;
+  TWCard.use('zip', function (card) {
     try {
-      document.querySelectorAll('.vacc-hdr-r').forEach(function (h) {
+      [card.querySelector('.vacc-hdr-r')].filter(Boolean).forEach(function (h) {
         h.querySelectorAll('a.edit-btn[target="_blank"]').forEach(function (a) { a.remove(); });
         if (h.querySelector('.tw-zip-btn')) return;
         var rep = h.querySelector('[onclick*="generateVesselReport("]'), m = rep && rep.getAttribute('onclick').match(/generateVesselReport\('([^']+)'\)/); if (!m) return;
@@ -454,8 +452,7 @@ function twPrepAddVessel() {
         rep.parentNode.insertBefore(b, rep);
       });
     } catch (e) {}
-    return r;
-  };
+  }, { on: 'render' });
 })();
 
 /* the Vault's “⬇ Vessel” button says what it does */

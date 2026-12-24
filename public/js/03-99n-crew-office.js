@@ -311,9 +311,9 @@
       try { audit('Audit pack made: ' + v.name + ' (' + sec.length + ' sections, ' + enc.length + ' enclosures)', 'var(--accent)'); } catch (e) {}
     });
   }
-  setInterval(function () {
-    vs().forEach(function (v) { var hdr = document.querySelector('#vc-' + CSS.escape(v.id) + ' .vacc-hdr-r'); if (!hdr || hdr.querySelector('.tw-ap-btn')) return; var b = document.createElement('button'); b.className = 'btn btn-outline btn-sm tw-ap-btn'; b.style.fontSize = '10px'; b.textContent = '📦 Audit pack'; b.title = 'One indexed PDF for inspections'; b.onclick = function (e) { e.stopPropagation(); twAuditPack(v.id); }; var rp = [].filter.call(hdr.querySelectorAll('button'), function (x) { return /Report/.test(x.textContent); })[0]; if (rp) rp.insertAdjacentElement('beforebegin', b); else hdr.appendChild(b); });
-  }, 1500);
+  function apBtn(card, v) { var hdr = card.querySelector('.vacc-hdr-r'); if (!hdr || hdr.querySelector('.tw-ap-btn')) return; var b = document.createElement('button'); b.className = 'btn btn-outline btn-sm tw-ap-btn'; b.style.fontSize = '10px'; b.textContent = '📦 Audit pack'; b.title = 'One indexed PDF for inspections'; b.onclick = function (e) { e.stopPropagation(); twAuditPack(v.id); }; var rp = [].filter.call(hdr.querySelectorAll('button'), function (x) { return /Report/.test(x.textContent); })[0]; if (rp) rp.insertAdjacentElement('beforebegin', b); else hdr.appendChild(b); }
+  if (window.TWCard) TWCard.use('audit-pack', apBtn, { on: 'render' });
+  else setInterval(function () { vs().forEach(function (v) { var c = document.querySelector('#vc-' + CSS.escape(v.id)); if (c) apBtn(c, v); }); }, 1500);
 
   var st = document.createElement('style');
   st.textContent = '.tw-cm{display:inline-block;margin-left:6px;font-size:10.5px;font-weight:800;border-radius:6px;padding:1px 6px;vertical-align:1px;white-space:nowrap}.tw-cm.bad{background:#fee2e2;color:#991b1b}.tw-cm.warn{background:#fef3c7;color:#92400e}'

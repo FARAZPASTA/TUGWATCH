@@ -84,8 +84,9 @@
       if (c.charterer && !c.to) setTimeout(function () { twCharterEdit(vid); }, 400);
     }, function () {});
   };
-  function inject() {
-    [].forEach.call(document.querySelectorAll('.vacc[id^="vc-"]'), function (card) {
+  function inject() { [].forEach.call(document.querySelectorAll('.vacc[id^="vc-"]'), function (card) { injectOne(card); }); }
+  function injectOne(card) {
+    (function () {
       var vid = card.id.slice(3), tab = [].filter.call(card.querySelectorAll('.tab-bar .tab'), function (t) { return /'charter'\)/.test(t.getAttribute('onclick') || ''); })[0], p = card.querySelector('#vt-charter-' + vid);
       if (!boss()) { if (tab) tab.remove(); if (p) p.remove(); var c0 = card.querySelector('.tw-ch-chip'); if (c0) c0.remove(); return; }
       if (tab && tab.textContent !== '📜 Charter 🔒') { tab.textContent = '📜 Charter 🔒'; tab.title = 'Only the Master and admins see this tab'; }
@@ -93,14 +94,15 @@
       var hr = card.querySelector('.vacc-hdr-r'), st = state(S.map[vid]), chip = card.querySelector('.tw-ch-chip');
       if (st && hr) { if (!chip) { chip = document.createElement('span'); chip.className = 'tw-ch-chip'; hr.insertBefore(chip, hr.firstChild); } var tx = '📜 ' + (S.map[vid].charterer || '') + (st.dd != null && st.dd <= warnDays() ? ' · ' + st.t : ''); if (chip.textContent !== tx) { chip.textContent = tx; chip.style.borderColor = st.col; chip.style.color = st.col; chip.title = 'Charter (admins only) — ' + st.t; } }
       else if (chip) chip.remove();
-    });
+    })();
   }
   /* voyages: the charterer is filled from the admin-only record for admins */
   (function () { var t = setInterval(function () { if (typeof window.autoFillVoyageCharter !== 'function') return; clearInterval(t); var o = window.autoFillVoyageCharter; if (o.__ch) return;
     var w = function (vid) { var c = boss() && S.map[vid], el = $i('vo-charter'); if (c && c.charterer && el) { el.value = c.charterer; return; } return o.apply(this, arguments); }; w.__ch = 1; window.autoFillVoyageCharter = w; try { eval('autoFillVoyageCharter = window.autoFillVoyageCharter'); } catch (e) {} }, 1000); })();
-  function paintAll() { try { inject(); } catch (e) {} var m = $i('tw-chl'); if (m) twCharters(); }
-  setInterval(inject, 1000);
-  (function () { var t = setInterval(function () { if (typeof window.renderVessels !== 'function' || typeof window.toggleVC !== 'function') return; clearInterval(t);
+  function paintAll() { try { if (window.TWCard) TWCard.run('data'); else inject(); } catch (e) {} var m = $i('tw-chl'); if (m) twCharters(); }
+  if (window.TWCard) { TWCard.use('charter', function (card) { injectOne(card); }); TWCard.page('charters-btn', function () { chlBtn(); }); }
+  else setInterval(inject, 1000);
+  if (!window.TWCard) (function () { var t = setInterval(function () { if (typeof window.renderVessels !== 'function' || typeof window.toggleVC !== 'function') return; clearInterval(t);
     ['renderVessels', 'toggleVC'].forEach(function (fn) { var o = window[fn]; if (o.__twCh) return; var w = function () { var r = o.apply(this, arguments); try { inject(); } catch (e) {} return r; }; Object.keys(o).forEach(function (k) { w[k] = o[k]; }); w.__twCh = 1; window[fn] = w; }); }, 800); })();
 
   /* forms */
@@ -162,7 +164,8 @@
       + '<div class="modal-footer"><button class="btn btn-ghost" onclick="document.getElementById(\'tw-chl\').remove()">Close</button></div></div>';
     document.body.appendChild(m); if (keep) m.querySelector('.modal').scrollTop = keep;
   };
-  setInterval(function () { var p = $i('p-vessels'); if (!p || !p.classList.contains('on')) return; var h = p.querySelector('.page-hdr, .page-header'); if (!boss()) { var b0 = $i('tw-chl-btn'); if (b0) b0.remove(); return; } if (h && !$i('tw-chl-btn')) { var b1 = h.querySelector('.btn'); var x = document.createElement('button'); x.className = 'btn btn-outline btn-sm'; x.id = 'tw-chl-btn'; x.textContent = '📜 Charters'; x.onclick = function () { twCharters(); }; if (b1) b1.parentNode.insertBefore(x, b1); else h.appendChild(x); } }, 1200);
+  function chlBtn() { var p = $i('p-vessels'); if (!p || !p.classList.contains('on')) return; var h = p.querySelector('.page-hdr, .page-header'); if (!boss()) { var b0 = $i('tw-chl-btn'); if (b0) b0.remove(); return; } if (h && !$i('tw-chl-btn')) { var b1 = h.querySelector('.btn'); var x = document.createElement('button'); x.className = 'btn btn-outline btn-sm'; x.id = 'tw-chl-btn'; x.textContent = '📜 Charters'; x.onclick = function () { twCharters(); }; if (b1) b1.parentNode.insertBefore(x, b1); else h.appendChild(x); } }
+  if (!window.TWCard) setInterval(chlBtn, 1200);
 
   /* alerts (admins only) */
   function wrapAlerts() {

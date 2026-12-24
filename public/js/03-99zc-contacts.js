@@ -49,9 +49,12 @@
   function inject() {
     var list = $i('vessel-list'); if (!list || !list.offsetParent) return;
     var cards = list.querySelectorAll('.vacc');
-    for (var i = 0; i < cards.length; i++) {
-      var card = cards[i], vid = card.id.replace(/^vc-/, ''), L = twCrewOf(vid), sig = L.map(function (x) { var c = x.c; return x.name + x.role + x.ph + (c.coc || '') + (c.cexp || '') + (c.cocGrade || '') + ((c.docs || []).length); }).join('|');
-      if (card.getAttribute('data-twc') === sig) continue;
+    for (var i = 0; i < cards.length; i++) injectOne(cards[i]);
+  }
+  function injectOne(card) {
+    (function () {
+      var vid = card.id.replace(/^vc-/, ''), L = twCrewOf(vid), sig = L.map(function (x) { var c = x.c; return x.name + x.role + x.ph + (c.coc || '') + (c.cexp || '') + (c.cocGrade || '') + ((c.docs || []).length); }).join('|');
+      if (card.getAttribute('data-twc') === sig) return;
       if (card.hasAttribute('data-twc')) { [].forEach.call(card.querySelectorAll('.tw-cl-h,#vt-crew-' + vid), function (x) { x.remove(); }); [].forEach.call(card.querySelectorAll('.tab-bar .tab'), function (x) { if (/Crew & contacts|CoC & contacts/.test(x.textContent)) x.remove(); }); }
       card.setAttribute('data-twc', sig);
       var K = key(L), hr = card.querySelector('.vacc-hdr-r');
@@ -72,11 +75,12 @@
         body.appendChild(p);
         if (on) { [].forEach.call(bar.querySelectorAll('.tab'), function (x) { if (x !== t) x.classList.remove('on'); }); [].forEach.call(body.querySelectorAll('.tab-panel'), function (x) { if (x !== p) x.classList.remove('on'); }); }
       }
-    }
+    })();
   }
-  setInterval(inject, 900);
+  if (window.TWCard) TWCard.use('crew-contacts', function (card) { injectOne(card); });
+  else setInterval(inject, 900);
   /* inject straight after the cards are drawn, so the buttons never pop in late */
-  (function () { var t = setInterval(function () { if (typeof window.renderVessels !== 'function' || typeof window.toggleVC !== 'function') return; clearInterval(t);
+  if (!window.TWCard) (function () { var t = setInterval(function () { if (typeof window.renderVessels !== 'function' || typeof window.toggleVC !== 'function') return; clearInterval(t);
     ['renderVessels', 'toggleVC'].forEach(function (fn) { var o = window[fn]; if (o.__twCl) return; var w = function () { var r = o.apply(this, arguments); try { inject(); } catch (e) {} return r; }; Object.keys(o).forEach(function (k) { w[k] = o[k]; }); w.__twCl = 1; window[fn] = w; }); }, 800); })();
   window.twCrewInject = inject;
 

@@ -69,7 +69,11 @@
 
   /* U3 + U8 on the tug list */
   function decorateTugCards() {
-    [].forEach.call(document.querySelectorAll('.vacc[id^="vc-"]'), function (el) {
+    [].forEach.call(document.querySelectorAll('.vacc[id^="vc-"]'), function (el) { statusOne(el); });
+  }
+  if (window.TWCard) TWCard.use('status', function (el) { statusOne(el); });
+  function statusOne(el) {
+    (function () {
       var vid = el.id.slice(3), v = L('vessels').filter(function (x) { return x.id === vid; })[0]; if (!v) return;
       var st = tugStatus(vid), ph = photoOf(v), sig = st.k + '|' + st.text + '|' + st.why + '|' + ph.slice(0, 60);
       if (el.dataset.twSt === sig) return; el.dataset.twSt = sig;
@@ -79,7 +83,7 @@
       var desc = el.querySelector('.vacc-desc'), chip = el.querySelector('.tw-st-chip');
       if (!chip && desc) { chip = document.createElement('span'); chip.className = 'tw-st-chip'; desc.parentNode.appendChild(chip); }
       if (chip) { chip.style.color = st.color; chip.style.borderColor = st.color; chip.textContent = st.dot + ' ' + st.text; chip.title = st.why || ''; }
-    });
+    })();
   }
 
   /* U8 · photo + status next to any tug picker */
@@ -539,7 +543,7 @@
     try { hookTicker(); hookTheme(); hookToast(); } catch (e) {}
     try { arrangeNav(); } catch (e) { console.warn('nav groups', e); }
     var pg = curPage(); if (pg !== lastPg) { lastPg = pg; try { onPageChange(pg); } catch (e) { console.warn('page change', e); } }
-    try { if (pg === 'vessels') decorateTugCards(); if (pg === 'companies') tidyCompanies(); if (pg === 'dashboard') buildHome(); } catch (e) { console.warn('look', e); }
+    try { if (pg === 'vessels' && !window.TWCard) decorateTugCards(); if (pg === 'companies') tidyCompanies(); if (pg === 'dashboard') buildHome(); } catch (e) { console.warn('look', e); }
     try { sweepPickers(); tidyForms(); pulse(); } catch (e) {}
   }, 700);
   setInterval(function () { try { applyMode(); } catch (e) {} }, 60000);

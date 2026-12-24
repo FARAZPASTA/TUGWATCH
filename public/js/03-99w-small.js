@@ -74,10 +74,15 @@
   };
   /* 🪪 on every tug card */
   function tugCardButtons() {
-    [].forEach.call(document.querySelectorAll('.vacc[id^="vc-"] .vacc-hdr-r'), function (r) { if (r.querySelector('.tw-tc-btn')) return; var vid = r.closest('.vacc').id.slice(3); var b = document.createElement('button'); b.className = 'btn btn-ghost btn-sm tw-tc-btn'; b.title = 'Tug card'; b.textContent = '🪪'; b.onclick = function (e) { e.stopPropagation(); twTugCard(vid); }; r.insertBefore(b, r.firstChild); });
+    if (!window.TWCard) [].forEach.call(document.querySelectorAll('.vacc[id^="vc-"] .vacc-hdr-r'), function (r) { if (r.querySelector('.tw-tc-btn')) return; var vid = r.closest('.vacc').id.slice(3); var b = document.createElement('button'); b.className = 'btn btn-ghost btn-sm tw-tc-btn'; b.title = 'Tug card'; b.textContent = '🪪'; b.onclick = function (e) { e.stopPropagation(); twTugCard(vid); }; r.insertBefore(b, r.firstChild); });
     var vid0; [].forEach.call(document.querySelectorAll('.tw-map-r:not([data-tc])'), function (r, i) { r.setAttribute('data-tc', 1); var rows = window.__twMapRows || []; var rr = rows[i]; if (!rr) return; var b = document.createElement('button'); b.className = 'btn btn-ghost btn-sm'; b.textContent = '🪪'; b.onclick = function (e) { e.stopPropagation(); twTugCard(rr.v.id); }; r.appendChild(b); });
   }
 
+  /* 10.0: on the vessel cards these run once, from the shared vessel-card finisher */
+  if (window.TWCard) {
+    TWCard.use('id-card-btn', function (card, v) { var r = card.querySelector('.vacc-hdr-r'); if (!r || r.querySelector('.tw-tc-btn')) return; var b = document.createElement('button'); b.className = 'btn btn-ghost btn-sm tw-tc-btn'; b.title = 'Tug card'; b.textContent = '🪪'; b.onclick = function (e) { e.stopPropagation(); twTugCard(v.id); }; r.insertBefore(b, r.firstChild); }, { on: 'render' });
+    TWCard.use('company-edge', function (card, v) { var c = coColor(v.company); if (card.dataset.twcc === c) return; card.dataset.twcc = c; card.style.setProperty('--cc', c); card.classList.add('tw-cotop'); });
+  }
   /* ═════════════ S5 · tug name chips  +  S3 company colour on rows ═════════════ */
   function chips(root) {
     var M = vmaps().byName; if (!Object.keys(M).length) return;
@@ -93,7 +98,7 @@
   }
   document.addEventListener('click', function (e) { var c = e.target.closest && e.target.closest('.tw-tug'); if (!c) return; e.stopPropagation(); e.preventDefault(); twTugCard(c.getAttribute('data-v')); }, true);
   function coEdges() {
-    [].forEach.call(document.querySelectorAll('.vacc[id^="vc-"]:not([data-twcc])'), function (el) { var v = vmaps().byId[el.id.slice(3)]; if (!v) return; el.setAttribute('data-twcc', 1); el.style.setProperty('--cc', coColor(v.company)); el.classList.add('tw-cotop'); });
+    if (!window.TWCard) [].forEach.call(document.querySelectorAll('.vacc[id^="vc-"]:not([data-twcc])'), function (el) { var v = vmaps().byId[el.id.slice(3)]; if (!v) return; el.setAttribute('data-twcc', 1); el.style.setProperty('--cc', coColor(v.company)); el.classList.add('tw-cotop'); });
     var g = $i('companies-grid'); if (g) [].forEach.call(g.querySelectorAll('.data-card:not([data-twcc])'), function (card) { var b = card.querySelector('[onclick^="openCompanyEdit("]'); var m = b && b.getAttribute('onclick').match(/openCompanyEdit\('([^']+)'/); if (!m) return; card.setAttribute('data-twcc', 1); card.style.setProperty('--cc', coColor(m[1])); card.classList.add('tw-cotop'); });
     var hd = document.querySelector('#p-companies.on .page-hdr'); if (hd && boss() && !hd.querySelector('.tw-cocol-btn')) { var b2 = document.createElement('button'); b2.className = 'btn btn-outline btn-sm tw-cocol-btn'; b2.textContent = '🎨 Company colours'; b2.onclick = coColours; (hd.querySelector('div:last-child') || hd).appendChild(b2); }
   }

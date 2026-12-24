@@ -130,14 +130,18 @@
     if (typeof twExcelDownload === 'function') twExcelDownload([{ name: 'Off hire', rows: rows }, { name: 'By month ' + y, rows: sum }], 'TugWatch_Off_Hire_' + y);
   };
   /* chips on the vessel list + dashboard strip */
-  function chips() {
-    vs().forEach(function (v) {
-      var hdr = document.querySelector('#vc-' + CSS.escape(v.id) + ' .vacc-hdr-r'); if (!hdr) return;
+  function chipOne(card, v) {
+    (function () {
+      var hdr = card.querySelector('.vacc-hdr-r'); if (!hdr) return;
       var o = ohOpen(v.id), sig = o ? 'off' + o.id : 'on', c = hdr.querySelector('.tw-oh-chip');
       if (c && c.getAttribute('data-s') === sig) return; if (c) c.remove();
       hdr.insertAdjacentHTML('afterbegin', '<button class="tw-oh-chip ' + (o ? 'off' : 'on') + '" data-s="' + sig + '" onclick="event.stopPropagation();twOffHire(\'' + J(v.id) + '\')" title="' + (o ? 'Off hire since ' + fdt(o.from) + ' — tap to put back on hire' : 'On hire — tap to put off hire') + '">' + (o ? '🔴 OFF HIRE' : '🟢 On hire') + '</button>');
-    });
-    var dash = $i('p-dashboard'); if (!dash) return;
+    })();
+  }
+  if (window.TWCard) TWCard.use('offhire', chipOne);
+  function chips() {
+    if (!window.TWCard) vs().forEach(function (v) { var c = document.querySelector('#vc-' + CSS.escape(v.id)); if (c) chipOne(c, v); });
+    var dash = $i('p-dashboard'); if (!dash || !dash.classList.contains('on')) return;
     var offs = vs().map(function (v) { return [v, ohOpen(v.id)]; }).filter(function (x) { return x[1]; }), bar = $i('tw-oh-dash'), sig2 = offs.map(function (x) { return x[1].id; }).join(',');
     if (!offs.length) { if (bar) bar.remove(); return; }
     if (bar && bar.getAttribute('data-s') === sig2) return;
@@ -146,7 +150,7 @@
     bar.innerHTML = offs.map(function (x) { return '<span onclick="twOffHire(\'' + J(x[0].id) + '\')">🔴 <b>' + E(x[0].name) + '</b> off hire · ' + E(x[1].reason) + ' · since ' + fdt(x[1].from) + '</span>'; }).join('') + '<a href="#" onclick="event.preventDefault();go(\'' + OH + '\')">Off Hire page →</a>';
   }
   function refresh() { try { chips(); } catch (e) {} var p = $i('p-' + OH); if (p && p.classList.contains('on')) twRenderOffHire(); try { if (typeof renderAlertsCentre === 'function' && $i('p-due') && $i('p-due').classList.contains('on')) renderAlertsCentre(); } catch (e) {} }
-  setInterval(function () { try { chips(); } catch (e) {} }, 1500);
+  setInterval(function () { try { chips(); } catch (e) {} }, 1500);   /* dashboard strip only (cheap when the dashboard is closed) */
   addPage(OH, 'Off Hire', 'drydock', 'twRenderOffHire', '🔴', 'off hire breakdown downtime not available on hire idle');
 
   /* ═════════════ 23 · PLANNED MAINTENANCE ═════════════ */

@@ -270,12 +270,10 @@ function twLatestFuel(vid) {
 }
 window.twLatestFuel = twLatestFuel;
 (function () {
-  if (typeof renderVessels !== 'function') return;
-  var o = renderVessels;
-  renderVessels = window.renderVessels = function () {
-    var r = o.apply(this, arguments);
-    (DB.vessels || []).forEach(function (v) {
-      var p = v && document.getElementById('vt-specs-' + v.id); if (!p || p.querySelector('.tw-svt-view')) return;
+  if (!window.TWCard) return;
+  TWCard.use('tanks', function (card, v) {
+    (function () {
+      var p = card.querySelector('#vt-specs-' + CSS.escape(v.id)); if (!p || p.querySelector('.tw-svt-view')) return;
       var t = twSvcTanks(v), f = twLatestFuel(v.id);
       var h = '<div class="tw-svt-view" style="margin-top:6px"><div style="font-size:10px;font-weight:800;color:var(--accent);text-transform:uppercase;letter-spacing:.7px;margin-bottom:6px">⛽ Service tanks</div>';
       if (!t.length) h += '<div style="font-size:12px;color:var(--t3)">Not entered yet — add them in ✏️ Edit details (most vessels: 2 tanks, a few: 1).</div>';
@@ -283,9 +281,8 @@ window.twLatestFuel = twLatestFuel;
         + '<div style="background:var(--s2);border-radius:8px;padding:7px 10px"><div style="font-size:10px;color:var(--t3)">Total</div><div style="font-size:12.5px;font-weight:700">' + twL(twTankCap(v)) + ' L</div></div></div>'
         + (f ? '<div style="font-size:11.5px;color:var(--t3)">Fuel log of ' + fmtDate(f.date) + '</div>' + twGaugeSet(v, isNaN(f.open) ? null : f.open, isNaN(f.close) ? null : f.close, f.perOpen, f.perClose) : '');
       p.insertAdjacentHTML('beforeend', h + '</div>');
-    });
-    return r;
-  };
+    })();
+  }, { on: 'render' });
 })();
 
 /* 2c. daily fuel log form: per-tank readings (optional) + live gauges */
