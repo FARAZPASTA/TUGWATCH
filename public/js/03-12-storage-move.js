@@ -205,7 +205,7 @@ setInterval(function () {
     var key = w + '|' + dur.toFixed(2) + '|' + ltr;
     st.textContent = '@keyframes twTick{from{transform:translate3d(' + (ltr ? -w : 0) + 'px,0,0)}to{transform:translate3d(' + (ltr ? 0 : -w) + 'px,0,0)}}'
       + '#ticker-content-stream.tw-tick{animation:twTick ' + dur.toFixed(2) + 's linear infinite!important;will-change:transform}'
-      + '#ticker-content-stream.tw-tick.tw-tick-paused,#fleet-live-ticker-bar:hover #ticker-content-stream.tw-tick{animation-play-state:paused!important}';
+      + '#ticker-content-stream.tw-tick.tw-tick-paused{animation-play-state:paused!important}@media (hover:hover) and (pointer:fine){#fleet-live-ticker-bar:hover #ticker-content-stream.tw-tick{animation-play-state:paused!important}}';
     el.style.transform = ''; el.style.animation = ''; el.style.webkitAnimation = '';
     if (key !== cur || !el.classList.contains('tw-tick')) { cur = key; el.classList.remove('tw-tick'); void el.offsetWidth; el.classList.add('tw-tick'); }
     _tickerAnimId = -1;   /* tells older code the ticker is running */

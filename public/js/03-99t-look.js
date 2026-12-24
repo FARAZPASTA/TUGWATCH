@@ -271,9 +271,17 @@
     var C = tkCfg(), dur = Math.max(4, TK.w / Math.max(1, C.px)), key = TK.w + '|' + dur.toFixed(2) + '|' + C.ltr;
     if (!tkSt) { tkSt = document.createElement('style'); tkSt.id = 'tw-tk2-kf'; document.head.appendChild(tkSt); }
     if (key !== tkKey) {
+      /* 9.99.19: carry on from where it was instead of jumping back to the start */
+      var gone = 0;
+      try { var an = s.classList.contains('tw-tk2') && s.getAnimations ? s.getAnimations().filter(function (a) { return a.animationName === 'twTk2'; })[0] : null;
+        if (an && an.currentTime != null && TK.dur && TK.ow) gone = ((an.currentTime / 1000) % TK.dur) / TK.dur * TK.ow; } catch (e) {}
+      var delay = TK.w ? -((gone % TK.w) / TK.w) * dur : 0;
+      TK.dur = dur; TK.ow = TK.w;
       tkSt.textContent = '@keyframes twTk2{from{transform:translate3d(' + (C.ltr ? -TK.w : 0) + 'px,0,0)}to{transform:translate3d(' + (C.ltr ? 0 : -TK.w) + 'px,0,0)}}'
-        + '#ticker-content-stream.tw-tk2{animation:twTk2 ' + dur.toFixed(2) + 's linear infinite!important;will-change:transform}'
-        + '#ticker-content-stream.tw-tk2.tw-tk2-p,#fleet-live-ticker-bar:hover #ticker-content-stream.tw-tk2{animation-play-state:paused!important}';
+        + '#ticker-content-stream.tw-tk2{animation:twTk2 ' + dur.toFixed(2) + 's linear ' + delay.toFixed(2) + 's infinite!important;will-change:transform}'
+        + '#ticker-content-stream.tw-tk2.tw-tk2-p,#ticker-content-stream.tw-tk2.tw-tk2-h{animation-play-state:paused!important}'
+        /* pause on hover only with a real mouse — on a touch screen a tap used to leave it frozen */
+        + '@media (hover:hover) and (pointer:fine){#fleet-live-ticker-bar:hover #ticker-content-stream.tw-tk2{animation-play-state:paused!important}}';
       tkKey = key; s.style.transform = ''; s.style.animation = ''; s.style.webkitAnimation = ''; s.classList.remove('tw-tk2'); void s.offsetWidth;
     }
     if (!s.classList.contains('tw-tk2')) s.classList.add('tw-tk2');
@@ -309,7 +317,13 @@
     w.__tw = 1; window.renderLiveTickerBar = w; try { renderLiveTickerBar = w; } catch (e) {}
     tickerFilter();
   }
-  window.addEventListener('resize', function () { var s = $i('ticker-content-stream'); if (s) tkFill(s); });
+  window.addEventListener('resize', function () { var s = $i('ticker-content-stream'); if (!s) return; var u = tkUnit(s); if (u && u.offsetWidth === TK.w && s.parentNode && s.parentNode.offsetWidth === TK.bw) return; TK.bw = s.parentNode ? s.parentNode.offsetWidth : 0; tkFill(s); });
+  (function () {
+    function hold(on) { var s = $i('ticker-content-stream'); if (s && s.classList.contains('tw-tk2-h') !== on) s.classList.toggle('tw-tk2-h', on); }
+    document.addEventListener('pointerdown', function (e) { if (e.pointerType !== 'mouse' && e.target.closest && e.target.closest('#fleet-live-ticker-bar')) hold(true); }, true);
+    ['pointerup', 'pointercancel'].forEach(function (t) { document.addEventListener(t, function (e) { if (e.pointerType !== 'mouse') hold(false); }, true); });
+    window.addEventListener('blur', function () { hold(false); });
+  })();
   /* tap a ticker message → the exact record */
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('#ticker-content-stream .led-stock-block'); if (!b) return;

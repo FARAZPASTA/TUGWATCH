@@ -14,9 +14,9 @@
   function hook() {
     var s = document.getElementById('ticker-content-stream'); if (!s) return;
     var bar = s.parentNode && s.parentNode.parentNode || s.parentNode; if (!bar || bar.dataset.twHover) return; bar.dataset.twHover = 1;
-    var prev = false;
-    bar.addEventListener('mouseenter', function () { prev = window.tickerIsPaused; tickerIsPaused = true; bar.style.cursor = 'default'; });
-    bar.addEventListener('mouseleave', function () { tickerIsPaused = prev; });
+    /* 9.99.19: pausing while pointed at is done by CSS (real mouse only). This used to set the
+       Ticker Settings pause flag: a tap on a phone, or two mouse-enters in a row, left it paused for good. */
+    bar.style.cursor = 'default';
     bar.title = 'Point here to stop the ticker and read';
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', hook); else hook();

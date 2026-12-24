@@ -1,6 +1,6 @@
 {
-  "version": "9.99.18",
+  "version": "9.99.19",
   "minVersion": "9.98.0",
-  "notes": "Cost per day: boat running cost and crew salary per day.",
+  "notes": "Ticker no longer gets stuck.",
   "apk": "https://github.com/FARAZPASTA/TUGWATCH/releases/latest"
 }
