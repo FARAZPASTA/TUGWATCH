@@ -1,6 +1,6 @@
 {
-  "version": "9.99.17",
+  "version": "9.99.18",
   "minVersion": "9.98.0",
-  "notes": "Tasks from alerts, People, Data health, Simple screen, breakdown chain, Parts and Contacts books, money links, What changed.",
+  "notes": "Cost per day: boat running cost and crew salary per day.",
   "apk": "https://github.com/FARAZPASTA/TUGWATCH/releases/latest"
 }

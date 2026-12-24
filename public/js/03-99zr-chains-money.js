@@ -228,6 +228,7 @@
 
   /* ═════════ 📰 what changed ═════════ */
   var NEWS = {
+    '9.99.18': ['📊 Cost per day (Master controls, Salary and Expenses pages): each boat’s running cost per day — crew salary, ration, diesel used, repairs, port dues, other expenses — and each crew member’s salary per day, with unpaid leave taken off. Excel download.'],
     '9.99.17': ['📌 Any alert, material request or problem report can become a task with a person and a due date. The row shows who has it.', '👥 People: logins, office staff, crew and ex-crew in one list (Master controls).', '🩺 Data health: missing fuel logs, open port calls, NDCs without a port call, certificates due. Also in the 8 am email.', '🧒 Simple screen for crew and drivers — Master picks who and which pages.', '🛠 Breakdowns: request parts, make a repair job, record the equipment change or an incident in one tap. Low stock → requests.', '🔩 Parts book and 📇 Contacts book: one search across all lists.', '💸 PO → payment advice with the vendor’s bank details; 🏦 bank statement check; 🏖 leave shows on the salary form; 💰 costs from equipment changes, couriers, rations and port dues → Expenses.'],
     '9.99.16': ['⚡ Saving no longer freezes the screen; lighter sync; alerts reused for 2.5 s.', '⏱ Speed check in Master controls.']
   };
