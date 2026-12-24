@@ -179,7 +179,7 @@
     } catch (e) { console.warn('daily report → port calls', e); }
     /* 2b · L8 the job goes into the Trip register (once) */
     try {
-      if (R.toTrip && R.assisted && !/NO WORK|IDLE/.test(R.purpose || '')) {
+      if (R.toTrip && (window.twAutoTrips && twAutoTrips()) && R.assisted && !/NO WORK|IDLE/.test(R.purpose || '')) {
         var TR = arr('tripRegister'), shipN = String(R.assisted).toUpperCase().replace(/[^A-Z0-9]/g, '');
         var dupT = TR.some(function (x) { return x && x.vid === R.vid && x.date === R.date && String(x.ship || '').toUpperCase().replace(/[^A-Z0-9]/g, '') === shipN; });
         /* 9.99.8 T1: a planned (advance) trip for this tug and day is completed instead of adding a second one */

@@ -20,8 +20,9 @@
   function todayS() { try { return today(); } catch (e) { return new Date().toISOString().slice(0, 10); } }
   function fd(d) { try { return d ? fmtDate(d) : '—'; } catch (e) { return d || '—'; } }
   function uidX() { return typeof uid === 'function' ? uid() : '_' + Math.random().toString(36).slice(2, 9); }
-  function tugs() { return (DB.vessels || []).filter(Boolean); }
-  function vn(id) { var v = tugs().filter(function (x) { return x.id === id; })[0]; return v ? v.name : (id || '—'); }
+  function tugs(keep) { var L = (DB.vessels || []).filter(Boolean), ids = window.twTripVessels ? twTripVessels() : null; return ids ? L.filter(function (v) { return ids.indexOf(v.id) >= 0 || v.id === keep || (Array.isArray(keep) && keep.indexOf(v.id) >= 0); }) : L; }
+  function allTugs() { return (DB.vessels || []).filter(Boolean); }
+  function vn(id) { var v = allTugs().filter(function (x) { return x.id === id; })[0]; return v ? v.name : (id || '—'); }
   function me() { return String((window.CU && CU.username) || '').toUpperCase(); }
   function boss() { return !!(window.CU && (CU.role === 'master' || CU.role === 'admin')); }
   function isMaster() { return !!(window.CU && (CU.role === 'master' || (typeof isTempMaster === 'function' && isTempMaster()))); }
@@ -57,7 +58,7 @@
     var C = (DB.crew || []).filter(function (c) { return c && c.name; }).sort(function (a, b) { return String(a.name) < String(b.name) ? -1 : 1; });
     return '<div class="tr-oc" style="display:grid;grid-template-columns:1.4fr 1.3fr 1fr 28px;gap:6px;margin-bottom:5px"><select class="fi tr-oc-c"><option value="">— crew member —</option>' + C.map(function (c) { return '<option value="' + E(c.id || c.name) + '"' + ((o.cid && (o.cid === c.id || o.cid === c.name)) ? ' selected' : '') + '>' + E(c.name) + ' — ' + E(c.role || c.rank || '') + ' (' + E(vn(c.vessel) || 'no tug') + ')</option>'; }).join('') + '</select>'
       + '<select class="fi tr-oc-a"><option value="join"' + (o.act === 'join' ? ' selected' : '') + '>Joins this tug</option><option value="ashore"' + (o.act === 'ashore' ? ' selected' : '') + '>Goes ashore (leave / sign off)</option><option value="move"' + (o.act === 'move' ? ' selected' : '') + '>Moves to another tug →</option></select>'
-      + '<select class="fi tr-oc-to"><option value="">(tug)</option>' + tugs().map(function (v) { return '<option value="' + E(v.id) + '"' + (o.to === v.id ? ' selected' : '') + '>' + E(v.name) + '</option>'; }).join('') + '</select><button type="button" class="btn btn-ghost btn-sm" onclick="this.parentNode.remove()">✕</button></div>';
+      + '<select class="fi tr-oc-to"><option value="">(tug)</option>' + allTugs().map(function (v) { return '<option value="' + E(v.id) + '"' + (o.to === v.id ? ' selected' : '') + '>' + E(v.name) + '</option>'; }).join('') + '</select><button type="button" class="btn btn-ghost btn-sm" onclick="this.parentNode.remove()">✕</button></div>';
   }
   window.twTripOcRow = ocRow;
   function crewById(id) { return (DB.crew || []).filter(function (c) { return c && (c.id === id || c.name === id); })[0]; }
@@ -89,9 +90,10 @@
   /* ───────────── fuel from the HSD daily log ───────────── */
   function nm(s) { return String(s || '').toUpperCase().replace(/\b(M\.?\s?V|M\.?\s?T|MV|MT|M\/V|M\/T|SS|TUG)\b\.?/g, ' ').replace(/[^A-Z0-9]+/g, ' ').trim(); }
   function same(a, b) { a = nm(a); b = nm(b); if (!a || !b) return false; if (a === b) return true; var s = a.length < b.length ? a : b, l = s === a ? b : a; return s.length >= 4 && (' ' + l + ' ').indexOf(' ' + s + ' ') >= 0; }
-  function fuelOf(t) {
+  function fuelOf(t) { var r = fuelOf0(t); try { return window.twTripFuelPlus ? twTripFuelPlus(t, r) : r; } catch (e) { return r; } }
+  function fuelOf0(t) {
     var C = window.TWFuelCore; if (!C || !t || !t.vid || !t.date) return { how: 'none', note: 'no fuel log' };
-    var R; try { R = C.costs(DB.hsd || {}, DB.bunkerReceipts || [], tugs(), (DB.masterConfig && DB.masterConfig.fuelCost) || {}, t.date, t.date); } catch (e) { return { how: 'none', note: 'fuel log could not be read' }; }
+    var R; try { R = C.costs(DB.hsd || {}, DB.bunkerReceipts || [], allTugs(), (DB.masterConfig && DB.masterConfig.fuelCost) || {}, t.date, t.date); } catch (e) { return { how: 'none', note: 'fuel log could not be read' }; }
     var jobs = (R.jobs || []).filter(function (j) { return j.vid === t.vid && j.date === t.date; });
     if (!jobs.length) return { how: 'none', note: 'no HSD log for ' + vn(t.vid) + ' on ' + fd(t.date) };
     var names = [t.ship1, t.ship2, t.ship].filter(Boolean);
@@ -119,9 +121,9 @@
     if (ST.q) { var q = ST.q.toLowerCase(); all = all.filter(function (t) { return [t.agent, t.agent2, t.ship, t.ship1, t.ship2, t.sts ? 'sts ship to ship' : '', t.location, t.purpose, t.remarks, vn(t.vid)].join(' ').toLowerCase().indexOf(q) >= 0; }); }
     all.sort(function (a, b) { return (b.date + (b.start || '')).localeCompare(a.date + (a.start || '')); });
     var B = boss();
-    var tabs = [['all', 'All tugs', all.length]].concat(tugs().map(function (v) { return [v.id, v.name, all.filter(function (t) { return t.vid === v.id; }).length]; }));
+    var withT = all.map(function (t) { return t.vid; }), tabs = [['all', 'All tugs', all.length]].concat(tugs(withT).map(function (v) { return [v.id, v.name, all.filter(function (t) { return t.vid === v.id; }).length]; }));
     var shown = ST.tug === 'all' ? all : all.filter(function (t) { return t.vid === ST.tug; });
-    var groups = ST.tug === 'all' ? tugs().map(function (v) { return v.id; }).filter(function (id) { return shown.some(function (t) { return t.vid === id; }); }) : [ST.tug];
+    var groups = ST.tug === 'all' ? tugs(withT).map(function (v) { return v.id; }).filter(function (id) { return shown.some(function (t) { return t.vid === id; }); }) : [ST.tug];
     var totW = shown.reduce(function (s, t) { return s + hrs(t.wait); }, 0), totL = 0, totC = 0, anyC = false;
     var F = {}; shown.forEach(function (t) { F[t.id] = fuelOf(t); if (F[t.id].litres) totL += F[t.id].litres; if (F[t.id].cost != null) { totC += F[t.id].cost; anyC = true; } });
     var th = 'style="text-align:left;padding:6px 7px;font-size:11px;color:var(--t3);font-weight:700;white-space:nowrap"', td = 'style="padding:6px 7px;vertical-align:top"', tdn = 'style="padding:6px 7px;vertical-align:top;white-space:nowrap"';
@@ -172,7 +174,7 @@
     w.innerHTML = '<div class="modal" style="max-width:720px;width:100%;max-height:92vh;overflow:auto;background:var(--s1,#fff);border-radius:16px;padding:20px">'
       + '<div class="modal-title" style="font-size:18px;font-weight:800;margin-bottom:12px">🧾 ' + (id ? 'Edit trip' : 'Record a trip') + '</div>'
       + '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px">'
-      + f('Tug provided *', '<select class="fi" id="tr-vid">' + tugs().map(function (v) { return '<option value="' + v.id + '"' + (v.id === t.vid ? ' selected' : '') + '>' + E(v.name) + '</option>'; }).join('') + '</select>')
+      + f('Tug provided *', '<select class="fi" id="tr-vid">' + tugs(t.vid).map(function (v) { return '<option value="' + v.id + '"' + (v.id === t.vid ? ' selected' : '') + '>' + E(v.name) + '</option>'; }).join('') + '</select>')
       + f('Date *', '<input class="fi" type="date" id="tr-date" value="' + E(t.date) + '">')
       + f('Location *', '<select class="fi" id="tr-loc" onchange="twTripAddOpt(this,\'locations\')">' + opts(L.locations, t.location || L.locations[0]) + '</select>')
       + f('Purpose', '<select class="fi" id="tr-pur" onchange="twTripAddOpt(this,\'purposes\')"><option value="">—</option>' + opts(L.purposes, t.purpose || '') + '</select>')
@@ -194,16 +196,18 @@
       + f('Start time', '<input class="fi" type="time" id="tr-start" value="' + E(t.start || '') + '">')
       + f('End time', '<input class="fi" type="time" id="tr-end" value="' + E(t.end || '') + '">')
       + f('Waiting hours', '<input class="fi" id="tr-wait" value="' + E(t.wait || '') + '" placeholder="e.g. 2:30 or 2.5">')
+      + f('Diesel used (litres)', '<div style="display:flex;gap:6px"><input class="fi" id="tr-diesel" inputmode="decimal" value="' + E(t.diesel != null ? t.diesel : '') + '" data-how="' + E(t.dieselHow || '') + '" placeholder="from the fuel log" oninput="this.dataset.how=\'typed\'"><button type="button" class="btn btn-outline btn-sm" style="white-space:nowrap" onclick="twTripDieselFetch()">⛽ Fetch</button></div>')
       + '</div>' + '<div class="fg" style="margin:10px 0 0"><label class="fl">Remarks</label><textarea class="fi" id="tr-rem" rows="2">' + E(t.remarks || '') + '</textarea></div>'
       + '<div id="tr-fuel" style="margin-top:10px;font-size:12.5px"></div>'
       + '<div class="modal-footer" style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px"><button class="btn btn-ghost" onclick="document.getElementById(\'tw-trip\').remove()">Cancel</button><button class="btn btn-primary" onclick="twTripSave(\'' + (id || '') + '\')">💾 Save</button></div></div>';
     document.body.appendChild(w);
     var upd = function () {
-      var sts = twTripIsSts(), x = { vid: $i('tr-vid').value, date: $i('tr-date').value, sts: sts, ship: sts ? '' : $i('tr-ship').value, ship1: sts ? $i('tr-ship1').value : '', ship2: sts ? $i('tr-ship2').value : '', id: id || '__new' }, fu = fuelOf(x), box = $i('tr-fuel');
+      var sts = twTripIsSts(), x = { vid: $i('tr-vid').value, date: $i('tr-date').value, start: ($i('tr-start') || {}).value, end: ($i('tr-end') || {}).value, sts: sts, ship: sts ? '' : $i('tr-ship').value, ship1: sts ? $i('tr-ship1').value : '', ship2: sts ? $i('tr-ship2').value : '', id: id || '__new' }, fu = fuelOf(x), box = $i('tr-fuel');
       box.innerHTML = fu.litres != null ? '⛽ HSD log of that day: <b>' + n0(fu.litres) + ' L</b> <span style="color:var(--t3)">(' + E(fu.note) + ')</span>' + (boss() && fu.cost != null ? ' · diesel cost <b>' + rs(fu.cost) + '</b> 🔒' : '')
         : '<span style="color:var(--t3)">⛽ ' + E(fu.note) + ' — fuel is linked automatically once the daily HSD log for this tug and day is saved with the same vessel name.</span>';
     };
-    ['tr-vid', 'tr-date', 'tr-ship', 'tr-ship1', 'tr-ship2'].forEach(function (k) { $i(k).addEventListener('input', upd); $i(k).addEventListener('change', upd); });
+    ['tr-vid', 'tr-date', 'tr-ship', 'tr-ship1', 'tr-ship2', 'tr-start', 'tr-end'].forEach(function (k) { var e0 = $i(k); if (!e0) return; e0.addEventListener('input', upd); e0.addEventListener('change', upd); });
+    window.twTripDieselFetch = function () { var sts = twTripIsSts(), x = { vid: $i('tr-vid').value, date: $i('tr-date').value, start: $i('tr-start').value, end: $i('tr-end').value, sts: sts, ship: sts ? '' : $i('tr-ship').value, ship1: sts ? $i('tr-ship1').value : '', ship2: sts ? $i('tr-ship2').value : '', id: id || '__new' }, fu = fuelOf0(x); try { if (window.twTripFuelPlus) fu = twTripFuelPlus(x, fu); } catch (e) {} var d = $i('tr-diesel'); if (fu.litres == null) { uiAlert('⛽ ' + fu.note); return; } d.value = Math.round(fu.litres); d.dataset.how = 'fuel log: ' + fu.note; upd(); toast('⛽ ' + Math.round(fu.litres) + ' L from the fuel log', 'var(--ok)'); };
     window.__twTripUpd = upd; twTripType();
   };
   window.twTripIsSts = function () { var r = document.querySelector('#tw-trip input[name="tr-ty"]:checked'); return !!(r && r.value === 'sts'); };
@@ -228,7 +232,7 @@
   window.twTripSave = function (id) {
     var g = function (k) { var e = $i(k); return e ? e.value.trim() : ''; };
     var sts = twTripIsSts();
-    var x = { vid: g('tr-vid'), date: g('tr-date'), location: g('tr-loc'), purpose: g('tr-pur'), agent: g('tr-agent'), ship: g('tr-ship'), start: g('tr-start'), end: g('tr-end'), wait: g('tr-wait'), remarks: g('tr-rem'),
+    var x = { vid: g('tr-vid'), date: g('tr-date'), location: g('tr-loc'), purpose: g('tr-pur'), agent: g('tr-agent'), ship: g('tr-ship'), start: g('tr-start'), end: g('tr-end'), wait: g('tr-wait'), remarks: g('tr-rem'), diesel: g('tr-diesel') === '' ? null : +g('tr-diesel'), dieselHow: g('tr-diesel') === '' ? '' : (($i('tr-diesel') || {}).dataset.how || 'typed'),
       sts: sts ? 1 : 0, ship1: sts ? g('tr-ship1') : '', ship2: sts ? g('tr-ship2') : '', agent2: sts ? g('tr-agent2') : '', stsStage: sts ? g('tr-stage') : '', billTo: sts ? g('tr-bill') : '' };
     var crew = twTripIsCrew(); x.ourCrew = crew ? [].map.call(document.querySelectorAll('#tr-ocrew .tr-oc'), function (r) { return { cid: r.querySelector('.tr-oc-c').value, act: r.querySelector('.tr-oc-a').value, to: r.querySelector('.tr-oc-to').value }; }).filter(function (o) { return o.cid; }) : [];
     if (x.ourCrew.some(function (o) { return o.act === 'move' && !o.to; })) { uiAlert('Pick the tug the crew member is moving to.'); return; }
@@ -281,7 +285,7 @@
     if (!rows.length) { uiAlert('No trips in this period.'); return; }
     var head = ['Date', 'Tug provided', 'Type', 'Location', 'Purpose', 'Agent', 'Vessel', 'Vessel 2 (STS)', 'Agent 2 (STS)', 'STS stage', 'Bill to', 'Start', 'End', 'Waiting hours', 'HSD used (L)', 'Fuel note'].concat(B ? ['Diesel rate (Rs/L)', 'Diesel cost (Rs)'] : []).concat(['Crew route', 'Jetty', 'Persons', 'Went alongside', 'Names / ranks', 'Remarks', 'Recorded by']);
     var line = function (t) { var f = fuelOf(t); return [t.date, vn(t.vid), t.sts ? 'STS' : t.crewT ? 'Crew transfer' : t.fend ? (t.fendAct || 'Fendering / defendering') + (t.fendNo ? ' (' + t.fendNo + ' fenders)' : '') : 'One vessel', t.location, t.purpose, t.agent, t.sts ? t.ship1 : t.ship, t.sts ? t.ship2 : '', t.sts ? (t.agent2 || t.agent) : '', t.sts ? t.stsStage || '' : '', billTxt(t), t.start || '', t.end || '', +hrs(t.wait).toFixed(2), f.litres != null ? Math.round(f.litres) : '', f.note].concat(B ? [f.rate ? +f.rate.toFixed(2) : '', f.cost != null ? Math.round(f.cost) : ''] : []).concat([t.crewT ? t.crewRoute || '' : '', t.crewT ? t.jetty || '' : '', t.crewT ? (+t.crewPax || '') : '', t.crewT ? (t.alongside ? 'Yes' : 'No') : '', t.crewT ? t.crewNames || '' : '', t.remarks || '', t.byName || t.by || '']); };
-    var vids = onlyVid ? [onlyVid] : tugs().map(function (v) { return v.id; }).filter(function (id) { return rows.some(function (t) { return t.vid === id; }); });
+    var vids = onlyVid ? [onlyVid] : allTugs().map(function (v) { return v.id; }).filter(function (id) { return rows.some(function (t) { return t.vid === id; }); });
     if (!onlyVid) {
       var sum = [['Trip Register ' + ST.from + ' to ' + ST.to], [], ['Tug', 'Trips', 'of which STS', 'Waiting hours', 'HSD used (L)'].concat(B ? ['Diesel cost (Rs)'] : [])];
       vids.forEach(function (id) { var rr = rows.filter(function (t) { return t.vid === id; }), L = 0, C = 0; rr.forEach(function (t) { var f = fuelOf(t); L += f.litres || 0; C += f.cost || 0; }); sum.push([vn(id), rr.length, rr.filter(function (t) { return t.sts; }).length, +rr.reduce(function (s, t) { return s + hrs(t.wait); }, 0).toFixed(2), Math.round(L)].concat(B ? [Math.round(C)] : [])); });
@@ -299,7 +303,7 @@
   /* ───────────── single trip slip (print / save as PDF) ───────────── */
   window.twTripSlip = function (id) {
     var t = visible().filter(function (x) { return x && x.id === id; })[0]; if (!t) return;
-    var f = fuelOf(t), B = boss(), v = tugs().filter(function (x) { return x.id === t.vid; })[0] || {};
+    var f = fuelOf(t), B = boss(), v = allTugs().filter(function (x) { return x.id === t.vid; })[0] || {};
     var co = (DB.companies || []).filter(function (c) { return c && (c.id === v.company || c.id === v.companyId || c.name === v.owner); })[0] || (DB.companies || [])[0] || {};
     var row = function (k, val) { return '<tr><td style="padding:7px 10px;border:1px solid #cbd5e1;background:#f1f5f9;font-weight:700;width:34%">' + k + '</td><td style="padding:7px 10px;border:1px solid #cbd5e1">' + E(val || '—') + '</td></tr>'; };
     var html = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Trip slip — ' + E(vn(t.vid)) + ' — ' + E(t.date) + '</title><style>body{font-family:Arial,sans-serif;margin:28px;color:#0f172a}h1{font-size:20px;margin:0}table{border-collapse:collapse;width:100%;font-size:14px;margin-top:14px}@media print{button{display:none}}</style></head><body>'
@@ -368,7 +372,7 @@
     var s = String(v || '').trim(), m = s.match(/^(\d{1,2})[:.](\d{2})/); if (m) return m[1].padStart(2, '0') + ':' + m[2]; m = s.match(/^(\d{3,4})$/); if (m) { var x = m[1].padStart(4, '0'); return x.slice(0, 2) + ':' + x.slice(2); }
     return s;
   }
-  function tugOf(name) { var n = nm(name); if (!n) return null; var T = tugs(); return T.filter(function (v) { return nm(v.name) === n; })[0] || T.filter(function (v) { return same(v.name, name); })[0] || null; }
+  function tugOf(name) { var n = nm(name); if (!n) return null; var T = allTugs(); return T.filter(function (v) { return nm(v.name) === n; })[0] || T.filter(function (v) { return same(v.name, name); })[0] || null; }
   function rowsOf(wb) {
     var out = [];
     wb.SheetNames.forEach(function (sn) {

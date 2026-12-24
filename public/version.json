@@ -1,6 +1,6 @@
 {
-  "version": "9.99.11",
+  "version": "9.99.12",
   "minVersion": "9.98.0",
-  "notes": "ID card and other emojis back as before, with a fallback only on devices that cannot show them.",
+  "notes": "Clean-up step 0: Trip Register by hand for chosen vessels, diesel fetched from the fuel log, record links, agents & clients list, restore point before each version, automatic error reports.",
   "apk": "https://github.com/FARAZPASTA/TUGWATCH/releases/latest"
 }

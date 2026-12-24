@@ -147,6 +147,6 @@
     return { per: per.sort(function (a, b) { return b.litres - a.litres; }), jobs: jobs.sort(function (a, b) { return a.date < b.date ? 1 : -1; }), byJob: Object.keys(byJob).map(function (k) { return byJob[k]; }).sort(function (a, b) { return b.litres - a.litres; }) };
   }
 
-  var API = { days: days, checks: checks, missing: missing, expected: expected, lphMonthly: lphMonthly, costs: costs, mins: mins, addD: addD };
+  var API = { tripLitres: tripLitres, days: days, checks: checks, missing: missing, expected: expected, lphMonthly: lphMonthly, costs: costs, mins: mins, addD: addD };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.TWFuelCore = API;
 })(typeof window !== 'undefined' ? window : this);

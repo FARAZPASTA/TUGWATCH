@@ -64,6 +64,7 @@
   /* fill planned / incomplete trips from the HSD log */
   var SY = { r: -1 };
   function sync() {
+    if (!(window.twAutoTrips && twAutoTrips())) return;
     var rev = (window.__twDataRev || 0) + '|' + reg().length; if (SY.r === rev) return; SY.r = rev;
     var H = hsdTrips(addD(td(), -400), null), done = [];
     reg().forEach(function (t) {
@@ -86,7 +87,7 @@
   window.twTripBadge = function (t) {
     var b = '';
     if (t.cancelled) b += '<span class="tr-bd" style="background:#fee2e2;color:#991b1b">CANCELLED</span>';
-    else if (t.plan) b += '<span class="tr-bd" style="background:#fef3c7;color:#92400e" title="Entered in advance — fills itself from the HSD log">📅 PLANNED</span>';
+    else if (t.plan) b += '<span class="tr-bd" style="background:#fef3c7;color:#92400e" title="Entered in advance — mark it done when the job is finished">📅 PLANNED</span>';
     if (t.fend) b += '<span class="tr-bd" style="background:#e0f2fe;color:#075985">' + (/^Defend/i.test(t.fendAct || '') ? '↩ DEFENDERING' : /\+/.test(t.fendAct || '') ? '🛟 FENDER + RETURN' : '🛟 FENDERING') + '</span>';
     return b;
   };
@@ -116,7 +117,7 @@
   window.twTripSmartPanel = function () {
     try { sync(); } catch (e) { console.warn('trip sync', e); }
     var from = addD(td(), -60), ig = DB.tripIgnore || {}, H = hsdTrips(from, td());
-    var miss = H.filter(function (h) { return billable(h) && !ig[h.key + '#' + h.ti] && !covered(h); }).sort(function (a, b) { return a.date < b.date ? 1 : -1; });
+    var miss = !(window.twAutoTrips && twAutoTrips()) ? [] : H.filter(function (h) { return billable(h) && !ig[h.key + '#' + h.ti] && !covered(h); }).sort(function (a, b) { return a.date < b.date ? 1 : -1; });
     var plan = reg().filter(function (t) { return t && t.plan && !t.cancelled; }).sort(function (a, b) { return a.date < b.date ? -1 : 1; });
     var fend = reg().filter(function (t) { return t && fendersOut(t) && !defFor(t); }), FO = fenders().filter(function (f) { return f.status === 'out' && f.since && f.since <= addD(td(), -(fendDays())); });
     if (!miss.length && !plan.length && !fend.length && !FO.length) return '';
@@ -294,7 +295,7 @@
       var list = oA.apply(this, arguments);
       try {
         var ig = DB.tripIgnore || {}, H = hsdTrips(addD(td(), -14), td()), miss = H.filter(function (h) { return billable(h) && !ig[h.key + '#' + h.ti] && !covered(h); });
-        if (miss.length) list.push({ key: 'trmiss|' + miss.map(function (h) { return h.key + h.ti; }).join(','), kind: 'Fuel check', icon: '🧾', who: 'Trip Register', page: 'trip-register', sev: 'soon', date: td(), days: null, what: miss.length + ' job' + (miss.length > 1 ? 's' : '') + ' in the HSD logs (last 14 days) not in the Trip Register — may not be billed', note: miss.slice(0, 3).map(function (h) { return vn(h.vid) + ' ' + fd(h.date) + ' ' + (h.assisted || h.job); }).join(' · ') });
+        if (miss.length && (window.twAutoTrips && twAutoTrips())) list.push({ key: 'trmiss|' + miss.map(function (h) { return h.key + h.ti; }).join(','), kind: 'Fuel check', icon: '🧾', who: 'Trip Register', page: 'trip-register', sev: 'soon', date: td(), days: null, what: miss.length + ' job' + (miss.length > 1 ? 's' : '') + ' in the HSD logs (last 14 days) not in the Trip Register — may not be billed', note: miss.slice(0, 3).map(function (h) { return vn(h.vid) + ' ' + fd(h.date) + ' ' + (h.assisted || h.job); }).join(' · ') });
         fenders().forEach(function (f) { if (f.status === 'out' && f.since && f.since <= addD(td(), -fendDays())) list.push({ key: 'fenout|' + f.id + '|' + f.since, kind: 'Fuel check', icon: '🛟', who: 'Fenders', page: 'trip-register', sev: 'soon', date: f.since, days: null, what: 'Fender ' + f.no + ' out on ' + (f.ship || '?') + ' since ' + fd(f.since) }); });
         reg().forEach(function (t) { if (t && fendersOut(t) && !defFor(t) && t.date >= addD(td(), -30)) list.push({ key: 'trdef|' + t.id, kind: 'Fuel check', icon: '↩', who: vn(t.vid), vid: t.vid, page: 'trip-register', sev: 'soon', date: t.date, days: null, what: 'Defendering not recorded for the STS of ' + fd(t.date) + ' (' + (t.ship1 || '') + ' ⇄ ' + (t.ship2 || '') + ')' }); });
       } catch (e) {}
