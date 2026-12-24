@@ -1,0 +1,251 @@
+/* ═══════════════════════════════════════════════════════════════════════
+   Part 4 — engineering chain, parts & contacts books, money links, news
+   • Breakdown → 🧾 parts request → 🔧 repair job → 🔁 equipment change
+     (and ⚠️ incident); each breakdown shows what came out of it.
+   • Low stock → one tap makes the requests.
+   • 🔩 Parts book: spares + engine parts in one search.
+   • 📇 Contacts book: vendors, bank details, agents/clients, VTMS, staff.
+   • Money (amounts only, no invoicing): PO → 💸 payment advice with the
+     vendor's bank details; bank statement vs payments entered; leave →
+     salary deduction hint; equipment changes / couriers / rations / port
+     dues → expenses.
+   • 📰 What changed — shown once after each update.
+═══════════════════════════════════════════════════════════════════════ */
+(function () {
+  'use strict';
+  function $i(id) { return document.getElementById(id); }
+  function E(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
+  function L(k) { return (window.DB && Array.isArray(DB[k]) ? DB[k] : []).filter(Boolean); }
+  function arr(k) { if (!Array.isArray(DB[k])) DB[k] = []; return DB[k]; }
+  function td() { try { return today(); } catch (e) { return new Date().toISOString().slice(0, 10); } }
+  function fd(d) { try { return fmtDate(String(d).slice(0, 10)); } catch (e) { return d; } }
+  function vn(id) { try { return vname(id) || id; } catch (e) { return id; } }
+  function num(x) { var n = parseFloat(String(x == null ? '' : x).replace(/[^0-9.\-]/g, '')); return isNaN(n) ? 0 : n; }
+  function rs(n) { return '₹' + Math.round(+n || 0).toLocaleString('en-IN'); }
+  function isA() { return window.CU && (CU.role === 'master' || CU.role === 'admin'); }
+  function nid() { try { return uid(); } catch (e) { return 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); } }
+  function M(o) { try { return typeof meta === 'function' ? meta(o) : o; } catch (e) { return o; } }
+  function me() { return window.CU ? CU.name || CU.username : ''; }
+  function save(cols, msg) { try { saveDB(); } catch (e) {} try { TWSync.syncNow(cols); } catch (e) {} if (msg) try { audit(msg, 'var(--accent)'); } catch (e) {} }
+  function box(id, t, s, b, w) { return window.__twBox(id, t, s, b, w); }
+  function U(s) { return String(s || '').toUpperCase().replace(/[^A-Z0-9]+/g, ' ').trim(); }
+  function d10(x) { return String(x || '').slice(0, 10); }
+  function ref() { try { return reqRefNum(); } catch (e) { return 'REQ-' + Date.now().toString().slice(-6); } }
+
+  /* ═════════ engineering chain ═════════ */
+  function bd(id) { return L('engBreakdowns').filter(function (b) { return b.id === id; })[0]; }
+  function from(col, id) { return L(col).filter(function (r) { return r.bdId === id; }); }
+  window.twBdChain = function (id) { return { req: from('requests', id), job: from('maint', id), eq: from('equipChanges', id), inc: from('incidents', id) }; };
+  window.twBdReq = function (id) {
+    var b = bd(id); if (!b) return;
+    var done = from('requests', id).map(function (r) { return r.engPartId || U(r.item); });
+    var P = (b.parts || []).filter(function (u) { return done.indexOf(u.pid || U(u.name)) < 0; });
+    if (!P.length) { var nm = prompt('Which part is needed? (name and part number)'); if (!nm) return; P = [{ name: nm, partNo: '', qty: 1 }]; }
+    else if (!confirm('Make ' + P.length + ' parts request(s) for ' + vn(b.vessel) + '?\n\n' + P.map(function (u) { return '• ' + u.name + (u.partNo ? ' (' + u.partNo + ')' : '') + ' × ' + (u.qty || 1); }).join('\n'))) return;
+    P.forEach(function (u) { arr('requests').push(M({ id: nid(), ref: ref(), date: td(), vessel: b.vessel, item: u.name, partno: u.partNo || '', qty: num(u.qty) || 1, unit: 'pcs', urg: b.status === 'Fixed' ? 'Normal' : 'High', rem: 'For breakdown ' + fd(b.date) + ': ' + String(b.what || '').slice(0, 100), status: 'Pending', reqby: me(), engPartId: u.pid || '', equipment: b.machine || '', bdId: id })); });
+    save(['requests'], '🧾 ' + P.length + ' parts request(s) from breakdown on ' + vn(b.vessel)); toast('🧾 ' + P.length + ' request(s) made ✓', 'var(--ok)'); redraw();
+  };
+  window.twBdJob = function (id) {
+    var b = bd(id); if (!b) return; if (from('maint', id).length && !confirm('A repair job already exists for this breakdown. Make another?')) return;
+    arr('maint').push(M({ id: nid(), vessel: b.vessel, type: 'Repair', desc: (b.machine ? b.machine.trim() + ': ' : '') + (b.what || ''), done: b.status === 'Fixed' ? (b.fixedOn || td()) : '', cost: num(b.cost) || 0, next: '', hrs: 0, status: b.status === 'Fixed' ? 'Completed' : 'Pending', notes: 'From breakdown of ' + fd(b.date) + (b.mechanic ? ' · ' + b.mechanic : ''), bdId: id }));
+    save(['maint'], '🔧 Repair job from breakdown on ' + vn(b.vessel)); toast('🔧 Repair job added to Maintenance ✓', 'var(--ok)'); redraw();
+  };
+  window.twBdEq = function (id) {
+    var b = bd(id); if (!b) return; var nw = prompt('What was fitted in its place? (make / model / serial)'); if (nw == null) return;
+    arr('equipChanges').push(M({ id: nid(), vessel: b.vessel, type: (b.machine || '').trim(), changeType: 'Replaced', oldEquip: (b.machine || '').trim(), newEquip: nw, date: b.fixedOn || td(), byVendor: b.mechanic || '', cost: num(b.cost) || '', warranty: '', reason: b.what || '', bdId: id }));
+    save(['equipChanges'], '🔁 Equipment change from breakdown on ' + vn(b.vessel)); toast('🔁 Equipment change recorded ✓', 'var(--ok)'); redraw();
+  };
+  window.twBdInc = function (id) {
+    var b = bd(id); if (!b) return; if (!confirm('Record this breakdown as an incident too (for safety / insurance)?')) return;
+    arr('incidents').push(M({ id: nid(), date: b.date, time: '', vessel: b.vessel, type: 'Machinery failure', severity: 'Medium', location: '', persons: '', cause: b.what || '', action: b.mechanic ? 'Attended by ' + b.mechanic : '', corrective: '', reporter: me(), reportable: 'No', status: b.status === 'Fixed' ? 'Closed' : 'Open', bdId: id }));
+    save(['incidents'], '⚠️ Incident from breakdown on ' + vn(b.vessel)); toast('⚠️ Incident recorded ✓', 'var(--ok)'); redraw();
+  };
+  function chainHtml(id) {
+    var c = twBdChain(id), bits = [];
+    if (c.req.length) bits.push('🧾 ' + c.req.length + ' request(s): ' + c.req.map(function (r) { return E(r.item) + ' — ' + E(r.status || 'Pending'); }).join(', '));
+    if (c.job.length) bits.push('🔧 repair job ' + E(c.job[0].status || ''));
+    if (c.eq.length) bits.push('🔁 ' + E(c.eq[0].newEquip || 'equipment changed'));
+    if (c.inc.length) bits.push('⚠️ incident ' + E(c.inc[0].status || ''));
+    var ed = isA() || (window.CU && CU.role === 'staff');
+    return '<div class="tw-bdc">' + (bits.length ? '<div class="tw-bdc-l">🔗 ' + bits.join(' · ') + '</div>' : '') + (ed ? '<button class="btn btn-ghost btn-sm" onclick="twBdReq(\'' + id + '\')">🧾 Request parts</button><button class="btn btn-ghost btn-sm" onclick="twBdJob(\'' + id + '\')">🔧 Repair job</button><button class="btn btn-ghost btn-sm" onclick="twBdEq(\'' + id + '\')">🔁 Equipment change</button><button class="btn btn-ghost btn-sm" onclick="twBdInc(\'' + id + '\')">⚠️ Incident</button>' : '') + '</div>';
+  }
+  function redraw() { document.querySelectorAll('.tw-bdc').forEach(function (x) { x.remove(); }); document.querySelectorAll('[data-tw-bdc]').forEach(function (x) { x.removeAttribute('data-tw-bdc'); }); decorate(); }
+  window.twLowStockReq = function () {
+    var P = L('engParts').filter(function (p) { return p.minStock && p.stock !== '' && p.stock != null && num(p.stock) < num(p.minStock); });
+    var open = L('requests').filter(function (r) { return r.engPartId && !/received|closed|done|cancel|fulfil/i.test(r.status || ''); }).map(function (r) { return r.engPartId; });
+    P = P.filter(function (p) { return open.indexOf(p.id) < 0; });
+    if (!P.length) { toast('Every low part already has an open request ✓', 'var(--ok)'); return; }
+    var V = L('vessels'), v = prompt('Request ' + P.length + ' low part(s). For which boat? (leave empty for office store)\n' + V.map(function (x, i) { return (i + 1) + '. ' + x.name; }).join('\n'), '');
+    if (v == null) return; var vid = V[(+v || 0) - 1] ? V[+v - 1].id : '';
+    P.forEach(function (p) { arr('requests').push(M({ id: nid(), ref: ref(), date: td(), vessel: vid, item: p.name, partno: p.partNo || '', qty: Math.max(1, num(p.minStock) - num(p.stock)), unit: p.unit || 'pcs', urg: 'Normal', rem: 'Below minimum stock (' + num(p.stock) + ' / min ' + p.minStock + ')', status: 'Pending', reqby: me(), engPartId: p.id, autoReorder: true })); });
+    save(['requests'], '🧾 ' + P.length + ' low-stock request(s)'); toast('🧾 ' + P.length + ' request(s) made ✓', 'var(--ok)');
+  };
+
+  /* ═════════ 🔩 parts book · 📇 contacts book ═════════ */
+  window.twPartsBook = function () {
+    var R = [];
+    L('engParts').forEach(function (p) { R.push({ n: p.name, no: p.partNo || '', s: [p.spec, p.notes].filter(Boolean).join(' · '), st: p.stock, min: p.minStock, w: 'Engine book', id: p.id }); });
+    L('spares').forEach(function (p) { R.push({ n: p.name || p.item || p.desc, no: p.partNo || p.partno || p.code || '', s: [p.cat, p.spec, p.location].filter(Boolean).join(' · '), st: p.qty != null ? p.qty : p.stock, min: p.min || p.minQty || '', w: 'Spares' + (p.vessel ? ' · ' + vn(p.vessel) : ''), id: p.id }); });
+    L('partSpecs').forEach(function (p) { R.push({ n: p.name || p.part || p.item, no: p.partNo || p.partno || '', s: [p.spec, p.make, p.model].filter(Boolean).join(' · '), st: '', min: '', w: 'Part specs', id: p.id }); });
+    R = R.filter(function (r) { return r.n; });
+    box('tw-pb', '🔩 Parts book', 'Engine-book parts, spares and part specs in one search. Same part number from two places shows twice so you can compare stock.', '<input class="fi" id="pb-q" placeholder="🔍 Name, part number, spec, boat"><div id="pb-l" style="margin-top:8px"></div>', 820);
+    function draw(q) { q = U(q); var F = R.filter(function (r) { return !q || U(r.n + ' ' + r.no + ' ' + r.s + ' ' + r.w).indexOf(q) >= 0; }); $i('pb-l').innerHTML = F.slice(0, 250).map(function (r) { var low = r.min && r.st !== '' && r.st != null && num(r.st) < num(r.min); return '<div style="display:flex;justify-content:space-between;gap:8px;padding:6px 2px;border-bottom:1px solid var(--b1);font-size:13px"><div><b>' + E(r.n) + '</b> ' + (r.no ? '<code>' + E(r.no) + '</code>' : '') + '<div style="font-size:12px;color:var(--t3)">' + E(r.w) + (r.s ? ' · ' + E(r.s) : '') + '</div></div><div style="white-space:nowrap">' + (r.st !== '' && r.st != null ? '<span class="chip ' + (low ? 'chip-err' : 'chip-ok') + '">' + E(r.st) + (r.min ? ' / min ' + E(r.min) : '') + '</span>' : '') + '</div></div>'; }).join('') + (F.length > 250 ? '<div style="color:var(--t3)">Showing 250 of ' + F.length + '</div>' : '') || '<div style="color:var(--t3)">Nothing found.</div>'; }
+    $i('pb-q').oninput = function () { draw(this.value); }; draw('');
+  };
+  window.twContactsBook = function () {
+    var R = [], A = isA();
+    function add(n, kind, ph, extra) { if (n) R.push({ n: n, k: kind, ph: String(ph || '').trim(), x: extra || '' }); }
+    L('vendors').forEach(function (v) { add(v.name, '🏭 Vendor' + (v.cat ? ' · ' + v.cat : ''), v.phone || v.mobile, [v.gst && 'GST ' + v.gst, v.addr].filter(Boolean).join(' · ')); });
+    L('vendorBanks').forEach(function (v) { add(v.name, '🏦 Payee', v.mobile, A ? [v.bank, v.acc && 'A/c ' + v.acc, v.ifsc, v.upi && 'UPI ' + v.upi].filter(Boolean).join(' · ') : ''); });
+    L('clients').forEach(function (c) { add(c.name, '🤝 ' + (c.type || 'Agent / client'), c.phone || c.mobile, [c.email, (c.aliases || []).join(', ')].filter(Boolean).join(' · ')); });
+    L('contactsDir').forEach(function (c) { add(c.name, '📇 ' + (c.cat || c.org || 'Contact'), c.phone || c.mobile, [c.org, c.email, c.desig].filter(Boolean).join(' · ')); });
+    L('vtmsDirectory').forEach(function (c) { add(c.name || c.station, '📡 VTMS / port', c.phone || c.vhf, [c.vhf && 'VHF ' + c.vhf, c.email].filter(Boolean).join(' · ')); });
+    L('alertContacts').forEach(function (c) { add(c.name, '🔔 Alert contact', c.phone || c.whatsapp, c.email || ''); });
+    L('officeStaff').forEach(function (s) { add(s.name, '🏢 Office', s.phone || s.mobile, s.desig || ''); });
+    L('crew').forEach(function (c) { add(c.name, '⚓ Crew · ' + vn(c.vessel), c.mob, c.role || ''); });
+    var seen = {}; R = R.filter(function (r) { var k = U(r.n) + '|' + r.k + '|' + r.ph; if (seen[k]) return false; seen[k] = 1; return true; }).sort(function (a, b) { return a.n.localeCompare(b.n); });
+    box('tw-cb', '📇 Contacts book', 'Everyone you deal with, from every list.' + (A ? ' Bank details show for admins only.' : ''), '<input class="fi" id="cb-q" placeholder="🔍 Name, phone, bank, port, GST"><div id="cb-l" style="margin-top:8px"></div>', 820);
+    function draw(q) { q = U(q); var F = R.filter(function (r) { return !q || U(r.n + ' ' + r.k + ' ' + r.ph + ' ' + r.x).indexOf(q) >= 0; }); $i('cb-l').innerHTML = F.slice(0, 250).map(function (r) { var d = r.ph.replace(/[^0-9+]/g, ''); return '<div style="display:flex;justify-content:space-between;gap:8px;padding:6px 2px;border-bottom:1px solid var(--b1);font-size:13px"><div><b>' + E(r.n) + '</b> <span style="font-size:11.5px;color:var(--t3)">' + E(r.k) + '</span>' + (r.x ? '<div style="font-size:12px;color:var(--t3)">' + E(r.x) + '</div>' : '') + '</div>' + (d.length >= 8 ? '<div style="white-space:nowrap"><a class="btn btn-ghost btn-sm" href="tel:' + E(d) + '">📞 ' + E(r.ph) + '</a><a class="btn btn-ghost btn-sm" target="_blank" rel="noopener" href="https://wa.me/' + E(d.replace(/^\+/, '').replace(/^(\d{10})$/, '91$1')) + '">💬</a></div>' : '') + '</div>'; }).join('') + (F.length > 250 ? '<div style="color:var(--t3)">Showing 250 of ' + F.length + '</div>' : '') || '<div style="color:var(--t3)">Nothing found.</div>'; }
+    $i('cb-q').oninput = function () { draw(this.value); }; draw('');
+  };
+
+  /* ═════════ money: PO → payment advice ═════════ */
+  function paidFor(po) { return L('paymentAdvices').filter(function (p) { return p.poId === po.id; }); }
+  function bankOf(name) { var n = U(name); if (!n) return null; return L('vendorBanks').filter(function (b) { return U(b.name) === n; })[0] || L('vendorBanks').filter(function (b) { var x = U(b.name); return x && (x.indexOf(n) >= 0 || n.indexOf(x) >= 0); })[0] || null; }
+  function fillBank(b) { if (!b) return; [['pa-bank', b.bank], ['pa-acc', b.acc], ['pa-ifsc', b.ifsc]].forEach(function (f) { var el = $i(f[0]); if (el && !el.value && f[1]) el.value = f[1]; }); }
+  window.twPoPay = function (id) {
+    var po = L('purchaseOrders').filter(function (p) { return p.id === id; })[0]; if (!po || typeof openNewPaymentAdvice !== 'function') return;
+    var paid = paidFor(po).reduce(function (s, p) { return s + num(p.amount); }, 0), due = num(po.total) - paid;
+    if (paid && due <= 0 && !confirm('This PO is already fully paid (' + rs(paid) + '). Make another payment advice?')) return;
+    openNewPaymentAdvice(); window.__twPaPO = po.id;
+    setTimeout(function () {
+      var set = function (k, v) { var el = $i(k); if (el && v != null && v !== '') el.value = v; };
+      set('pa-vendor', po.supplier); set('pa-amount', due > 0 ? Math.round(due * 100) / 100 : ''); set('pa-vessel', po.vessel); set('pa-category', 'Vendor Invoice'); set('pa-status', 'Draft');
+      set('pa-remarks', 'Against PO ' + (po.no || po.poNo || '') + (paid ? ' (balance; ' + rs(paid) + ' paid before)' : ''));
+      var b = bankOf(po.supplier); fillBank(b);
+      if (!b) toast('No bank details saved for ' + (po.supplier || 'this vendor') + ' — add them in Vendor banks', 'var(--warn)');
+    }, 60);
+  };
+  (function hook() {
+    if (typeof window.savePaymentAdvice !== 'function' || typeof window.openNewPaymentAdvice !== 'function') return setTimeout(hook, 700);
+    var o = window.openNewPaymentAdvice; if (!o.__po) { var w = function () { window.__twPaPO = ''; return o.apply(this, arguments); }; w.__po = 1; window.openNewPaymentAdvice = w; try { openNewPaymentAdvice = w; } catch (e) {} }
+    var s = window.savePaymentAdvice; if (s.__po) return;
+    var w2 = function () {
+      var po = window.__twPaPO, no = ($i('pa-no') || {}).value, r = s.apply(this, arguments);
+      if (po && no) { var n = 0, t = setInterval(function () { var pa = L('paymentAdvices').filter(function (p) { return p.adviceNo === no || p.no === no; }).pop(); if (pa) { clearInterval(t); if (pa.poId !== po) { pa.poId = po; save(['paymentAdvices'], '💸 Payment advice ' + no + ' joined to its PO'); } window.__twPaPO = ''; } else if (++n > 30) clearInterval(t); }, 1000); }
+      return r;
+    };
+    w2.__po = 1; window.savePaymentAdvice = w2; try { savePaymentAdvice = w2; } catch (e) {}
+  })();
+
+  /* ═════════ money: bank statement vs payments entered ═════════ */
+  window.twBankCheck = function () {
+    var S = L('bankStatements').slice().sort(function (a, b) { return String(b.periodTo || b.date).localeCompare(String(a.periodTo || a.date)); });
+    if (!S.length) { uiAlert('No bank statements saved yet.'); return; }
+    function inP(d, s) { d = d10(d); return d && d >= d10(s.periodFrom) && d <= d10(s.periodTo || s.periodFrom); }
+    var b = S.slice(0, 24).map(function (s) {
+      if (!s.periodFrom) return '<div class="data-card" style="padding:9px 12px;margin-bottom:8px"><b>' + E(s.bankName || '') + ' ' + E(s.accountNo || '') + '</b> — no period entered, can’t compare.</div>';
+      var P = [];
+      L('paymentAdvices').forEach(function (p) { if (inP(p.date, s) && !/draft|cancel/i.test(p.status || '') && (!s.accountNo || !p.fromAcc || p.fromAcc === s.accountNo)) P.push({ d: p.date, w: '💸 ' + (p.vendorName || p.vendor || '') + ' ' + (p.adviceNo || ''), a: num(p.amount) }); });
+      L('salaries').forEach(function (p) { if (inP(p.date, s) && !/cash/i.test(p.mode || '')) P.push({ d: p.date, w: '👷 Salary ' + (p.crewName || '') + ' ' + (p.month || ''), a: num(p.net) }); });
+      L('expenses').forEach(function (p) { if (inP(p.date, s) && p.mode && !/cash|personal/i.test(p.mode)) P.push({ d: p.date, w: '🧾 ' + (p.cat || 'Expense') + ' ' + String(p.desc || '').slice(0, 40), a: num(p.total || p.amount) }); });
+      var got = P.reduce(function (t, x) { return t + x.a; }, 0), deb = num(s.totalDebits), diff = deb - got;
+      var tone = Math.abs(diff) <= Math.max(100, deb * 0.005) ? 'var(--ok)' : 'var(--warn)';
+      return '<details class="data-card" style="padding:9px 12px;margin-bottom:8px;border-left:4px solid ' + tone + '"><summary style="cursor:pointer"><b>' + E(s.bankName || '') + ' ' + E(s.accountNo || '') + '</b> · ' + fd(s.periodFrom) + ' – ' + fd(s.periodTo) + '<br><span style="font-size:13px">Statement debits <b>' + rs(deb) + '</b> · entered in TugWatch <b>' + rs(got) + '</b> · <b style="color:' + tone + '">' + (Math.abs(diff) < 1 ? 'matches ✓' : diff > 0 ? rs(diff) + ' not entered' : rs(-diff) + ' more entered than the bank shows') + '</b></span></summary>'
+        + (P.length ? P.sort(function (a, b) { return String(a.d).localeCompare(String(b.d)); }).map(function (x) { return '<div style="font-size:12.5px;display:flex;justify-content:space-between;gap:8px"><span>' + fd(x.d) + ' ' + E(x.w) + '</span><b>' + rs(x.a) + '</b></div>'; }).join('') : '<div style="font-size:12.5px;color:var(--t3)">No payments entered in this period.</div>') + '</details>';
+    }).join('');
+    box('tw-bk', '🏦 Bank statement check', 'Compares each statement’s total debits with the payment advices, bank salaries and non-cash expenses entered for the same dates. A gap can be bank charges, cash withdrawals or a payment not entered.', b, 760);
+  };
+
+  /* ═════════ money: costs → expenses ═════════ */
+  var SRC = [
+    ['equipChanges', '🔁 Equipment change', 'Repairs & Maintenance', function (r) { return num(r.cost); }, function (r) { return (r.changeType || 'Change') + ': ' + (r.newEquip || r.type || '') + (r.byVendor ? ' by ' + r.byVendor : ''); }],
+    ['courierLog', '📦 Courier', 'Courier', function (r) { return num(r.amount || r.charges || r.cost || r.rate); }, function (r) { return 'Courier ' + [r.awb || r.docketNo || r.trackNo, r.to || r.toName || r.dest, r.what || r.items].filter(Boolean).join(' · '); }],
+    ['rationOrders', '🥫 Ration', 'Crew Ration', function (r) { var t = num(r.total || r.grandTotal || r.amount); if (!t && Array.isArray(r.items)) r.items.forEach(function (i) { t += num(i.qty) * num(i.rate); }); return t; }, function (r) { return 'Ration ' + (r.orderNo || r.no || '') + (r.supplier ? ' — ' + r.supplier : ''); }],
+    ['portDues', '⚓ Port dues', 'Port Dues', function (r) { var t = num(r.total); if (!t) ['pilotage', 'towage', 'agency', 'anchorage', 'dues', 'other'].forEach(function (k) { t += num(r[k]); }); return t; }, function (r) { return 'Port dues ' + (r.port || '') + (r.agent ? ' · ' + r.agent : '') + (r.invoice ? ' · inv ' + r.invoice : ''); }]
+  ];
+  function linked() { var m = {}; L('expenses').forEach(function (e) { if (e.src && e.src.col) m[e.src.col + '|' + e.src.id] = e; }); return m; }
+  function costs() { var lk = linked(), out = []; SRC.forEach(function (s) { L(s[0]).forEach(function (r) { var a = s[3](r); if (a > 0 && r.id && !lk[s[0] + '|' + r.id] && !r.noExpense) out.push({ s: s, r: r, a: a, d: d10(r.date || r.arrival || r.sentOn || r.orderDate || r.departure || r._ts) }); }); }); return out.sort(function (a, b) { return String(b.d).localeCompare(String(a.d)); }); }
+  function toExp(x) {
+    var r = x.r, s = x.s, d = s[4](r);
+    arr('expenses').push(M({ id: nid(), date: x.d || td(), vessel: r.vessel || r.vesselId || '', cat: s[2], items: [{ desc: d, qty: 1, rate: x.a, amount: x.a }], desc: d, amount: x.a, gstRate: 0, gstAmt: 0, total: x.a, paidBy: '', crewId: '', crewName: '', mode: 'Bank Transfer', billno: r.invoice || r.billNo || '', rem: 'From ' + s[1], receiptData: '', receiptFile: '', status: 'Approved', src: { col: s[0], id: r.id } }));
+  }
+  window.twCostsToExpenses = function () {
+    if (!isA()) { toast('Admins only'); return; }
+    var C = costs();
+    var b = C.length ? '<div style="margin-bottom:8px"><button class="btn btn-primary btn-sm" id="ce-all">➕ Add all ' + C.length + ' (' + rs(C.reduce(function (t, x) { return t + x.a; }, 0)) + ')</button></div>' + C.slice(0, 200).map(function (x, i) { return '<div style="display:flex;justify-content:space-between;gap:8px;padding:6px 2px;border-bottom:1px solid var(--b1);font-size:13px"><div>' + fd(x.d) + ' · ' + E(x.s[1]) + ' · <b>' + E(vn(x.r.vessel || x.r.vesselId || '')) + '</b><div style="font-size:12px;color:var(--t3)">' + E(x.s[4](x.r)) + '</div></div><div style="white-space:nowrap"><b>' + rs(x.a) + '</b> <button class="btn btn-ghost btn-sm" data-ce="' + i + '">➕ Expense</button><button class="btn btn-ghost btn-sm" data-cx="' + i + '" title="Not a company expense — stop listing it">✕</button></div></div>'; }).join('') : '<div style="color:var(--ok)">✅ Every equipment change, courier, ration order and port due with an amount is already in Expenses.</div>';
+    box('tw-ce', '💰 Costs not yet in Expenses', 'Amounts entered elsewhere that are not in Expenses yet. Adding them keeps the expense totals right. (No invoices are made.)', b, 760);
+    function done(msg) { save(['expenses'].concat(SRC.map(function (s) { return s[0]; })), msg); twCostsToExpenses(); }
+    var all = $i('ce-all'); if (all) all.onclick = function () { if (!confirm('Add ' + C.length + ' expense(s)?')) return; C.forEach(toExp); done('💰 ' + C.length + ' cost(s) added to Expenses'); };
+    document.querySelectorAll('#tw-ce [data-ce]').forEach(function (bt) { bt.onclick = function () { var x = C[+bt.getAttribute('data-ce')]; toExp(x); done('💰 ' + x.s[1] + ' ' + rs(x.a) + ' added to Expenses'); }; });
+    document.querySelectorAll('#tw-ce [data-cx]').forEach(function (bt) { bt.onclick = function () { var x = C[+bt.getAttribute('data-cx')]; x.r.noExpense = true; done('💰 ' + x.s[1] + ' marked as not an expense'); }; });
+  };
+
+  /* ═════════ money: leave → salary hint ═════════ */
+  function leaveHint() {
+    var ded = $i('sp-ded'), cs = $i('sp-crew'); if (!ded || !cs || !ded.offsetParent) return;
+    var m = (DB.crew || [])[parseInt(cs.value, 10)], mo = ($i('sp-month') || {}).value || td().slice(0, 7), h = '';
+    if (m && /^\d{4}-\d{2}$/.test(mo)) {
+      var a = mo + '-01', dim = new Date(+mo.slice(0, 4), +mo.slice(5, 7), 0).getDate(), z = mo + '-' + ('0' + dim).slice(-2), by = {};
+      L('leaveRecords').forEach(function (l) { if (l.status !== 'Approved' || !(l.crewId === m.id || U(l.crewName) === U(m.name))) return; var f = d10(l.from) > a ? d10(l.from) : a, t = d10(l.to) < z ? d10(l.to) : z; if (f > t) return; var n = Math.round((new Date(t) - new Date(f)) / 864e5) + 1; by[l.leaveType || 'Leave'] = (by[l.leaveType || 'Leave'] || 0) + n; });
+      var ks = Object.keys(by);
+      if (ks.length) { var unpaid = by.LWOP || 0, sal = num(($i('sp-gross') || {}).value) || num(m.sal), cut = Math.round(sal / dim * unpaid); h = '🏖 Leave in ' + mo + ': ' + ks.map(function (k) { return k + ' ' + by[k] + ' d'; }).join(', ') + (unpaid ? ' · without pay ' + unpaid + ' d ≈ <b>' + rs(cut) + '</b> <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById(\'sp-ded\').value=' + cut + ';document.getElementById(\'sp-ded\').dispatchEvent(new Event(\'input\',{bubbles:true}))">Use</button>' : ' (all paid leave)'); }
+    }
+    var el = $i('tw-sp-leave');
+    if (!h) { if (el) el.remove(); return; }
+    if (!el) { el = document.createElement('div'); el.id = 'tw-sp-leave'; el.style.cssText = 'font-size:12.5px;margin:4px 0 8px;padding:6px 9px;border-radius:8px;background:#fef9c3;color:#713f12'; (ded.closest('.fg') || ded).insertAdjacentElement('afterend', el); }
+    if (el.__h !== h) { el.__h = h; el.innerHTML = h; }
+  }
+
+  /* ═════════ decorations (run by TWUI on page / data / DOM changes) ═════════ */
+  function decorate() {
+    /* breakdown cards */
+    document.querySelectorAll('.page.on button[onclick^="twEBBreak(\'"]').forEach(function (bt) {
+      var card = bt.closest('.data-card'); if (!card || card.getAttribute('data-tw-bdc')) return;
+      var id = (bt.getAttribute('onclick').match(/twEBBreak\('([^']+)'/) || [])[1]; if (!id || !bd(id)) return;
+      card.setAttribute('data-tw-bdc', '1'); card.insertAdjacentHTML('beforeend', chainHtml(id));
+    });
+    /* low stock card */
+    document.querySelectorAll('.page.on .data-card > b').forEach(function (b) { if (/Below minimum stock/.test(b.textContent) && !b.parentNode.querySelector('.tw-ls')) b.insertAdjacentHTML('afterend', ' <button class="btn btn-outline btn-sm tw-ls" onclick="twLowStockReq()">🧾 Request them</button>'); });
+    /* PO rows */
+    var POs = DB.purchaseOrders || [];
+    document.querySelectorAll('#po-tbody button[data-po-del]').forEach(function (bt) {
+      var row = bt.closest('tr'); if (!row || row.querySelector('.tw-pop')) return;
+      var po = POs[+bt.getAttribute('data-po-del')]; if (!po || !po.id) return;
+      var paid = paidFor(po).reduce(function (s, p) { return s + num(p.amount); }, 0);
+      bt.insertAdjacentHTML('beforebegin', (paid ? '<span class="chip ' + (paid >= num(po.total) ? 'chip-ok' : 'chip-warn') + '" style="font-size:9px">💸 ' + rs(paid) + '</span> ' : '') + (isA() ? '<button class="btn btn-ghost btn-sm tw-pop" title="Make a payment advice for this PO" onclick="twPoPay(\'' + E(po.id) + '\')">💸</button>' : '<span class="tw-pop"></span>'));
+    });
+    /* page buttons */
+    [['p-expenses', 'tw-ce-b', '💰 Costs not in Expenses', 'twCostsToExpenses()'], ['p-bank-statements', 'tw-bk-b', '🔎 Check against payments', 'twBankCheck()'], ['p-spares', 'tw-pb-b', '🔩 Parts book', 'twPartsBook()'], ['p-vendors', 'tw-cb-b', '📇 Contacts book', 'twContactsBook()'], ['p-contacts-dir', 'tw-cb-b', '📇 Contacts book', 'twContactsBook()']].forEach(function (x) {
+      var p = $i(x[0]); if (!p || !p.classList.contains('on') || p.querySelector('.' + x[1])) return; if (x[1] !== 'tw-pb-b' && x[1] !== 'tw-cb-b' && !isA()) return;
+      var h = p.querySelector('.page-hdr'); if (h) h.insertAdjacentHTML('beforeend', '<button class="btn btn-outline btn-sm ' + x[1] + '" onclick="' + x[3] + '">' + x[2] + '</button>');
+    });
+    /* payment advice: fill bank details from the vendor name */
+    var v = $i('pa-vendor'); if (v && v.offsetParent && v.value && v.value !== v.__tw) { v.__tw = v.value; fillBank(bankOf(v.value)); }
+    leaveHint();
+  }
+  try { TWUI.ensure('tw-chains-money', decorate); } catch (e) {}
+
+  /* ═════════ 📰 what changed ═════════ */
+  var NEWS = {
+    '9.99.17': ['📌 Any alert, material request or problem report can become a task with a person and a due date. The row shows who has it.', '👥 People: logins, office staff, crew and ex-crew in one list (Master controls).', '🩺 Data health: missing fuel logs, open port calls, NDCs without a port call, certificates due. Also in the 8 am email.', '🧒 Simple screen for crew and drivers — Master picks who and which pages.', '🛠 Breakdowns: request parts, make a repair job, record the equipment change or an incident in one tap. Low stock → requests.', '🔩 Parts book and 📇 Contacts book: one search across all lists.', '💸 PO → payment advice with the vendor’s bank details; 🏦 bank statement check; 🏖 leave shows on the salary form; 💰 costs from equipment changes, couriers, rations and port dues → Expenses.'],
+    '9.99.16': ['⚡ Saving no longer freezes the screen; lighter sync; alerts reused for 2.5 s.', '⏱ Speed check in Master controls.']
+  };
+  window.twWhatChanged = function (all) {
+    var cur = String(window.TW_APP_VERSION || ''), seen = ''; try { seen = localStorage.getItem('tw_news_seen') || ''; } catch (e) {}
+    function cmp(a, b) { a = String(a).split('.'); b = String(b).split('.'); for (var i = 0; i < 4; i++) { var d = (+a[i] || 0) - (+b[i] || 0); if (d) return d; } return 0; }
+    var vs = Object.keys(NEWS).filter(function (v) { return all || ((!seen || cmp(v, seen) > 0) && cmp(v, cur) <= 0); }).sort(function (a, b) { return cmp(b, a); });
+    if (!vs.length) return;
+    box('tw-news', '📰 What changed', all ? 'Recent updates.' : 'New in this update.', vs.map(function (v) { return '<div class="tal-sec" style="margin-top:6px">v' + E(v) + '</div>' + NEWS[v].map(function (l) { return '<div style="font-size:13.5px;margin:4px 0">' + E(l) + '</div>'; }).join(''); }).join(''), 620);
+    try { localStorage.setItem('tw_news_seen', cur); } catch (e) {}
+  };
+  (function first() { if (!window.CU || !document.querySelector('.page.on')) return setTimeout(first, 2500); var cur = String(window.TW_APP_VERSION || ''), seen = ''; try { seen = localStorage.getItem('tw_news_seen') || ''; } catch (e) {} if (cur && seen !== cur && NEWS[cur]) setTimeout(function () { twWhatChanged(false); }, 1500); else if (!seen) try { localStorage.setItem('tw_news_seen', cur); } catch (e) {} })();
+
+  (function () { var t = setInterval(function () { if (typeof window.twRenderMasterControls !== 'function') return; clearInterval(t); var o = window.twRenderMasterControls; if (o.__p4) return;
+    var w = function () { var r = o.apply(this, arguments); try { var l = document.querySelector('#p-master-controls .tw-mc-links'); if (l && !l.querySelector('.tw-p4')) l.insertAdjacentHTML('afterbegin', '<button class="tw-mc-l tw-p4" onclick="twPartsBook()"><span>🔩</span>Parts book</button><button class="tw-mc-l tw-p4" onclick="twContactsBook()"><span>📇</span>Contacts book</button><button class="tw-mc-l tw-p4" onclick="twCostsToExpenses()"><span>💰</span>Costs → Expenses</button><button class="tw-mc-l tw-p4" onclick="twBankCheck()"><span>🏦</span>Bank check</button><button class="tw-mc-l tw-p4" onclick="twWhatChanged(true)"><span>📰</span>What changed</button>'); } catch (e) {} return r; };
+    w.__p4 = 1; Object.keys(o).forEach(function (k) { w[k] = o[k]; }); window.twRenderMasterControls = w; try { PAGE_HOOKS['master-controls'] = 'twRenderMasterControls'; } catch (e) {} }, 700); })();
+
+  var st = document.createElement('style');
+  st.textContent = '.tw-bdc{margin-top:6px;padding-top:6px;border-top:1px dashed var(--b1)}.tw-bdc-l{font-size:12.5px;color:var(--t2,#334155);margin-bottom:4px}.tw-bdc .btn{margin:2px 4px 2px 0}';
+  document.head.appendChild(st);
+})();

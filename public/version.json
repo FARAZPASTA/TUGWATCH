@@ -1,6 +1,6 @@
 {
-  "version": "9.99.16",
+  "version": "9.99.17",
   "minVersion": "9.98.0",
-  "notes": "Faster saving (local copies written once things go quiet), lighter sync, Speed check in Master controls.",
+  "notes": "Tasks from alerts, People, Data health, Simple screen, breakdown chain, Parts and Contacts books, money links, What changed.",
   "apk": "https://github.com/FARAZPASTA/TUGWATCH/releases/latest"
 }
