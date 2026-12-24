@@ -421,16 +421,30 @@ function saveDB() {
      otherwise an empty start-up state overwrote the real data (and the cloud then lost records) */
   if (window.__twLocalReady === false) { window.__twPendingSave = true; return; }
   window.__twSaveAt = Date.now();
+  if (DB.backups) { try { delete DB.backups; } catch(eb){} }
+  /* 10.0: the copies on this device are written once things go quiet (0.8 s), not on every single save —
+     a busy form saved the whole database (and turned it into text twice) many times a second.
+     Unsaved local copies are written at once when the tab is hidden or closed; the cloud sync is unchanged. */
+  twLocalSaveSoon();
+  // Also save to Firebase if connected
+  if (FB_READY && FB_DB) {
+    saveToFirebase();
+  }
+}
+var __twLsT = null, __twLsBig = false, __twSnapAt = 0;
+function twLocalSaveSoon() { if (__twLsT) clearTimeout(__twLsT); __twLsT = setTimeout(twLocalSaveNow, 800); }
+function twLocalSaveNow() {
+  if (__twLsT) { clearTimeout(__twLsT); __twLsT = null; }
   // 1. Unlimited Persistent Storage via IndexedDB (Never fails on base64 images or PDFs)
   saveToIDB(DB);
-
-  // 2. Fast LocalStorage fallback with automatic high-res image pruning if quota exceeded
+  // 2. Quick copy in LocalStorage — only while the data still fits (about 4.5 MB); bigger data lives in IndexedDB + cloud
+  if (__twLsBig) return;
   try {
-    if (DB.backups) { try { delete DB.backups; } catch(eb){} }
     var serialized = JSON.stringify(DB);
+    if (serialized.length > 4500000) { __twLsBig = true; try { localStorage.removeItem(LS_KEY); localStorage.setItem('tw_ls_at', '0'); } catch (e2) {} return; }
     localStorage.setItem(LS_KEY, serialized);
     try { localStorage.setItem('tw_ls_at', String(window.__twSaveAt)); } catch (e0) {}
-    saveLocalSnapshot();
+    if (Date.now() - __twSnapAt > 300000) { __twSnapAt = Date.now(); saveLocalSnapshot(); }
     _quotaWarned = false;
   } catch(e) {
     console.warn('TugWatch: LocalStorage quota exceeded (IndexedDB + Cloud active):', e);
@@ -439,11 +453,11 @@ function saveDB() {
        The full copy lives in IndexedDB and the cloud; the quick copy is simply removed. */
     try { localStorage.removeItem(LS_KEY); localStorage.setItem('tw_ls_at', '0'); } catch (e3) {}
   }
-  // Also save to Firebase if connected
-  if (FB_READY && FB_DB) {
-    saveToFirebase();
-  }
 }
+window.twLocalSaveNow = twLocalSaveNow;
+/* nothing waits when the tab is hidden, closed or reloaded */
+['pagehide', 'beforeunload'].forEach(function (ev) { window.addEventListener(ev, function () { if (__twLsT) twLocalSaveNow(); }); });
+document.addEventListener('visibilitychange', function () { if (document.hidden && __twLsT) twLocalSaveNow(); });
 /* HTML-escape helper — neutralizes user-entered text used in innerHTML,
    preventing stored-XSS (e.g. a vessel name like <img onerror=...>). */
 function stripTags(s) {

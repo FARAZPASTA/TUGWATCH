@@ -14,6 +14,10 @@
 ═══════════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
+  /* count repeating timers (for ⏱ Speed check) */
+  (function () { var live = window.__twLiveIv = new Set(), si = window.__twSI = window.setInterval, ci = window.__twCI = window.clearInterval;
+    window.setInterval = function () { var id = si.apply(this, arguments); live.add(id); return id; };
+    window.clearInterval = function (id) { live.delete(id); return ci.apply(this, arguments); }; })();
   /* ── tiny signal bus ── */
   var H = {};
   window.TWBus = {

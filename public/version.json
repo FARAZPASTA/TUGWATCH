@@ -1,6 +1,6 @@
 {
-  "version": "9.99.15",
+  "version": "9.99.16",
   "minVersion": "9.98.0",
-  "notes": "Clean-up part 2: port papers linked to port calls, warnings on planned trips, oil record book from bunker receipts, far less work while idle.",
+  "notes": "Faster saving (local copies written once things go quiet), lighter sync, Speed check in Master controls.",
   "apk": "https://github.com/FARAZPASTA/TUGWATCH/releases/latest"
 }

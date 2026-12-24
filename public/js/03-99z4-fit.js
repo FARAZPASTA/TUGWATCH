@@ -24,6 +24,8 @@
       var w = function () {
         var now = Date.now();
         if (AC.v && AC.rev === REV && now - AC.t < 15000) return AC.v.slice();
+        /* 10.0: badges and the ticker may use a list up to 2.5 s old (it took ~0.2 s to rebuild after every save); the alerts pages always get it fresh */
+        if (AC.v && now - AC.t < 2500 && !document.querySelector('#p-due.on,#p-alerts.on,#p-alerts-centre.on')) return AC.v.slice();
         var r = o.apply(this, arguments); AC = { rev: REV, t: now, v: r }; return r.slice();
       };
       w.__cached = 1; window.twAlertItems = w; try { twAlertItems = w; } catch (e) {}

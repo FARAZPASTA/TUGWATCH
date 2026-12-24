@@ -1356,10 +1356,12 @@ var TWSync = (function () {
     var idx = { keys: [], map: {}, h: {}, pos: {} }, seen = {};
     (arr || []).forEach(function (item, i) {
       if (!item || typeof item !== 'object') return;
-      if (norm(item) === undefined) return; // v9.9.1: empty records ([] / {}) can't be stored in the cloud — they made an endless "Saving" loop
+      /* v9.9.1: empty records ([] / {}) can't be stored in the cloud — they made an endless "Saving" loop.
+         10.0: the remembered hash tells us that too (it is '∅' for an empty record), so each record is no longer copied just to check */
+      var hh = hashOf(item); if (hh === '∅') return;
       var k = itemKey(item);
       if (seen[k]) { seen[k]++; k = k + '#' + seen[k]; } else { seen[k] = 1; }
-      idx.keys.push(k); idx.map[k] = item; idx.h[k] = hashOf(item); idx.pos[k] = i;
+      idx.keys.push(k); idx.map[k] = item; idx.h[k] = hh; idx.pos[k] = i;
     });
     return idx;
   }
@@ -1494,7 +1496,14 @@ var TWSync = (function () {
         var d = localDiff(col);
         hadPending = d.n > 0;
         if (hadPending) Object.keys(d.up).forEach(function (k) { if (k in cIdx.map && cIdx.h[k] !== shadow[col].h[k]) { var b = baseFor(col, k); if (b) d.up[k] = fieldMerge(b, d.up[k], cIdx.map[k]); } });
-        DB[col] = hadPending ? mergeArr(cloudArr, d) : cloudArr;
+        if (hadPending) DB[col] = mergeArr(cloudArr, d);
+        else {
+          /* 10.0: keep this device's own copy of every record that did not change, so the next save and sync
+             can reuse what they already know about it (replacing the whole list made them re-read every record) */
+          var lA = Array.isArray(DB[col]) ? DB[col] : toArr(DB[col]), lI = lA.length ? buildIndex(lA) : null;
+          if (lI && cIdx.keys.length === cloudArr.length) DB[col] = cIdx.keys.map(function (k) { return lI.h[k] === cIdx.h[k] && lI.map[k] ? lI.map[k] : cIdx.map[k]; });
+          else DB[col] = cloudArr;
+        }
         shadow[col] = { t: 'a', h: cIdx.h };
         baseFromIndex(col, cIdx);
       }
