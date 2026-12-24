@@ -1,6 +1,6 @@
 {
-  "version": "9.99.20",
+  "version": "9.99.21",
   "minVersion": "9.98.0",
-  "notes": "Search everything, Undo, forms remember typing, My day, colours and animations, phone bar, smaller photos, voice.",
+  "notes": "Loading fix, scrap unregistered boats, Data check.",
   "apk": "https://github.com/FARAZPASTA/TUGWATCH/releases/latest"
 }

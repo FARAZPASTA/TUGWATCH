@@ -3,14 +3,14 @@
    • Libraries & fonts: cached after first use.
    • Cloud-stored files (PDFs/photos) you have opened: kept for offline viewing.
    • Database & sign-in traffic is never cached (handled by Firebase's own offline layer). */
-var VERSION = 'tw-v9.99.20';
+var VERSION = 'tw-v9.99.21';
 var APP_CACHE = VERSION + '-app';
 var FILE_CACHE = 'tw-files-v1';
-var PRECACHE = ['./', './index.html', './manifest.json', './css/tugwatch.css', './js/app-core.min.js?v=9.99.20', './js/app-main.min.js?v=9.99.20', './js/app-core.min.js?v=9.99.20', './js/app-main.min.js?v=9.99.20', './js/app-core.min.js?v=9.99.20', './js/app-main.min.js?v=9.99.20', './js/app-core.min.js?v=9.99.20', './js/app-main.min.js?v=9.99.20', './js/app-core.min.js?v=9.99.20', './js/app-main.min.js?v=9.99.20', './js/app-core.min.js?v=9.99.20', './js/app-main.min.js?v=9.99.20', './js/app-core.min.js?v=9.99.20', './js/app-main.min.js?v=9.99.20', './js/app-core.min.js?v=9.99.20', './js/app-main.min.js?v=9.99.20', './js/app-core.min.js?v=9.99.20', './js/app-main.min.js?v=9.99.20', './js/app-core.min.js?v=9.99.20', './js/app-main.min.js?v=9.99.20', './js/app-core.min.js?v=9.99.20', './js/app-main.min.js?v=9.99.20', './js/app-core.min.js?v=9.99.20', './js/app-main.min.js?v=9.99.20', './js/app-core.min.js?v=9.99.20', './js/app-main.min.js?v=9.99.20', './js/app-core.min.js?v=9.99.20', './js/app-main.min.js?v=9.99.20', './js/app-core.min.js?v=9.99.20', './js/app-main.min.js?v=9.99.20', './js/app-core.min.js?v=9.99.20', './js/app-main.min.js?v=9.99.20', './js/app-core.min.js?v=9.99.20', './js/app-main.min.js?v=9.99.20', './js/app-core.min.js?v=9.99.20', './js/app-main.min.js?v=9.99.20', './js/app-core.min.js?v=9.99.20', './js/app-main.min.js?v=9.99.20', './js/app-core.min.js?v=9.99.20', './js/app-main.min.js?v=9.99.20', './js/app-core.min.js?v=9.99.20', './js/app-main.min.js?v=9.99.20', './js/app-core.min.js?v=9.99.20', './js/app-main.min.js?v=9.99.20', './js/app-core.min.js?v=9.99.20', './js/app-main.min.js?v=9.99.20', './js/app-core.min.js?v=9.99.20', './js/app-main.min.js?v=9.99.20', './js/app-core.min.js?v=9.99.20', './js/app-main.min.js?v=9.99.20', './js/app-core.min.js?v=9.99.20', './js/app-main.min.js?v=9.99.20', './js/app-core.min.js?v=9.99.20', './js/app-main.min.js?v=9.99.20', './js/app-core.min.js?v=9.99.20', './js/app-main.min.js?v=9.99.20', './js/app-core.min.js?v=9.99.20', './js/app-main.min.js?v=9.99.20', './js/app-core.min.js?v=9.99.20', './js/app-main.min.js?v=9.99.20', './js/app-core.min.js?v=9.99.20', './js/app-main.min.js?v=9.99.20', './js/app-core.min.js?v=9.99.20', './js/app-main.min.js?v=9.99.20', './js/app-core.min.js?v=9.99.20', './js/app-main.min.js?v=9.99.20', './js/app-core.min.js?v=9.99.20', './js/app-main.min.js?v=9.99.20', './js/app-core.min.js?v=9.99.20', './js/app-main.min.js?v=9.99.20', './js/app-core.min.js?v=9.99.20', './js/app-main.min.js?v=9.99.20', './js/app-core.min.js?v=9.99.20', './js/app-main.min.js?v=9.99.20', './js/app-core.min.js?v=9.99.20', './js/app-main.min.js?v=9.99.20', './js/app-core.min.js?v=9.99.20', './js/app-main.min.js?v=9.99.20', './js/app-core.min.js?v=9.99.20', './js/app-main.min.js?v=9.99.20', './js/app-core.min.js?v=9.99.20', './js/app-main.min.js?v=9.99.20', './js/app-core.min.js?v=9.99.20', './js/app-main.min.js?v=9.99.20', './js/app-core.min.js?v=9.99.20', './js/app-main.min.js?v=9.99.20', './js/app-core.min.js?v=9.99.20', './js/app-main.min.js?v=9.99.20', './js/app-core.min.js?v=9.99.20', './js/app-main.min.js?v=9.99.20', './js/app-core.min.js?v=9.99.20', './js/app-main.min.js?v=9.99.20', './js/app-core.min.js?v=9.99.20', './js/app-main.min.js?v=9.99.20', './js/app-core.min.js?v=9.99.20', './js/app-main.min.js?v=9.99.20', './js/app-core.min.js?v=9.99.20', './js/app-main.min.js?v=9.99.20', './js/app-core.min.js?v=9.99.20', './js/app-main.min.js?v=9.99.20', './js/app-core.min.js?v=9.99.20', './js/app-main.min.js?v=9.99.20', './js/app-core.min.js?v=9.99.20', './js/app-main.min.js?v=9.99.20', './js/app-core.min.js?v=9.99.20', './js/app-main.min.js?v=9.99.20', './js/app-core.min.js?v=9.99.20', './js/app-main.min.js?v=9.99.20', './js/app-core.min.js?v=9.99.20', './js/app-main.min.js?v=9.99.20', './js/app-core.min.js?v=9.99.20', './js/app-main.min.js?v=9.99.20', './js/app-core.min.js?v=9.99.20', './js/app-main.min.js?v=9.99.20', './vendor/firebase-app-compat.js', './vendor/firebase-auth-compat.js', './vendor/firebase-database-compat.js', './vendor/firebase-storage-compat.js', './vendor/jszip.min.js', './vendor/xlsx.full.min.js', './vendor/localforage.min.js', './vendor/pdf.min.js', './vendor/pdf.worker.min.js'];
+var PRECACHE = ['./', './index.html', './manifest.json', './css/tugwatch.css', './js/app-core.min.js?v=9.99.21', './js/app-main.min.js?v=9.99.21', './vendor/firebase-app-compat.js', './vendor/firebase-auth-compat.js', './vendor/firebase-database-compat.js', './vendor/firebase-storage-compat.js', './vendor/jszip.min.js', './vendor/xlsx.full.min.js', './vendor/localforage.min.js', './vendor/pdf.min.js', './vendor/pdf.worker.min.js'];
 
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(APP_CACHE).then(function (c) {
-    return Promise.all(PRECACHE.map(function (u) { return c.add(new Request(u, { cache: 'reload' })).catch(function () {}); }));
+    return Promise.all(PRECACHE.filter(function (u, i) { return PRECACHE.indexOf(u) === i; }).map(function (u) { return c.add(new Request(u, { cache: 'reload' })).catch(function () {}); }));
   }).then(function () { return self.skipWaiting(); }));
 });
 self.addEventListener('activate', function (e) {
@@ -18,6 +18,22 @@ self.addEventListener('activate', function (e) {
     return Promise.all(keys.map(function (k) { if (k !== APP_CACHE && k !== FILE_CACHE) return caches.delete(k); }));
   }).then(function () { return self.clients.claim(); }));
 });
+
+/* 9.99.21: the two app files. Saved copy first; if none, download fresh. A failed save can't break the
+   file handed to the page, and a failed download is tried again once before giving up. */
+function bundle(req) {
+  var net = function () { return fetch(req, { cache: 'reload' }); };
+  var fresh = function (c) {
+    return net().then(function (res) {
+      if (res && res.ok && c) res.clone().arrayBuffer().then(function (b) { return c.put(req, new Response(b, { status: 200, headers: res.headers })); }).catch(function () {});
+      return res;
+    });
+  };
+  return caches.open(APP_CACHE).then(function (c) {
+    return c.match(req).then(function (hit) { return hit || fresh(c); }, function () { return fresh(c); });
+  }).catch(function () { return net(); })
+    .catch(function () { return new Promise(function (r) { setTimeout(r, 1500); }).then(net); });
+}
 
 function networkFirst(req, fallbackUrl) {
   return fetch(req).then(function (res) {
@@ -50,12 +66,12 @@ self.addEventListener('fetch', function (e) {
   if (/firebaseio\.com|identitytoolkit|securetoken|googleapis\.com\/identity/.test(url.host + url.pathname)) return;
   if (url.pathname.endsWith('/version.json')) return;
   // cloud files: keep a copy after first view (path contains a content hash, so it never goes stale)
-  if (url.host === 'firebasestorage.googleapis.com') { e.respondWith(cacheFirst(req, FILE_CACHE, 400)); return; }
+  if (url.host === 'firebasestorage.googleapis.com') { e.respondWith(cacheFirst(req, FILE_CACHE, 200)); return; }
   // fonts & CDN libraries
   if (/fonts\.(googleapis|gstatic)\.com|cdnjs\.cloudflare\.com|cdn\.jsdelivr\.net|gstatic\.com\/firebasejs/.test(url.host + url.pathname)) { e.respondWith(cacheFirst(req, APP_CACHE)); return; }
   if (url.origin !== self.location.origin) return;
   if (url.pathname.indexOf('/vendor/') !== -1) { e.respondWith(cacheFirst(req, APP_CACHE)); return; }
-  if (/\/js\/app-[a-z]+\.min\.js$/.test(url.pathname) && url.search) { e.respondWith(caches.open(APP_CACHE).then(function (c) { return c.match(req).then(function (hit) { return hit || fetch(req).then(function (res) { if (res && res.ok) c.put(req, res.clone()); return res; }); }); })); return; }
+  if (/\/js\/app-[a-z]+\.min\.js$/.test(url.pathname) && url.search) { e.respondWith(bundle(req)); return; }
   // the app itself (pages, js, css): newest when online, cached when offline
   if (req.mode === 'navigate') { e.respondWith(networkFirst(req, './index.html')); return; }
   e.respondWith(networkFirst(req));

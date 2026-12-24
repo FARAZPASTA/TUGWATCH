@@ -1639,7 +1639,8 @@ var TWSync = (function () {
     var d = localDiff(col);
     if (!d.n) return Promise.resolve(null);
     var shSize = sh.t === 'v' ? 1 : Object.keys(sh.h).length;
-    if (d.del.length > 10 && d.del.length > shSize * 0.5 && Date.now() > massDeleteAllowedUntil) { blockMassDelete(col, d); return Promise.resolve('blocked'); }
+    /* 9.99.21: small lists too — a list of 2–10 records emptying in one go is never sent (e.g. the scrap register) */
+    if (((d.del.length > 10 && d.del.length > shSize * 0.5) || (shSize >= 2 && d.del.length >= shSize && !Object.keys(d.up || {}).length)) && Date.now() > massDeleteAllowedUntil) { blockMassDelete(col, d); return Promise.resolve('blocked'); }
     /* v9.22: a deletion is only sent when someone actually used this device in the last 5 minutes.
        A tab left open for days (or an old copy waking up) must never delete records in the cloud —
        that is how companies and certificates disappeared on 6 Dec. Held deletions are undone locally. */

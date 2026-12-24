@@ -451,7 +451,9 @@ function twLocalSaveNow() {
     /* v9.21: no more "light" quick copy. It blanked company logos (and big letterheads) to fit, and when
        that copy was loaded later the blank logos were saved to the cloud — so logos vanished everywhere.
        The full copy lives in IndexedDB and the cloud; the quick copy is simply removed. */
-    try { localStorage.removeItem(LS_KEY); localStorage.setItem('tw_ls_at', '0'); } catch (e3) {}
+    try { localStorage.removeItem(LS_KEY); localStorage.removeItem('tw_autosave_latest'); localStorage.setItem('tw_ls_at', '0'); } catch (e3) {}
+    /* 9.99.21: don't try again on every save this session — the full copy is in IndexedDB and the cloud */
+    __twLsBig = true;
   }
 }
 window.twLocalSaveNow = twLocalSaveNow;

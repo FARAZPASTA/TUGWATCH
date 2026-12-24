@@ -123,6 +123,8 @@
       SNAP[k] = now;
     });
     if (skip) { skip = 0; return; }
+    /* admins already get the Recycle-bin undo bar for these: don't show two */
+    try { var rd = {}, now0 = Date.now(); (DB.recentDeletions || []).slice(0, 60).forEach(function (t) { if (t && t.item && now0 - new Date(t.deletedAt).getTime() < 15000) rd[t.col + '|' + t.item.id] = 1; }); gone = gone.filter(function (g) { return !rd[g.col + '|' + g.id]; }); } catch (e) {}
     /* only deletes the person just did (a tap or key in the last 4 s), not tidy-up jobs */
     if (gone.length && gone.length <= 50 && opt().undo !== false && Date.now() - lastAct < 4000) offer(gone);
   }

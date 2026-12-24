@@ -69,7 +69,7 @@
       + '<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn btn-primary" onclick="twRawForm()">＋ Raw material invoice</button><button class="btn btn-primary" style="background:#0f766e;border-color:#0f766e" onclick="twScrapForm()">＋ Scrap sale</button><button class="btn btn-outline" onclick="twRawExcel()">⬇ Excel</button></div></div>'
       + '<div class="rs-tabs">' + tabs.map(function (t) { return '<button class="' + (S.tab === t[0] ? 'on' : '') + '" onclick="twRsSet(\'tab\',\'' + t[0] + '\')">' + t[1] + '</button>'; }).join('') + '</div>'
       + '<div class="rs-filt"><div class="fg"><label class="fl">From</label><input class="fi" type="date" value="' + E(S.from) + '" onchange="twRsSet(\'from\',this.value)"></div><div class="fg"><label class="fl">To</label><input class="fi" type="date" value="' + E(S.to) + '" onchange="twRsSet(\'to\',this.value)"></div>'
-      + '<div class="fg"><label class="fl">Tug / place</label><select class="fi" onchange="twRsSet(\'forV\',this.value)"><option value="">All</option>' + [['stock', 'Stock / store'], ['workshop', 'Workshop / yard']].concat(L('vessels').map(function (v) { return [v.id, v.name]; })).map(function (o) { return '<option value="' + E(o[0]) + '"' + (S.forV === o[0] ? ' selected' : '') + '>' + E(o[1]) + '</option>'; }).join('') + '</select></div>'
+      + '<div class="fg"><label class="fl">Tug / place</label><select class="fi" onchange="twRsSet(\'forV\',this.value)"><option value="">All</option>' + places().map(function (o) { return '<option value="' + E(o[0]) + '"' + (S.forV === o[0] ? ' selected' : '') + '>' + E(o[1]) + '</option>'; }).join('') + '</select></div>'
       + '<div class="fg" style="flex:1;min-width:180px"><label class="fl">Search</label><input class="fi" id="rs-q" data-nocaps value="' + E(S.q) + '" placeholder="invoice no, supplier, buyer, material…"></div></div>'
       + '<div id="rs-body"></div>';
     var qi = $i('rs-q'), tt; qi.oninput = function () { clearTimeout(tt); tt = setTimeout(function () { S.q = qi.value; body(); }, 250); };
@@ -112,7 +112,21 @@
   /* ═════════════ shared bits for forms ═════════════ */
   function modal(id, w, html) { var o = $i(id); if (o) o.remove(); var d = document.createElement('div'); d.id = id; d.className = 'overlay on'; d.style.zIndex = 10060; d.innerHTML = '<div class="modal" style="max-width:' + w + 'px;width:100%;max-height:92vh;overflow:auto">' + html + '</div>'; document.body.appendChild(d); return d; }
   function dl(id, list) { var s = {}; list.forEach(function (x) { if (x) s[String(x).trim()] = 1; }); return '<datalist id="' + id + '">' + Object.keys(s).sort().map(function (x) { return '<option value="' + E(x) + '">'; }).join('') + '</datalist>'; }
-  function forOpts(cur) { return [['stock', 'Stock / store'], ['workshop', 'Workshop / yard']].concat(L('vessels').map(function (v) { return [v.id, v.name]; })).map(function (o) { return '<option value="' + E(o[0]) + '"' + (cur === o[0] ? ' selected' : '') + '>' + E(o[1]) + '</option>'; }).join(''); }
+  /* 9.99.21: boats that are not registered in TugWatch can be typed in by name */
+  function places() {
+    var o = [['stock', 'Stock / store'], ['workshop', 'Workshop / yard']].concat(L('vessels').map(function (v) { return [v.id, v.name]; })), have = {};
+    o.forEach(function (x) { have[x[0]] = 1; });
+    L('rawMat').map(function (r) { return r.forWhat; }).concat(L('scrap').map(function (x) { return x.source; })).concat((DB.masterConfig && DB.masterConfig.rsPlaces) || []).forEach(function (n) { if (n && !have[n]) { have[n] = 1; o.push([n, n + ' (not registered)']); } });
+    return o;
+  }
+  function forOpts(cur) { var o = places(); if (cur && !o.some(function (x) { return x[0] === cur; })) o.push([cur, cur + ' (not registered)']); return o.map(function (o) { return '<option value="' + E(o[0]) + '"' + (cur === o[0] ? ' selected' : '') + '>' + E(o[1]) + '</option>'; }).join('') + '<option value="__new">✏️ Other boat / place — type the name…</option>'; }
+  document.addEventListener('change', function (e) {
+    var el = e.target; if (!el || (el.id !== 'rw-for' && el.id !== 'sc-src') || el.value !== '__new') return;
+    var nm = (prompt('Name of the boat or place (not registered in TugWatch):') || '').trim().toUpperCase();
+    if (!nm) { el.selectedIndex = 0; return; }
+    var op = document.createElement('option'); op.value = nm; op.textContent = nm + ' (not registered)'; el.insertBefore(op, el.lastElementChild); el.value = nm;
+    try { DB.masterConfig = DB.masterConfig || {}; var P = DB.masterConfig.rsPlaces = DB.masterConfig.rsPlaces || []; if (P.indexOf(nm) < 0) { P.push(nm); save(['masterConfig']); } } catch (x) {}
+  }, true);
   function f(label, html, span) { return '<div class="fg"' + (span ? ' style="grid-column:span ' + span + '"' : '') + '><label class="fl">' + label + '</label>' + html + '</div>'; }
   function v(id) { var e = $i(id); return e ? (e.type === 'checkbox' ? e.checked : String(e.value || '').trim()) : ''; }
   function filesHtml(F, pre) { return (F || []).map(function (x, i) { return '<span class="rs-file"><a href="' + E(x.url) + '" target="_blank" rel="noopener">📎 ' + E(x.name || 'file') + '</a><button type="button" onclick="twRsDelFile(\'' + pre + '\',' + i + ')">✕</button></span>'; }).join(''); }
