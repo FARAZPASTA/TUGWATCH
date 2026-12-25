@@ -55,7 +55,30 @@
     ['incidents', '⚠️', 'Incident', 'incidents', ['type', 'cause']]
   ];
   function title(r, f) { for (var i = 0; i < f.length; i++) if (r[f[i]]) return String(r[f[i]]); return ''; }
+  /* 9.99.28: MiniSearch (lucaong/minisearch, MIT) — word-start and typo-tolerant search, best matches first.
+     The index is built from the lists below once, and again only after the data changed. */
+  var MS = null, MSrev = -1, MSrows = [];
+  function msIndex() {
+    if (typeof window.MiniSearch !== 'function') return null;
+    var rev = window.__twDataRev || 0; if (MS && MSrev === rev) return MS;
+    var seen = {}, rows = [];
+    SRC.forEach(function (s) {
+      if (seen[s[0]]) return; seen[s[0]] = 1;
+      if (/^(salaries|paymentAdvices|expenses|vendorBanks|purchaseOrders)$/.test(s[0]) && !isA()) return;
+      L(s[0]).forEach(function (r) { var t = title(r, s[4]); if (!t) return; rows.push({ id: rows.length, t: t, x: s[4].map(function (k) { return r[k] || ''; }).join(' '), v: vn(r.vessel || r.vesselId), s: s, r: r }); });
+    });
+    var m = new MiniSearch({ fields: ['t', 'x', 'v'], storeFields: [], searchOptions: { boost: { t: 3, v: 1.5 }, prefix: true, fuzzy: function (term) { return term.length > 3 ? 0.2 : 0; }, combineWith: 'AND' } });
+    m.addAll(rows.map(function (o) { return { id: o.id, t: o.t, x: o.x, v: o.v }; }));
+    MS = m; MSrev = rev; MSrows = rows; return MS;
+  }
   function find(q) {
+    try {
+      var m = msIndex();
+      if (m && String(q || '').trim()) return m.search(String(q).trim()).slice(0, 60).map(function (h) { var o = MSrows[h.id]; return { s: o.s, r: o.r, t: o.t, sc: -h.score, d: String(o.r.date || o.r.sailDate || o.r.due || '').slice(0, 10) }; });
+    } catch (e) {}
+    return findPlain(q);
+  }
+  function findPlain(q) {
     var w = U(q).split(/\s+/).filter(Boolean); if (!w.length) return [];
     var out = [], seen = {};
     SRC.forEach(function (s) {

@@ -1,6 +1,6 @@
 {
-  "version": "9.99.27",
+  "version": "9.99.28",
   "minVersion": "9.98.0",
-  "notes": "Search as you type, gliding highlight, skeleton, ripple, cursors, lighter clicks, deletion safety and log.",
+  "notes": "Workbox offline helper, MiniSearch, long lists.",
   "apk": "https://github.com/FARAZPASTA/TUGWATCH/releases/latest"
 }
