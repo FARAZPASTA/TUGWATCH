@@ -1,6 +1,6 @@
 {
-  "version": "9.99.23",
+  "version": "9.99.24",
   "minVersion": "9.98.0",
-  "notes": "Boat-wise salary sheet, stable salary amounts, deleted users stay deleted, one daily digest, My day tiles.",
+  "notes": "Salary flows linked, unpaid leave, bank details, link fixes.",
   "apk": "https://github.com/FARAZPASTA/TUGWATCH/releases/latest"
 }

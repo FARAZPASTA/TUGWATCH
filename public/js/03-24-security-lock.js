@@ -135,7 +135,7 @@ function twDataHealth() {
     Object.keys(seen).forEach(function (k) { if (seen[k] > 1) add(1, 'Companies', seen[k] + ' copies of the same company (' + k + ') — merge them', "typeof twMergeCompanies==='function'&&twMergeCompanies()"); });
   } catch (e) {}
   /* people */
-  [].concat(DB.accounts || [], DB.dynamicAdmins || [], DB.users || []).forEach(function (a) { if (a && a.securityNote) add(2, 'Users', '@' + a.username + ': ' + a.securityNote, "showPage('usermgmt')"); });
+  [].concat(DB.accounts || [], DB.dynamicAdmins || [], DB.users || []).forEach(function (a) { if (a && a.securityNote) add(2, 'Users', '@' + a.username + ': ' + a.securityNote, "showPage('users')"); });
   /* sync */
   try { var tl = TWSync.tooLarge ? Object.keys(TWSync.tooLarge() || {}) : []; if (tl.length) add(3, 'Cloud', 'Too large to save to the cloud: ' + tl.join(', ') + ' — open Tools › Move files to Storage', "typeof twMoveFilesTool==='function'&&twMoveFilesTool()"); } catch (e) {}
   return rows.sort(function (a, b) { return b.sev - a.sev; });

@@ -112,6 +112,11 @@
     if (m.son && m.son > en) return 0; if (soff(m) && soff(m) < st) return 0;
     return Math.max(0, Math.round((Date.parse(b) - Date.parse(a)) / 864e5) + 1);
   }
+  function lwopDays(m, ym) {   /* 9.99.24: approved unpaid leave (LWOP) in that month comes off the days on board */
+    var st = ym + '-01', en = ym + '-' + String(dim(ym)).padStart(2, '0'), n = 0;
+    (DB.leaveRecords || []).forEach(function (l) { if (!l || l.status !== 'Approved' || !/LWOP|\bLOP\b|loss of pay|without pay|unpaid/i.test(l.leaveType || '')) return; if (!(l.crewId === m.id || String(l.crewName || '').toUpperCase() === String(m.name || '').toUpperCase())) return; var a = String(l.from || '').slice(0, 10), b = String(l.to || '').slice(0, 10); if (!a || !b) return; a = a > st ? a : st; b = b < en ? b : en; if (a <= b) n += Math.round((Date.parse(b) - Date.parse(a)) / 864e5) + 1; });
+    return n;
+  }
   function sheet(ym) { DB.crewPay = DB.crewPay && typeof DB.crewPay === 'object' ? DB.crewPay : {}; return DB.crewPay[ym]; }
   var ST = { tab: 'pay', ym: '' };
   window.twRenderCrewPay = function () {
@@ -132,9 +137,9 @@
     var mon = new Date(ym + '-01T00:00:00').toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
     var people = crew().filter(function (m) { return autoDays(m, ym) > 0 || (sh && sh.rows && sh.rows[m.id]); });
     var rowsData = people.map(function (m) {
-      var s = (sh && sh.rows && sh.rows[m.id]) || {}, d = s.days != null ? s.days : autoDays(m, ym), base = s.salary != null && s.salary !== '' ? +s.salary : (+m.sal || 0);   /* 9.99.23: a saved month keeps the salary it was saved with */
+      var s = (sh && sh.rows && sh.rows[m.id]) || {}, lw = s.days != null ? 0 : Math.min(autoDays(m, ym), lwopDays(m, ym)), d = s.days != null ? s.days : autoDays(m, ym) - lw, base = s.salary != null && s.salary !== '' ? +s.salary : (+m.sal || 0);   /* 9.99.23: a saved month keeps the salary it was saved with */
       var calc = days ? Math.round(base / days * d) : 0, add = +s.add || 0, ded = +s.ded || 0, pay = s.pay != null && (s.payEdited || s.paid) ? +s.pay : calc + add - ded;
-      return { m: m, s: s, d: d, base: base, calc: calc, add: add, ded: ded, pay: pay, vn: (typeof vname === 'function' ? vname(m.vessel) : '') || 'No boat' };
+      return { m: m, s: s, d: d, base: base, calc: calc, add: add, ded: ded, pay: pay, vn: (typeof vname === 'function' ? vname(m.vessel) : '') || 'No boat', lw: lw, ext: (!s.paid && typeof twSalFor === 'function') ? twSalFor(m, ym).filter(function (x) { return x.src !== 'crewPay'; }) : [] };
     }).sort(function (a, b) { return String(a.vn).localeCompare(String(b.vn)) || String(a.m.name).localeCompare(String(b.m.name)); });
     var tot = rowsData.reduce(function (a, r) { return a + r.pay; }, 0), paid = rowsData.filter(function (r) { return r.s.paid; }).length;
     var inp = function (cls, v, w, dis) { return '<input class="fi ' + cls + '" type="number" step="any" value="' + (v === '' || v == null ? '' : v) + '" style="width:' + w + 'px;text-align:right" ' + (dis ? 'disabled' : '') + '>'; };
@@ -154,7 +159,7 @@
             return hdr + '<tr data-id="' + E(r.m.id) + '" data-base="' + r.base + '" style="border-top:1px solid var(--b1)"><td style="padding:7px"><b>' + E(r.m.name) + '</b><div style="font-size:11px;color:var(--t3)">' + E(r.m.role || '') + '</div>' + bank + was + '</td>'
               + '<td style="padding:7px;text-align:right">' + inp('cp-d', r.d, 70, !canE) + '<div style="font-size:10.5px;color:var(--t3)">of ' + days + '</div></td>'
               + (sal ? '<td style="padding:7px;text-align:right">' + rs(r.base) + '</td><td style="padding:7px;text-align:right" class="cp-calc">' + rs(r.calc) + '</td><td style="padding:7px;text-align:right">' + inp('cp-add', r.add || '', 80, !canE) + '</td><td style="padding:7px;text-align:right">' + inp('cp-ded', r.ded || '', 80, !canE) + '</td>'
-                + '<td style="padding:7px;text-align:right">' + inp('cp-pay', r.pay, 100, !canE) + '</td><td style="padding:7px;text-align:center"><input type="checkbox" class="cp-paid" ' + (r.s.paid ? 'checked' : '') + ' ' + (canE ? '' : 'disabled') + '><div style="font-size:10px;color:var(--t3)">' + (r.s.paidOn ? fd(r.s.paidOn) : '') + '</div></td>' : '')
+                + '<td style="padding:7px;text-align:right">' + inp('cp-pay', r.pay, 100, !canE) + '</td><td style="padding:7px;text-align:center"><input type="checkbox" class="cp-paid" ' + (r.s.paid || r.ext.length ? 'checked' : '') + ' ' + (canE && !r.ext.length ? '' : 'disabled') + (r.ext.length ? ' title="Paid from the Salary page"' : '') + '><div style="font-size:10px;color:var(--t3)">' + (r.s.paidOn ? fd(r.s.paidOn) : r.ext.length ? 'paid in Salary ' + fd(r.ext[0].date) + ' · ₹' + Math.round(+r.ext[0].net || 0).toLocaleString('en-IN') : '') + (r.lw ? '<div style="color:#b45309">' + r.lw + ' d unpaid leave off</div>' : '') + '</div></td>' : '')
               + '<td style="padding:7px"><input class="fi cp-rem" value="' + E(r.s.rem || '') + '" ' + (canE ? '' : 'disabled') + '></td></tr>';
           }).join('') + '</table></div><div style="font-size:11.5px;color:var(--t3);margin-top:6px">Days on board are filled in from sign-on / sign-off dates — change them if someone was on leave. "Worked out" = monthly salary ÷ ' + days + ' × days. "To be paid" can be changed by hand.</div>'
         : '<div class="data-card" style="padding:24px;color:var(--t3)">No crew on board in ' + E(mon) + '.</div>');
@@ -176,6 +181,15 @@
       rows[id] = r;
     });
     DB.crewPay = DB.crewPay || {}; DB.crewPay[ym] = { rows: rows, savedAt: new Date().toISOString(), by: window.CU ? CU.name : '' };
+    /* 9.99.24: Paid here = a payment in the Salary list (and un-ticking removes only the one made from here) */
+    if (salaryOk()) { DB.salaries = DB.salaries || []; var made = 0, undone = 0;
+      Object.keys(rows).forEach(function (id) { var r = rows[id], m = byId(id); if (!m) return;
+        var mine = DB.salaries.filter(function (x) { return x && x.src === 'crewPay' && x.crewId === id && x.month === ym; })[0];
+        var other = DB.salaries.filter(function (x) { return x && x.src !== 'crewPay' && x.month === ym && (x.crewId ? x.crewId === id : String(x.crewName || '').toUpperCase() === String(m.name || '').toUpperCase()); })[0];
+        if (r.paid && !other) { if (mine) { mine.gross = (r.pay || 0) + (r.ded || 0); mine.deductions = r.ded || 0; mine.net = r.pay || 0; mine.date = r.paidOn || mine.date; } else { DB.salaries.push(meta({ id: uid(), crewId: id, crewName: m.name, vessel: m.vessel, month: ym, gross: (r.pay || 0) + (r.ded || 0), deductions: r.ded || 0, net: r.pay || 0, mode: 'Bank Transfer', rem: 'Crew Pay sheet', date: r.paidOn || todayS(), src: 'crewPay' })); made++; } }
+        else if (!r.paid && mine) { DB.salaries.splice(DB.salaries.indexOf(mine), 1); undone++; }
+      });
+      if (made || undone) try { audit('Crew Pay ' + ym + ': ' + made + ' payment(s) recorded in Salary' + (undone ? ', ' + undone + ' removed' : ''), 'var(--ok)'); } catch (e) {} }
     saveDB(); try { audit('Crew attendance / pay saved for ' + ym + ' (' + Object.keys(rows).length + ' crew)', 'var(--ok)'); } catch (e) {}
     toast('✅ Saved ' + ym, 'var(--ok)'); twRenderCrewPay();
   };

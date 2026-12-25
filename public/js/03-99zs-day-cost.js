@@ -35,7 +35,7 @@
   /* unpaid leave days for one person between F and T */
   function lwop(p, F, T) {
     var n = 0; L('leaveRecords').forEach(function (l) {
-      if (l.status !== 'Approved' || !/LWOP|without pay|unpaid/i.test(l.leaveType || '')) return;
+      if (l.status !== 'Approved' || !/LWOP|\bLOP\b|loss of pay|without pay|unpaid/i.test(l.leaveType || '')) return;
       if (!(l.crewId && l.crewId === p.id) && U(l.crewName) !== U(p.name)) return;
       n += days(maxd(d10(l.from), F), mind(d10(l.to), T));
     }); return n;

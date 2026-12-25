@@ -27,7 +27,7 @@ function renderSalary() {
     rows += '<td>' + fmtDate(m.son) + '</td>';
     rows += '<td style="font-family:var(--fm);color:var(--ok)"><strong>₹' + fmt(m.sal) + '</strong>/mo</td>';
     rows += '<td><span class="chip chip-ok">Active</span></td>';
-    var history = (DB.salaries||[]).filter(function(s){ return s.crewIdx === i || s.crewName === m.name; });
+    var history = typeof twSalFor === 'function' ? twSalFor(m) : (DB.salaries||[]).filter(function(s){ return s.crewName === m.name; });   /* 9.99.24: not by position in the list */
     rows += '<td class="admin-only" style="font-size:9px">' + (history.length ? history.length + ' payment(s) — Last: ' + (history[history.length-1].month||'—') : 'No payments yet') + '</td>';
     rows += '</tr>';
   });
@@ -45,8 +45,10 @@ function renderSalary() {
   DB.crew.forEach(function(m) {
     var nm = m.name;
     var thisMonth = new Date().toISOString().slice(0,7);
-    var paid = (DB.salaries||[]).some(function(s){ return s.crewName===nm && s.month===thisMonth; });
-    if (!paid) pending += Number(m.sal)||0;
+    var paid = typeof twSalFor === 'function' ? twSalFor(m, thisMonth).length > 0 : (DB.salaries||[]).some(function(s){ return s.crewName===nm && s.month===thisMonth; });
+    var sheetRow = DB.crewPay && DB.crewPay[thisMonth] && DB.crewPay[thisMonth].rows && DB.crewPay[thisMonth].rows[m.id];
+    if (sheetRow && sheetRow.paid) paid = true;
+    if (!paid) pending += (typeof twSalSheetPay === 'function' && twSalSheetPay(m, thisMonth) != null) ? twSalSheetPay(m, thisMonth) : (Number(m.sal)||0);
   });
   var el;
   el = document.getElementById('sal-total-monthly'); if(el) el.textContent = '₹' + fmt(totalMonthly);
@@ -104,11 +106,11 @@ function processSalary() {
   var month = document.getElementById('sp-month') ? document.getElementById('sp-month').value : new Date().toISOString().slice(0,7);
   if (!month) { uiAlert('Select a month'); return; }
   DB.salaries = DB.salaries || [];
-  var dup = DB.salaries.find(function(s){ return s.crewName===m.name && s.month===month; });
+  var dup = (typeof twSalFor === 'function' ? twSalFor(m, month)[0] : null) || DB.salaries.find(function(s){ return s.crewName===m.name && s.month===month; });
   if (dup) {
     if (!confirm(m.name + ' already has a payment recorded for ' + month + ' (₹' + fmt(dup.net) + '). Record another payment anyway?')) return;
   }
-  DB.salaries.push(meta({ id:uid(), crewIdx:crewIdx, crewName:m.name, vessel:m.vessel, month:month, gross:gross, deductions:ded, net:net, mode:val('sp-mode'), rem:val('salpay-rem'), date:today() }));
+  DB.salaries.push(meta({ id:uid(), crewId:m.id, crewIdx:crewIdx, crewName:m.name, vessel:m.vessel, month:month, gross:gross, deductions:ded, net:net, mode:val('sp-mode'), rem:val('salpay-rem'), date:today() }));
   closeModal('m-salary-pay');
   renderSalary();
   saveDB();
