@@ -1,6 +1,6 @@
 {
-  "version": "9.99.30",
+  "version": "9.99.31",
   "minVersion": "9.98.0",
-  "notes": "Animations: count-up, saved glow, delete slide, tab glide, card lift, anchor refresh, swipe rows.",
+  "notes": "Faster clicks, redesigned forms, top loading bar, lazy photos.",
   "apk": "https://github.com/FARAZPASTA/TUGWATCH/releases/latest"
 }

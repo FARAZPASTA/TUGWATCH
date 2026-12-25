@@ -236,7 +236,6 @@
     + 'body.tw-lf-c .page[data-sec] .data-card{border-top:2px solid color-mix(in srgb,var(--sec) 35%,transparent)}'
     + 'body.tw-lf-c .page[data-sec] thead th{background:color-mix(in srgb,var(--sec) 9%,transparent)}'
     + 'body.tw-lf-c .page[data-sec] .btn-primary{background:var(--sec);border-color:var(--sec)}'
-    + 'body.tw-lf-c :is(.overlay,.modal-overlay)[data-sec] .modal{border-top:5px solid var(--sec)!important}'
     + 'body.tw-lf-c :is(.overlay,.modal-overlay)[data-sec] .modal-title,body.tw-lf-c :is(.overlay,.modal-overlay)[data-sec] .modal h2,body.tw-lf-c :is(.overlay,.modal-overlay)[data-sec] .modal h3{color:color-mix(in srgb,var(--sec) 75%,var(--t1))}'
     + 'body.tw-lf-c :is(.overlay,.modal-overlay)[data-sec] .fl,body.tw-lf-c :is(.overlay,.modal-overlay)[data-sec] .modal label.fl{color:color-mix(in srgb,var(--sec) 60%,var(--t2))!important}'
     + 'body.tw-lf-c :is(.overlay,.modal-overlay)[data-sec] .fi:focus,body.tw-lf-c :is(.overlay,.modal-overlay)[data-sec] .fi:focus-visible{border-color:var(--sec)!important;box-shadow:0 0 0 3px color-mix(in srgb,var(--sec) 20%,transparent)!important;outline:0}'

@@ -125,14 +125,16 @@
      was still there. Now they register here and are run together only when something happened:
      a page opened, a form/window opened or its content changed, data changed, or someone typed. */
   var ENS = [], ensT = null, ensRunning = false, mo = null;
-  function ensRun() {
+  /* 9.99.31: before a page is shown only the quick add-ons run; any that has taken over 12 ms runs just after the page is on screen */
+  function ensRun(light) {
     ensT = null; if (!window.DB) return; ensRunning = true;
-    var T = window.__twEnsT || (window.__twEnsT = {});
-    for (var i = 0; i < ENS.length; i++) { var t0 = performance.now(); try { ENS[i].fn(); } catch (e) { if (!ENS[i].err) { ENS[i].err = 1; console.warn('TWUI · ' + ENS[i].name, e); } } var dt = performance.now() - t0, k = ENS[i].name, r = T[k] || (T[k] = [0, 0, 0]); r[0]++; r[1] += dt; if (dt > r[2]) r[2] = dt; }
+    var T = window.__twEnsT || (window.__twEnsT = {}), late = false;
+    for (var i = 0; i < ENS.length; i++) { if (light === true) { var q = T[ENS[i].name]; if (q && q[0] && (q[1] / q[0] > 6 || q[2] > 12)) { late = true; continue; } } var t0 = performance.now(); try { ENS[i].fn(); } catch (e) { if (!ENS[i].err) { ENS[i].err = 1; console.warn('TWUI · ' + ENS[i].name, e); } } var dt = performance.now() - t0, k = ENS[i].name, r = T[k] || (T[k] = [0, 0, 0]); r[0]++; r[1] += dt; if (dt > r[2]) r[2] = dt; }
     ensRunning = false; if (mo) mo.takeRecords();   /* our own changes do not trigger another round */
+    if (late) (window.requestAnimationFrame || setTimeout)(function () { setTimeout(function () { ensRun(); }, 0); });
   }
   var pageAt = 0, fastN = 0; try { TWBus.on('page', function () { pageAt = Date.now(); fastN = 0; }); } catch (e) {}
-  function ensSoon(ms) { if (ensT) return; if (Date.now() - pageAt < 1500 && fastN < 4 && window.requestAnimationFrame) { fastN++; ensT = -1; requestAnimationFrame(function () { if (ensT === -1) ensRun(); }); return; } ensT = setTimeout(ensRun, ms == null ? 120 : ms); }   /* 9.99.29: just after a page change, finish before the next paint so nothing jumps */
+  function ensSoon(ms) { if (ensT) return; if (Date.now() - pageAt < 1500 && fastN < 2 && window.requestAnimationFrame) { fastN++; ensT = -1; requestAnimationFrame(function () { if (ensT === -1) ensRun(true); }); return; } ensT = setTimeout(ensRun, ms == null ? 120 : ms); }   /* 9.99.29: just after a page change, finish before the next paint so nothing jumps */
   window.TWUI = {
     ensure: function (name, fn) { ENS = ENS.filter(function (x) { return x.name !== name; }); ENS.push({ name: name, fn: fn }); ensSoon(400); },
     now: function () { ensRun(); },
@@ -148,7 +150,7 @@
   }
   if (document.body) startObs(); else document.addEventListener('DOMContentLoaded', startObs);
   ['input', 'change'].forEach(function (ev) { document.addEventListener(ev, function () { ensSoon(200); }, true); });
-  TWBus.on('page', function () { if (ensT && ensT !== -1) { clearTimeout(ensT); } ensT = null; Promise.resolve().then(function () { if (!ensT) ensRun(); }); });   /* 9.99.29: finish the page before it is shown — adding columns/filters after it showed made the page jump */
+  TWBus.on('page', function () { if (ensT && ensT !== -1) { clearTimeout(ensT); } ensT = null; Promise.resolve().then(function () { if (!ensT) ensRun(true); }); });   /* 9.99.29: finish the page before it is shown — adding columns/filters after it showed made the page jump */
   TWBus.on('data', function () { ensSoon(250); });
   setInterval(function () { if (!document.hidden) ensSoon(0); }, 30000);   /* safety net: once every 30 s */
 

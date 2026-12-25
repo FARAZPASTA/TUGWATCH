@@ -30,9 +30,17 @@
   function note(t, what) { t.edits = (Array.isArray(t.edits) ? t.edits : []).concat({ by: who(), at: now(), what: what }).slice(-15); }
 
   /* is this receipt already in the fuel log? (the litres received within 3 days) */
+  /* 9.99.31: the reconciliation was worked out again for every receipt (≈0.9 s on the fuel page); now once, kept until the data changes */
+  var RC = { k: '', m: null };
+  function recon() {
+    var k = (window.__twDataRev || 0) + '|' + (DB.bunkerReceipts || []).length + '|' + Object.keys(DB.hsd || {}).length;
+    if (RC.k === k && RC.m) return RC.m;
+    var m = {}; try { (twBunkerReconData().rows || []).forEach(function (x) { if (x.b && x.b.id != null && !(x.b.id in m)) m[x.b.id] = x; }); } catch (e) {}
+    RC = { k: k, m: m }; return m;
+  }
   function inLog(r) {
     if (r.logAdded) return true;
-    try { var row = (twBunkerReconData().rows || []).filter(function (x) { return x.b && x.b.id === r.id; })[0]; if (row) return row.logOk === true; } catch (e) {}
+    var row = recon()[r.id]; if (row) return row.logOk === true;
     var e = (DB.hsd || {})[r.date + '_' + r.vessel]; return !!(e && (e.trips || []).some(function (t) { return n(t && t.hsd && t.hsd.recv) >= n(r.qty) - 1; }));
   }
   function candidate(r) { return r && r.id && own(r.vessel) && n(r.qty) > 0 && /^\d{4}-\d{2}-\d{2}$/.test(String(r.date || '')) && !inLog(r); }
