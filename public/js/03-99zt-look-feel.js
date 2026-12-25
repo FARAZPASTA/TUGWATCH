@@ -39,6 +39,9 @@
   var stVars = document.createElement('style'); stVars.id = 'tw-lf-vars'; document.head.appendChild(stVars);
   function applyVars() { var t = ':root{' + cssVars() + '}'; if (stVars.textContent !== t) stVars.textContent = t; }
 
+  /* 9.99.29: forms take the colour of the page they were opened from */
+  function tagForms(sec) { if (!sec) { var p = document.querySelector('.page.on'); sec = secOf(p ? p.id.replace(/^p-/, '') : '')[0]; } var O = document.querySelectorAll('.overlay.on:not([data-sec]),.modal-overlay:not([data-sec])'); for (var i = 0; i < O.length; i++) O[i].setAttribute('data-sec', sec); }
+  document.addEventListener('click', function () { setTimeout(function () { try { tagForms(); } catch (e) {} }, 0); setTimeout(function () { try { tagForms(); } catch (e) {} }, 250); }, true);
   function apply() {
     var b = document.body; if (!b) return;
     var c = lf(), color = c.color !== false, anim = c.anim !== false && !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -47,9 +50,12 @@
     applyVars();
     var p = document.querySelector('.page.on'), s = secOf(p ? p.id.replace(/^p-/, '') : '');
     if (p && p.getAttribute('data-sec') !== s[0]) p.setAttribute('data-sec', s[0]);   /* 9.99.27: on the page, not on <body> */
+    tagForms(s[0]);
     if (color) document.querySelectorAll('.nav-item[data-page]:not([data-sec])').forEach(function (n) { n.setAttribute('data-sec', secOf(n.getAttribute('data-page'))[0]); });
     var sig = p ? p.id + '|' + p.getElementsByTagName('tr').length + '|' + p.getElementsByClassName('chip').length + '|' + (window.__twDataRev || 0) : '';
-    if (sig !== apply.sig) { apply.sig = sig; var pp = p; (window.requestIdleCallback || function (f) { return setTimeout(f, 250); })(function () { if (color && pp) status(pp); if (pp) { rel(pp); empty(pp); } }, { timeout: 1200 }); }
+    if (sig !== apply.sig) { var fresh = !apply.sig || apply.sig.split('|')[0] !== (p && p.id); apply.sig = sig; var pp = p, job = function () { if (color && pp) status(pp); if (pp) { rel(pp); empty(pp); } };
+      /* 9.99.29: on a page just opened, before it is painted (no jump); later changes when the computer is idle */
+      if (fresh && window.requestAnimationFrame) requestAnimationFrame(job); else (window.requestIdleCallback || function (f) { return setTimeout(f, 250); })(job, { timeout: 1200 }); }
     chip(); badges();
     var pid = p ? p.id : ''; if (window.CU && (pid !== apply.pid || Date.now() - (apply.bt || 0) > 30000)) { apply.pid = pid; apply.bt = Date.now(); bottomBar(); }
   }
@@ -220,7 +226,7 @@
 
   /* ═════════ styles ═════════ */
   var st = document.createElement('style'); st.id = 'tw-lf-css';
-  var secCss = SEC.map(function (s) { return 'body.tw-lf-c .page[data-sec="' + s[0] + '"]{--sec:var(--sec-' + s[0] + ')}body.tw-lf-c .nav-item[data-sec="' + s[0] + '"]{--nsec:var(--sec-' + s[0] + ')}'; }).join('');
+  var secCss = SEC.map(function (s) { return 'body.tw-lf-c .page[data-sec="' + s[0] + '"],body.tw-lf-c .overlay[data-sec="' + s[0] + '"],body.tw-lf-c .modal-overlay[data-sec="' + s[0] + '"]{--sec:var(--sec-' + s[0] + ')}body.tw-lf-c .nav-item[data-sec="' + s[0] + '"]{--nsec:var(--sec-' + s[0] + ')}'; }).join('');
   st.textContent = secCss
     /* section colour on sidebar, page title, cards */
     + 'body.tw-lf-c .nav-item[data-sec]{border-left:3px solid transparent}body.tw-lf-c .nav-item[data-sec] svg,body.tw-lf-c .nav-item[data-sec] .ni-ic{color:var(--nsec)}'
@@ -230,6 +236,14 @@
     + 'body.tw-lf-c .page[data-sec] .data-card{border-top:2px solid color-mix(in srgb,var(--sec) 35%,transparent)}'
     + 'body.tw-lf-c .page[data-sec] thead th{background:color-mix(in srgb,var(--sec) 9%,transparent)}'
     + 'body.tw-lf-c .page[data-sec] .btn-primary{background:var(--sec);border-color:var(--sec)}'
+    + 'body.tw-lf-c :is(.overlay,.modal-overlay)[data-sec] .modal{border-top:5px solid var(--sec)!important}'
+    + 'body.tw-lf-c :is(.overlay,.modal-overlay)[data-sec] .modal-title,body.tw-lf-c :is(.overlay,.modal-overlay)[data-sec] .modal h2,body.tw-lf-c :is(.overlay,.modal-overlay)[data-sec] .modal h3{color:color-mix(in srgb,var(--sec) 75%,var(--t1))}'
+    + 'body.tw-lf-c :is(.overlay,.modal-overlay)[data-sec] .fl,body.tw-lf-c :is(.overlay,.modal-overlay)[data-sec] .modal label.fl{color:color-mix(in srgb,var(--sec) 60%,var(--t2))!important}'
+    + 'body.tw-lf-c :is(.overlay,.modal-overlay)[data-sec] .fi:focus,body.tw-lf-c :is(.overlay,.modal-overlay)[data-sec] .fi:focus-visible{border-color:var(--sec)!important;box-shadow:0 0 0 3px color-mix(in srgb,var(--sec) 20%,transparent)!important;outline:0}'
+    + 'body.tw-lf-c :is(.overlay,.modal-overlay)[data-sec] .fi{background:color-mix(in srgb,var(--sec) 3%,var(--s1,#fff))}'
+    + 'body.tw-lf-c :is(.overlay,.modal-overlay)[data-sec] input[type=radio],body.tw-lf-c :is(.overlay,.modal-overlay)[data-sec] input[type=checkbox]{accent-color:var(--sec)}'
+    + 'body.tw-lf-c :is(.overlay,.modal-overlay)[data-sec] label:has(>input[type=radio]:checked){border-color:var(--sec)!important;background:color-mix(in srgb,var(--sec) 10%,transparent)!important}'
+    + 'body.tw-lf-c :is(.overlay,.modal-overlay)[data-sec] .btn-primary{background:var(--sec)!important;border-color:var(--sec)!important;color:#fff!important}'
     /* dashboard number cards */
     + 'body.tw-lf-c .kpi.kpi-ok{background:color-mix(in srgb,#16a34a 9%,var(--bg1,#fff))}body.tw-lf-c .kpi.kpi-warn{background:color-mix(in srgb,#d97706 10%,var(--bg1,#fff))}body.tw-lf-c .kpi.kpi-err{background:color-mix(in srgb,#dc2626 9%,var(--bg1,#fff))}body.tw-lf-c .kpi.kpi-accent{background:color-mix(in srgb,var(--accent) 10%,var(--bg1,#fff))}'
     /* status colours */

@@ -420,7 +420,7 @@
     var has = /added by|typed by|entered by|created by|^\s*by\s*$|recorded by/i.test([].map.call(hr.cells, function (c) { return c.textContent; }).join('|').replace(/\|/g, '\n')) || [].some.call(hr.cells, function (c) { return /^(added|typed|entered|created|recorded)?\s*by$/i.test(c.textContent.replace(/[⇅↕▲▼\s]+$/, '').trim()); });
     var B = map.map(function (r) { return r ? byOf(r) : null; }), anyCh = B.some(function (b) { return b && b.c; }), col = !has || anyCh;
     var nh = hr.cells.length, before = nh > 2 ? nh - 1 : nh;   /* the By column goes before the last (actions) column */
-    var put = function (row, el) { var ref = row.cells.length === nh && before < nh ? row.cells[before] : null; row.insertBefore(el, ref); };
+    var put = function (row, el) { var n = row.cells.length, ref = before < nh && n >= 2 ? row.cells[n === nh ? before : n - 1] : null; row.insertBefore(el, ref); };
     if (col) { var th = document.createElement('th'); th.className = 'tw-by'; th.textContent = has ? 'Changed by' : 'By'; put(hr, th); extraH.forEach(function (r) { var x = document.createElement('th'); x.className = 'tw-by'; put(r, x); }); }
     var people = {};
     rows.forEach(function (tr, i) {
@@ -438,7 +438,14 @@
     sel.onchange = function () { var v = sel.value; (window.__twByF = window.__twByF || {})[pid] = v; rows.forEach(function (tr) { var w = tr.getAttribute('data-twby') || ''; tr.style.display = !v || w.split('|').indexOf(v) >= 0 ? '' : 'none'; }); };
     if (mem && P.indexOf(mem) >= 0) { sel.value = mem; sel.onchange(); }
   }
-  function scan() { if (!window.CU || document.hidden) return; var pg = document.querySelector('.page.on'); if (!pg) return; var T = pg.querySelectorAll('table'); for (var i = 0; i < T.length && i < 40; i++) if (!T[i].__twBy) try { enhance(T[i]); } catch (e) { T[i].__twBy = 1; } }
+  /* a page that redraws only its rows leaves the header with the extra column: take it off and add it again */
+  function stale(tb) {
+    var h = tb.tHead && tb.tHead.querySelector('th.tw-by'), b = tb.tBodies[0]; if (!h || !b) return false;
+    for (var i = 0; i < b.rows.length && i < 30; i++) { var r = b.rows[i]; if (r.cells.length > 1 && !r.querySelector('td.tw-by')) return true; }
+    return false;
+  }
+  function reset(tb) { [].forEach.call(tb.querySelectorAll('th.tw-by,td.tw-by'), function (c) { c.remove(); }); var f = (tb.parentElement && tb.parentElement.previousElementSibling && tb.parentElement.previousElementSibling.classList.contains('tw-byf')) ? tb.parentElement.previousElementSibling : (tb.previousElementSibling && tb.previousElementSibling.classList.contains('tw-byf') ? tb.previousElementSibling : null); if (f) f.remove(); tb.__twBy = 0; }
+  function scan() { if (!window.CU || document.hidden) return; var pg = document.querySelector('.page.on'); if (!pg) return; var T = pg.querySelectorAll('table'); for (var i = 0; i < T.length && i < 40; i++) { if (T[i].__twBy && stale(T[i])) reset(T[i]); if (!T[i].__twBy) try { enhance(T[i]); } catch (e) { T[i].__twBy = 1; } } }
   TWUI.ensure('by-filter', scan);
   window.twByScan = scan;
 

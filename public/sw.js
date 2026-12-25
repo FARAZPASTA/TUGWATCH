@@ -6,10 +6,10 @@
    • Cloud files (PDFs/photos) you opened: kept for offline viewing (max 150, 90 days, and given up
      first if the phone runs short of space).
    • Database & sign-in traffic is never touched (Firebase handles its own offline layer). */
-var VERSION = 'tw-v9.99.28';
+var VERSION = 'tw-v9.99.30';
 var APP_CACHE = VERSION + '-app';
 var FILE_CACHE = 'tw-files-v2';
-var PRECACHE = ['./', './index.html', './manifest.json', './css/tugwatch.css', './js/app-core.min.js?v=9.99.28', './js/app-main.min.js?v=9.99.28', './vendor/minisearch.min.js'];
+var PRECACHE = ['./', './index.html', './manifest.json', './css/tugwatch.css', './js/app-core.min.js?v=9.99.30', './js/app-main.min.js?v=9.99.30', './vendor/minisearch.min.js'];
 
 importScripts('./workbox/workbox-sw.js');
 workbox.setConfig({ modulePathPrefix: './workbox/', debug: false });

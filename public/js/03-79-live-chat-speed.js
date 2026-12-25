@@ -77,14 +77,16 @@
   }
   document.addEventListener('visibilitychange', function () {
     if (document.hidden) { hiddenAt = Date.now(); return; }
-    if (hiddenAt && Date.now() - hiddenAt > 60000 && (offSince || window.__twKeeperLive === false || Date.now() - hiddenAt > 600000)) kick('back after ' + Math.round((Date.now() - hiddenAt) / 60000) + ' min');
+    /* 9.99.29: the live link mends itself; pulling it down and up re-downloaded every list and froze the app for seconds on coming back.
+       Now: only if it is really cut (checked 6 s after coming back). */
+    if (hiddenAt && Date.now() - hiddenAt > 60000) { var away = Math.round((Date.now() - hiddenAt) / 60000); setTimeout(function () { if (!document.hidden && (offSince && Date.now() - offSince > 5000 || window.__twKeeperLive === false)) kick('back after ' + away + ' min'); }, 6000); }
     hiddenAt = 0;
   });
   window.addEventListener('online', function () { kick('internet back'); });
   window.addEventListener('pageshow', function (e) { if (e.persisted) kick('page restored'); });
   /* sleep detector: if the 20 s timer fires much later than it should, the computer slept */
   var tick = Date.now();
-  setInterval(function () { var now = Date.now(); if (now - tick > 300000) kick('woke from sleep'); tick = now; }, 20000);
+  setInterval(function () { var now = Date.now(); if (now - tick > 300000) setTimeout(function () { if (offSince || window.__twKeeperLive === false) kick('woke from sleep'); }, 8000); tick = now; }, 20000);
   /* watchdog: online but not connected to the cloud for 45 s → reconnect */
   var offSince = 0, watching = false;
   setInterval(function () {

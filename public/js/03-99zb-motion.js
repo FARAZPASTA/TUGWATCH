@@ -120,7 +120,7 @@
 
   /* ═════════════ A6 pull down to refresh ═════════════ */
   var PR = null, ind = null;
-  function indicator() { if (!ind) { ind = document.createElement('div'); ind.id = 'tw-ptr'; ind.innerHTML = '<span>↓</span>'; document.body.appendChild(ind); } return ind; }
+  function indicator() { if (!ind) { ind = document.createElement('div'); ind.id = 'tw-ptr'; ind.innerHTML = '<span>⚓</span>'; document.body.appendChild(ind); } return ind; }
   document.addEventListener('touchstart', function (e) {
     PR = null; if (off() || !touchDev() || e.touches.length !== 1 || topOv() || document.querySelector('#tw-chat-panel.on,#tw-up,#sidebar.mob-open')) return;
     if (e.target.closest && e.target.closest(NOSW + ',.modal')) return;
@@ -136,10 +136,10 @@
   document.addEventListener('touchend', function () {
     if (!PR) return; var p = PR; PR = null; if (p.lock !== 'y' || !ind) return;
     if (p.d < 70) { ind.className = ''; ind.style.transform = ''; return; }
-    ind.className = 'show spin'; ind.style.transform = 'translate(-50%,24px)'; ind.firstChild.textContent = '⟳'; ind.firstChild.style.transform = '';
+    ind.className = 'show spin'; ind.style.transform = 'translate(-50%,24px)'; ind.firstChild.textContent = '⚓'; ind.firstChild.style.transform = '';
     var done = function () {
       try { var pg = document.querySelector('.page.on'), id = pg && pg.id.replace(/^p-/, ''), fn = id && typeof PAGE_HOOKS !== 'undefined' && PAGE_HOOKS[id]; if (fn) { fn = typeof fn === 'function' ? fn : window[fn]; if (typeof fn === 'function') fn(); } } catch (e) {}
-      ind.firstChild.textContent = '✓'; ind.className = 'show ok'; setTimeout(function () { ind.className = ''; ind.style.transform = ''; ind.firstChild.textContent = '↓'; }, 700);
+      ind.firstChild.textContent = '✓'; ind.className = 'show ok'; setTimeout(function () { ind.className = ''; ind.style.transform = ''; ind.firstChild.textContent = '⚓'; }, 700);
     };
     var fin = false, once = function () { if (fin) return; fin = true; done(); };
     try { if (typeof loadFromFirebase === 'function') loadFromFirebase(once); else if (window.TWSync && TWSync.syncNow) Promise.resolve(TWSync.syncNow([])).then(once, once); else once(); } catch (e) { once(); }

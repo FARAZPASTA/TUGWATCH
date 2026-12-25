@@ -175,7 +175,16 @@
 
   /* ═════════ ↩️ undo after delete ═════════ */
   var SNAP = null, skip = 0, lastAct = 0;
-  ['pointerdown', 'keydown'].forEach(function (t) { document.addEventListener(t, function () { lastAct = Date.now(); }, true); });
+  /* 9.99.29: only after a real delete — a tap on a delete/remove button or a 'Yes, delete' answer — never after login, sync or tidy-ups */
+  var cuAt = 0, cuWas = null;
+  document.addEventListener('pointerdown', function (e) {
+    var b = e.target && e.target.closest && e.target.closest('button,a,[onclick],.btn');
+    if (!b) return;
+    var t = (b.textContent || '') + ' ' + (b.title || '') + ' ' + (b.getAttribute('onclick') || '') + ' ' + (b.className || '') + ' ' + [].map.call(b.attributes, function (a) { return a.name; }).join(' ');
+    if (/🗑|delete|remove|\bdel\b|-del\b|btn-danger|discard|trash/i.test(t)) lastAct = Date.now();
+  }, true);
+  (function wrapConfirm() { var c = window.confirm; if (!c || c.__undo) return; var w = function () { var r = c.apply(window, arguments); if (r && /delet|remov|bin|discard/i.test(String(arguments[0] || ''))) lastAct = Date.now(); return r; }; w.__undo = 1; window.confirm = w; })();
+  setInterval(function () { var u = window.CU ? (CU.username || CU.name || CU.id || 1) : null; if (u !== cuWas) { cuWas = u; cuAt = Date.now(); SNAP = null; } }, 500);
   function colsNow() { var c = []; if (!window.DB) return c; for (var k in DB) { var a = DB[k]; if (Array.isArray(a) && a.length && a[0] && typeof a[0] === 'object' && 'id' in a[0]) c.push(k); } return c; }
   function snapCol(k) { var m = {}; (DB[k] || []).forEach(function (r, i) { if (r && r.id != null) m[r.id] = [r, i]; }); return m; }
   function snapAll() { SNAP = {}; colsNow().forEach(function (k) { SNAP[k] = snapCol(k); }); }
@@ -192,7 +201,7 @@
     /* admins already get the Recycle-bin undo bar for these: don't show two */
     try { var rd = {}, now0 = Date.now(); (DB.recentDeletions || []).slice(0, 60).forEach(function (t) { if (t && t.item && now0 - new Date(t.deletedAt).getTime() < 15000) rd[t.col + '|' + t.item.id] = 1; }); gone = gone.filter(function (g) { return !rd[g.col + '|' + g.id]; }); } catch (e) {}
     /* only deletes the person just did (a tap or key in the last 4 s), not tidy-up jobs */
-    if (gone.length && gone.length <= 50 && opt().undo !== false && Date.now() - lastAct < 4000) offer(gone);
+    if (gone.length && gone.length <= 50 && opt().undo !== false && Date.now() - lastAct < 6000 && Date.now() - cuAt > 20000 && performance.now() > 30000) offer(gone);
   }
   function label(g) { var r = g.rec; return r.name || r.title || r.item || r.no || r.ndcNo || r.adviceNo || r.desc || r.what || r.crewName || r.type || 'record'; }
   function offer(G) {

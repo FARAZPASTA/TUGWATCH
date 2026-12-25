@@ -1,6 +1,6 @@
 {
-  "version": "9.99.28",
+  "version": "9.99.30",
   "minVersion": "9.98.0",
-  "notes": "Workbox offline helper, MiniSearch, long lists.",
+  "notes": "Animations: count-up, saved glow, delete slide, tab glide, card lift, anchor refresh, swipe rows.",
   "apk": "https://github.com/FARAZPASTA/TUGWATCH/releases/latest"
 }
