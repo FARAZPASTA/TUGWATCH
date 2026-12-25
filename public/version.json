@@ -1,6 +1,6 @@
 {
-  "version": "9.99.25",
+  "version": "9.99.26",
   "minVersion": "9.98.0",
-  "notes": "Top bar fits any screen.",
+  "notes": "Top bar no longer jumps.",
   "apk": "https://github.com/FARAZPASTA/TUGWATCH/releases/latest"
 }

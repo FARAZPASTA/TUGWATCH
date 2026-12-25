@@ -228,6 +228,7 @@
 
   /* ═════════ 📰 what changed ═════════ */
   var NEWS = {
+    '9.99.26': ['📐 Top bar no longer jumps: the Approvals button was being redrawn every 3 seconds, briefly showing its full name and pushing the search and tide boxes sideways.'],
     '9.99.25': ['📐 The top bar now measures the space it really has (any screen, browser or zoom) and tidies itself: long buttons become icons first, then the tide box hides, then search becomes a 🔍 button — nothing is cut off.'],
     '9.99.24': ['💵 Salary page, Crew Pay sheet and the salary list now share one record of payments: ticking Paid in Crew Pay shows in Salary, and a payment made in Salary shows as paid in Crew Pay.', '🧮 Bulk pay and the salary list use the Crew Pay amount (days on board, extra, deduction) when the month is saved.', '🏖 Unpaid leave (LWOP / LOP) comes off the days on board by itself.', '🏦 Bank details read the same way everywhere (the salary list used to show [object Object]).', '🔗 Payments are matched to the right person even after the crew list changes.'],
     '9.99.23': ['💵 Monthly salary sheet (Crew Pay): crew grouped boat by boat with totals and each person’s bank details; tick Paid; Excel has all boats, one sheet per boat and a bank transfer list.', '🔒 A saved month keeps the salary it was saved with — a later raise no longer changes past months.', '🚫 Deleted logins can no longer come back from an old device.', '✉ The daily certificate digest is made once a day for the company, not once per computer.', '☀️ My day redesigned as tiles.'],

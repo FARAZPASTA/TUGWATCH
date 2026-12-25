@@ -269,7 +269,7 @@ function twRenderApprovals() {
 }
 function twReqBadge() {
   var n = twReqList().filter(function (x) { return x.status === 'Pending'; }).length;
-  var b = document.getElementById('tw-ap-btn'); if (b) { b.innerHTML = '✅ Approvals' + (n ? ' <span class="tw-unread">' + n + '</span>' : ''); }
+  var b = document.getElementById('tw-ap-btn'); if (b) { var h = '✅<span class="tw-tbl"> Approvals</span>' + (n ? ' <span class="tw-unread">' + n + '</span>' : ''); if (b.__h !== h) { b.__h = h; b.innerHTML = h; } if (!b.title) b.title = 'Approvals'; }   /* 9.99.26: label already wrapped, and only redrawn when it changed (it was redrawn every 3 s, making the top bar jump) */
   var nav = document.querySelector('.nav-item[data-page="approvals"]'); if (nav) { var s = nav.querySelector('.tw-unread'); if (!s) { s = document.createElement('span'); s.className = 'tw-unread'; s.style.marginLeft = 'auto'; nav.appendChild(s); } s.textContent = n; s.style.display = n ? '' : 'none'; }
 }
 window.twRenderApprovals = twRenderApprovals;
