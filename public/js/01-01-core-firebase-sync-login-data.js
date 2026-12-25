@@ -1267,6 +1267,8 @@ var TWSync = (function () {
   var shadow = {};            // col -> { t:'a'|'o'|'v', h: {key:hash} | hash }
   var shadowLoaded = false;
   var tombs = {};             // col -> { encKey: ts }
+  var tombsLoaded = false, tombsAsked = Date.now();   /* 9.99.23: first-time merges wait (up to 8 s) for the list of deletions */
+  function flushQueued() { if (!shadowLoaded) return; var q = queuedIncoming; queuedIncoming = {}; Object.keys(q).forEach(function (c) { applyIncoming(c, q[c].v); }); }
   var queuedIncoming = {};    // incoming values that arrived before shadow loaded
   var running = false, pending = false, timer = null, retryTimer = null;
   var stuck = {}, okRuns = {}, failStreak = 0, failingSince = 0, tooLarge = {}, tooLargeSig = {}; // v9.9.2: loop breaker + calm retry
@@ -1472,7 +1474,7 @@ var TWSync = (function () {
   /* ── apply a cloud value to local DB (never loses pending local edits) ── */
   function applyIncoming(col, cloudVal) {
     if (!col || NEVER_SYNC[col]) { if (NEVER_SYNC[col]) { try { delete DB[col]; } catch (e) {} } return; }
-    if (!shadowLoaded) { queuedIncoming[col] = { v: cloudVal }; return; }
+    if (!shadowLoaded || (!tombsLoaded && !shadow[col] && Date.now() - tombsAsked < 8000)) { queuedIncoming[col] = { v: cloudVal }; if (shadowLoaded) setTimeout(flushQueued, 600); return; }
     var kind = kindFor(col, DB[col], cloudVal);
     var hadPending = false;
     if (kind === 'a') {
@@ -1483,13 +1485,19 @@ var TWSync = (function () {
         var result = cloudArr.slice(), pos = {};
         cIdx.keys.forEach(function (k, i) { pos[k] = i; });
         var colTombs = tombs[col] || {};
-        var allowLocal = !(ACCOUNT_COLS[col] && !isPrivileged());
+        var allowLocal = !ACCOUNT_COLS[col];   /* 9.99.23: logins come only from the cloud — a deleted user can't come back from an old device */
+        var setAside = [], oldCut = Date.now() - 21 * 864e5;
         lIdx.keys.forEach(function (k) {
           if (k in cIdx.map) {
             if (allowLocal && lIdx.h[k] !== cIdx.h[k] && tsOf(lIdx.map[k]) > tsOf(cIdx.map[k])) { result[pos[k]] = lIdx.map[k]; hadPending = true; }
-          } else if (allowLocal && !colTombs[encKey(k)]) { result.push(lIdx.map[k]); hadPending = true; }
+          } else if (allowLocal && !colTombs[encKey(k)]) {
+            /* 9.99.23: a record only this device has, last changed over 3 weeks ago, was almost surely deleted elsewhere — keep it aside for the Master instead of bringing it back */
+            var lt = tsOf(lIdx.map[k]);
+            if (lt && lt < oldCut) setAside.push(lIdx.map[k]); else { result.push(lIdx.map[k]); hadPending = true; }
+          } else if (!allowLocal && !(k in cIdx.map)) setAside.push(lIdx.map[k]);
         });
         DB[col] = result;
+        if (setAside.length) { try { var SA = JSON.parse(localStorage.getItem('tw_set_aside') || '{}'); SA[col] = (SA[col] || []).concat(setAside).slice(-200); localStorage.setItem('tw_set_aside', JSON.stringify(SA)); console.warn('TugWatch: ' + setAside.length + ' old record(s) in ' + col + ' were only on this device — kept aside, not brought back'); } catch (e) {} }
         shadow[col] = { t: 'a', h: cIdx.h };
         baseFromIndex(col, cIdx);
       } else {
@@ -1796,7 +1804,7 @@ var TWSync = (function () {
             if (connected) setIndicator('ok'); else window.__twOffT = setTimeout(function () { if (!connected) setIndicator('offline'); }, 10000);
             if (connected) schedule(200);
           });
-          FB_DB.ref(META_ROOT + '/tombstones').once('value').then(function (s) { tombs = s.val() || {}; }).catch(function () {});
+          tombsAsked = Date.now(); FB_DB.ref(META_ROOT + '/tombstones').once('value').then(function (s) { tombs = s.val() || {}; tombsLoaded = true; flushQueued(); }).catch(function () { tombsLoaded = true; flushQueued(); });
         }
       } catch (e) { console.warn('TWSync init:', e); }
     });
@@ -1905,6 +1913,9 @@ function checkAndSendCertificateEmailAlerts() {
     }
   });
 
+  /* 9.99.23: once a day for the whole company (it was once per device, so every admin's computer added its own copy) */
+  if (!window.CU || (CU.role !== 'master' && CU.role !== 'admin')) return;
+  if ((DB.notifications || []).some(function (n) { return n && n.date === todayStr && /Certificate Expiry Alert Digest/.test(n.title || ''); })) { localStorage.setItem('tw_last_email_alert_date', todayStr); return; }
   if (expiring.length > 0) {
     localStorage.setItem('tw_last_email_alert_date', todayStr);
     var bodyText = 'TugWatch Expiry Alert (' + todayStr + '):\n\n' + expiring.map(function(x) {

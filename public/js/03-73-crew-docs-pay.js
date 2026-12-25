@@ -132,10 +132,10 @@
     var mon = new Date(ym + '-01T00:00:00').toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
     var people = crew().filter(function (m) { return autoDays(m, ym) > 0 || (sh && sh.rows && sh.rows[m.id]); });
     var rowsData = people.map(function (m) {
-      var s = (sh && sh.rows && sh.rows[m.id]) || {}, d = s.days != null ? s.days : autoDays(m, ym), base = +m.sal || 0;
-      var calc = days ? Math.round(base / days * d) : 0, add = +s.add || 0, ded = +s.ded || 0, pay = s.pay != null && s.payEdited ? +s.pay : calc + add - ded;
-      return { m: m, s: s, d: d, base: base, calc: calc, add: add, ded: ded, pay: pay };
-    });
+      var s = (sh && sh.rows && sh.rows[m.id]) || {}, d = s.days != null ? s.days : autoDays(m, ym), base = s.salary != null && s.salary !== '' ? +s.salary : (+m.sal || 0);   /* 9.99.23: a saved month keeps the salary it was saved with */
+      var calc = days ? Math.round(base / days * d) : 0, add = +s.add || 0, ded = +s.ded || 0, pay = s.pay != null && (s.payEdited || s.paid) ? +s.pay : calc + add - ded;
+      return { m: m, s: s, d: d, base: base, calc: calc, add: add, ded: ded, pay: pay, vn: (typeof vname === 'function' ? vname(m.vessel) : '') || 'No boat' };
+    }).sort(function (a, b) { return String(a.vn).localeCompare(String(b.vn)) || String(a.m.name).localeCompare(String(b.m.name)); });
     var tot = rowsData.reduce(function (a, r) { return a + r.pay; }, 0), paid = rowsData.filter(function (r) { return r.s.paid; }).length;
     var inp = function (cls, v, w, dis) { return '<input class="fi ' + cls + '" type="number" step="any" value="' + (v === '' || v == null ? '' : v) + '" style="width:' + w + 'px;text-align:right" ' + (dis ? 'disabled' : '') + '>'; };
     host.innerHTML = head
@@ -145,8 +145,13 @@
       + (sal ? '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-bottom:10px"><div class="data-card" style="padding:10px 12px"><div style="font-size:11px;color:var(--t3)">Crew</div><div style="font-size:18px;font-weight:800">' + rowsData.length + '</div></div><div class="data-card" style="padding:10px 12px"><div style="font-size:11px;color:var(--t3)">To be paid</div><div style="font-size:18px;font-weight:800">' + rs(tot) + '</div></div><div class="data-card" style="padding:10px 12px"><div style="font-size:11px;color:var(--t3)">Paid</div><div style="font-size:18px;font-weight:800">' + paid + ' / ' + rowsData.length + '</div></div></div>' : '')
       + (rowsData.length ? '<div class="data-card" style="overflow:auto"><table id="tw-cp-t" style="width:100%;border-collapse:collapse;font-size:13px"><tr style="color:var(--t3);font-size:10.5px;text-transform:uppercase"><th style="text-align:left;padding:7px">Crew</th><th style="text-align:right;padding:7px">Days on board</th>'
         + (sal ? '<th style="text-align:right;padding:7px">Monthly salary</th><th style="text-align:right;padding:7px">Worked out</th><th style="text-align:right;padding:7px">+ Extra</th><th style="text-align:right;padding:7px">− Deduction</th><th style="text-align:right;padding:7px">To be paid</th><th style="padding:7px">Paid</th>' : '') + '<th style="text-align:left;padding:7px">Remarks</th></tr>'
-        + rowsData.map(function (r) {
-            return '<tr data-id="' + E(r.m.id) + '" style="border-top:1px solid var(--b1)"><td style="padding:7px"><b>' + E(r.m.name) + '</b><div style="font-size:11px;color:var(--t3)">' + E([r.m.role, typeof vname === 'function' ? vname(r.m.vessel) : ''].filter(Boolean).join(' · ')) + '</div></td>'
+        + rowsData.map(function (r, i) {
+            var hdr = '';
+            if (!i || rowsData[i - 1].vn !== r.vn) { var G = rowsData.filter(function (x) { return x.vn === r.vn; }), gt = G.reduce(function (a, x) { return a + x.pay; }, 0), gp = G.filter(function (x) { return x.s.paid; }).length;
+              hdr = '<tr class="cp-vh"><td colspan="' + (sal ? 9 : 3) + '" style="padding:9px 7px 5px;font-weight:800;color:var(--accent);border-top:2px solid var(--b2)">🚢 ' + E(r.vn) + ' <span style="font-weight:600;color:var(--t3);font-size:12px">· ' + G.length + ' crew' + (sal ? ' · ' + rs(gt) + ' · ' + gp + ' of ' + G.length + ' paid' : '') + '</span></td></tr>'; }
+            var bk = r.m.bank || {}, bank = sal && boss() ? '<div style="font-size:11px;color:' + (bk.acc ? 'var(--t2,#475569)' : '#b45309') + '">🏦 ' + (bk.acc ? E([bk.bank, 'A/c ' + bk.acc, bk.ifsc && 'IFSC ' + bk.ifsc].filter(Boolean).join(' · ')) : 'no bank details') + '</div>' : '';
+            var was = sal && r.s.salary != null && r.s.salary !== '' && +r.s.salary !== (+r.m.sal || 0) ? '<div style="font-size:10.5px;color:#b45309">salary now ' + rs(+r.m.sal || 0) + '</div>' : '';
+            return hdr + '<tr data-id="' + E(r.m.id) + '" data-base="' + r.base + '" style="border-top:1px solid var(--b1)"><td style="padding:7px"><b>' + E(r.m.name) + '</b><div style="font-size:11px;color:var(--t3)">' + E(r.m.role || '') + '</div>' + bank + was + '</td>'
               + '<td style="padding:7px;text-align:right">' + inp('cp-d', r.d, 70, !canE) + '<div style="font-size:10.5px;color:var(--t3)">of ' + days + '</div></td>'
               + (sal ? '<td style="padding:7px;text-align:right">' + rs(r.base) + '</td><td style="padding:7px;text-align:right" class="cp-calc">' + rs(r.calc) + '</td><td style="padding:7px;text-align:right">' + inp('cp-add', r.add || '', 80, !canE) + '</td><td style="padding:7px;text-align:right">' + inp('cp-ded', r.ded || '', 80, !canE) + '</td>'
                 + '<td style="padding:7px;text-align:right">' + inp('cp-pay', r.pay, 100, !canE) + '</td><td style="padding:7px;text-align:center"><input type="checkbox" class="cp-paid" ' + (r.s.paid ? 'checked' : '') + ' ' + (canE ? '' : 'disabled') + '><div style="font-size:10px;color:var(--t3)">' + (r.s.paidOn ? fd(r.s.paidOn) : '') + '</div></td>' : '')
@@ -156,7 +161,7 @@
     var t = $i('tw-cp-t'); if (t && sal) t.addEventListener('input', function (e) {
       var tr = e.target.closest('tr[data-id]'); if (!tr) return; var m = byId(tr.getAttribute('data-id')); if (!m) return;
       var g = function (c) { var x = tr.querySelector('.' + c); return x ? +x.value || 0 : 0; };
-      var calc = days ? Math.round((+m.sal || 0) / days * g('cp-d')) : 0; tr.querySelector('.cp-calc').textContent = rs(calc);
+      var calc = days ? Math.round((+tr.getAttribute('data-base') || +m.sal || 0) / days * g('cp-d')) : 0; tr.querySelector('.cp-calc').textContent = rs(calc);
       if (!e.target.classList.contains('cp-pay')) { tr.querySelector('.cp-pay').value = calc + g('cp-add') - g('cp-ded'); tr.removeAttribute('data-ed'); } else tr.setAttribute('data-ed', '1');
     });
   };
@@ -166,7 +171,7 @@
     [].forEach.call(t.querySelectorAll('tr[data-id]'), function (tr) {
       var id = tr.getAttribute('data-id'), m = byId(id), prev = (old.rows || {})[id] || {}, g = function (c) { var x = tr.querySelector('.' + c); return x ? x.value : null; };
       var r = { days: +g('cp-d') || 0, rem: g('cp-rem') || '' };
-      if (salaryOk()) { var paidBox = tr.querySelector('.cp-paid'); r.add = +g('cp-add') || 0; r.ded = +g('cp-ded') || 0; r.pay = +g('cp-pay') || 0; r.payEdited = tr.getAttribute('data-ed') === '1' || !!prev.payEdited; r.salary = m ? +m.sal || 0 : 0; r.paid = !!(paidBox && paidBox.checked); r.paidOn = r.paid ? (prev.paidOn || todayS()) : ''; }
+      if (salaryOk()) { var paidBox = tr.querySelector('.cp-paid'); r.add = +g('cp-add') || 0; r.ded = +g('cp-ded') || 0; r.pay = +g('cp-pay') || 0; r.payEdited = tr.getAttribute('data-ed') === '1' || !!prev.payEdited; r.salary = +tr.getAttribute('data-base') || (m ? +m.sal || 0 : 0); r.paid = !!(paidBox && paidBox.checked); r.paidOn = r.paid ? (prev.paidOn || todayS()) : ''; }
       else Object.keys(prev).forEach(function (k) { if (k !== 'days' && k !== 'rem') r[k] = prev[k]; });
       rows[id] = r;
     });
@@ -178,10 +183,21 @@
   window.twCPExcel = function () {
     if (!salaryOk()) return; if (typeof XLSX === 'undefined') { uiAlert('Excel tool not loaded yet'); return; }
     var t = $i('tw-cp-t'); if (!t) return; var ym = ST.ym, days = dim(ym);
-    var rows = [['Crew attendance & pay — ' + ym], [], ['Name', 'Rank', 'Vessel', 'Days on board', 'Days in month', 'Monthly salary', 'Worked out', 'Extra', 'Deduction', 'To be paid', 'Paid', 'Paid on', 'Remarks']];
-    var sh = sheet(ym) || { rows: {} };
-    [].forEach.call(t.querySelectorAll('tr[data-id]'), function (tr) { var m = byId(tr.getAttribute('data-id')) || {}, s = sh.rows[m.id] || {}, g = function (c) { var x = tr.querySelector('.' + c); return x ? x.value : ''; }; var d = +g('cp-d') || 0; rows.push([m.name, m.role || '', typeof vname === 'function' ? vname(m.vessel) : '', d, days, +m.sal || 0, days ? Math.round((+m.sal || 0) / days * d) : 0, +g('cp-add') || 0, +g('cp-ded') || 0, +g('cp-pay') || 0, (tr.querySelector('.cp-paid') || {}).checked ? 'Yes' : 'No', s.paidOn || '', g('cp-rem')]); });
-    var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), ym); XLSX.writeFile(wb, 'TugWatch_Crew_Pay_' + ym + '.xlsx');
+    /* 9.99.23: vessel-wise, with each person's bank details; one sheet for all boats, one per boat, and a bank transfer list */
+    var sh = sheet(ym) || { rows: {} }, B = boss(), mon = new Date(ym + '-01T00:00:00').toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
+    var H = ['Name', 'Rank', 'Days on board', 'Days in month', 'Monthly salary', 'Worked out', 'Extra', 'Deduction', 'To be paid', 'Paid', 'Paid on'].concat(B ? ['Bank', 'Account no.', 'IFSC', 'Account holder'] : []).concat(['Remarks']);
+    var list = [].map.call(t.querySelectorAll('tr[data-id]'), function (tr) {
+      var m = byId(tr.getAttribute('data-id')) || {}, s = sh.rows[m.id] || {}, g = function (c) { var x = tr.querySelector('.' + c); return x ? x.value : ''; }, d = +g('cp-d') || 0, base = +tr.getAttribute('data-base') || +m.sal || 0, bk = m.bank || {};
+      return { v: (typeof vname === 'function' ? vname(m.vessel) : '') || 'No boat', row: [m.name, m.role || '', d, days, base, days ? Math.round(base / days * d) : 0, +g('cp-add') || 0, +g('cp-ded') || 0, +g('cp-pay') || 0, (tr.querySelector('.cp-paid') || {}).checked ? 'Yes' : 'No', s.paidOn || ''].concat(B ? [bk.bank || '', bk.acc ? String(bk.acc) : '', bk.ifsc || '', bk.holder || bk.name || m.name] : []).concat([g('cp-rem')]), m: m, pay: +g('cp-pay') || 0, paid: (tr.querySelector('.cp-paid') || {}).checked };
+    });
+    var boats = []; list.forEach(function (x) { if (boats.indexOf(x.v) < 0) boats.push(x.v); }); boats.sort();
+    var all = [['Monthly salary — ' + mon + ' — vessel-wise'], []], grand = 0;
+    boats.forEach(function (b) { var L2 = list.filter(function (x) { return x.v === b; }), st = L2.reduce(function (a, x) { return a + x.pay; }, 0); grand += st; all.push(['🚢 ' + b + ' — ' + L2.length + ' crew']); all.push(H); L2.forEach(function (x) { all.push(x.row); }); var tot = H.map(function () { return ''; }); tot[0] = 'Total ' + b; tot[8] = st; all.push(tot); all.push([]); });
+    all.push(['GRAND TOTAL', '', '', '', '', '', '', '', grand]);
+    var wb = XLSX.utils.book_new(), ws = XLSX.utils.aoa_to_sheet(all); ws['!cols'] = H.map(function (h, k) { return { wch: k === 0 ? 24 : /Account|Bank|holder|Remarks/.test(h) ? 20 : 12 }; }); XLSX.utils.book_append_sheet(wb, ws, 'All boats');
+    boats.forEach(function (b) { var L2 = list.filter(function (x) { return x.v === b; }); var a = [[b + ' — salary ' + mon], [], H].concat(L2.map(function (x) { return x.row; })); var tot = H.map(function () { return ''; }); tot[0] = 'Total'; tot[8] = L2.reduce(function (z, x) { return z + x.pay; }, 0); a.push(tot); var w = XLSX.utils.aoa_to_sheet(a); w['!cols'] = ws['!cols']; XLSX.utils.book_append_sheet(wb, w, String(b).replace(/[\\/?*\[\]:]/g, ' ').slice(0, 31) || 'Boat'); });
+    if (B) { var bt = [['Bank transfer list — not yet paid — ' + mon], [], ['Name', 'Vessel', 'Bank', 'Account no.', 'IFSC', 'Account holder', 'Amount']]; list.filter(function (x) { return !x.paid && x.pay > 0; }).forEach(function (x) { var bk = x.m.bank || {}; bt.push([x.m.name, x.v, bk.bank || '', bk.acc ? String(bk.acc) : 'MISSING', bk.ifsc || '', bk.holder || bk.name || x.m.name, x.pay]); }); var w2 = XLSX.utils.aoa_to_sheet(bt); w2['!cols'] = [{ wch: 24 }, { wch: 16 }, { wch: 18 }, { wch: 20 }, { wch: 14 }, { wch: 22 }, { wch: 12 }]; XLSX.utils.book_append_sheet(wb, w2, 'Bank transfer list'); }
+    XLSX.writeFile(wb, 'TugWatch_Salary_' + ym + '_vessel-wise.xlsx');
     try { audit('Exported crew pay Excel ' + ym, 'var(--accent)'); } catch (e) {}
   };
 

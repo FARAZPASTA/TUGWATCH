@@ -1,6 +1,6 @@
 {
-  "version": "9.99.22",
+  "version": "9.99.23",
   "minVersion": "9.98.0",
-  "notes": "One search box, tidy top bar.",
+  "notes": "Boat-wise salary sheet, stable salary amounts, deleted users stay deleted, one daily digest, My day tiles.",
   "apk": "https://github.com/FARAZPASTA/TUGWATCH/releases/latest"
 }

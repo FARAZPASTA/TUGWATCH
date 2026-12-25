@@ -145,7 +145,7 @@
   /* buttons: Master controls, Salary page, Expenses page */
   try { TWUI.ensure('tw-daycost-btns', function () {
     if (!isA()) return;
-    [['p-salary'], ['p-expenses']].forEach(function (x) { var p = $i(x[0]); if (!p || !p.classList.contains('on') || p.querySelector('.tw-dc-b')) return; var h = p.querySelector('.page-hdr'); if (h) h.insertAdjacentHTML('beforeend', '<button class="btn btn-outline btn-sm tw-dc-b" onclick="twDayCostOpen(null,null,\'' + (x[0] === 'p-salary' ? 'crew' : 'boats') + '\')">📊 Cost per day</button>'); });
+    [['p-salary'], ['p-expenses']].forEach(function (x) { var p = $i(x[0]); if (!p || !p.classList.contains('on') || p.querySelector('.tw-dc-b')) return; var h = p.querySelector('.page-hdr'); if (h) h.insertAdjacentHTML('beforeend', (x[0] === 'p-salary' ? '<button class="btn btn-outline btn-sm" onclick="go(\'crew-pay\')">🗓 Monthly salary sheet (boat-wise, bank details)</button>' : '') + '<button class="btn btn-outline btn-sm tw-dc-b" onclick="twDayCostOpen(null,null,\'' + (x[0] === 'p-salary' ? 'crew' : 'boats') + '\')">📊 Cost per day</button>'); });
     var l = document.querySelector('#p-master-controls .tw-mc-links'); if (l && !l.querySelector('.tw-dc-m')) l.insertAdjacentHTML('afterbegin', '<button class="tw-mc-l tw-dc-m" onclick="twDayCostOpen()"><span>📊</span>Cost per day</button>');
   }); } catch (e) {}
 })();
