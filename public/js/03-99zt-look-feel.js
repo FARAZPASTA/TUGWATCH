@@ -241,7 +241,7 @@
     + 'body.tw-lf-c :is(.overlay,.modal-overlay)[data-sec] .fi:focus,body.tw-lf-c :is(.overlay,.modal-overlay)[data-sec] .fi:focus-visible{border-color:var(--sec)!important;box-shadow:0 0 0 3px color-mix(in srgb,var(--sec) 20%,transparent)!important;outline:0}'
     + 'body.tw-lf-c :is(.overlay,.modal-overlay)[data-sec] .fi{background:color-mix(in srgb,var(--sec) 3%,var(--s1,#fff))}'
     + 'body.tw-lf-c :is(.overlay,.modal-overlay)[data-sec] input[type=radio],body.tw-lf-c :is(.overlay,.modal-overlay)[data-sec] input[type=checkbox]{accent-color:var(--sec)}'
-    + 'body.tw-lf-c :is(.overlay,.modal-overlay)[data-sec] label:has(>input[type=radio]:checked){border-color:var(--sec)!important;background:color-mix(in srgb,var(--sec) 10%,transparent)!important}'
+    + 'body.tw-lf-c :is(.overlay,.modal-overlay)[data-sec] label.tw-chk{border-color:var(--sec)!important;background:color-mix(in srgb,var(--sec) 10%,transparent)!important}'
     + 'body.tw-lf-c :is(.overlay,.modal-overlay)[data-sec] .btn-primary{background:var(--sec)!important;border-color:var(--sec)!important;color:#fff!important}'
     /* dashboard number cards */
     + 'body.tw-lf-c .kpi.kpi-ok{background:color-mix(in srgb,#16a34a 9%,var(--bg1,#fff))}body.tw-lf-c .kpi.kpi-warn{background:color-mix(in srgb,#d97706 10%,var(--bg1,#fff))}body.tw-lf-c .kpi.kpi-err{background:color-mix(in srgb,#dc2626 9%,var(--bg1,#fff))}body.tw-lf-c .kpi.kpi-accent{background:color-mix(in srgb,var(--accent) 10%,var(--bg1,#fff))}'

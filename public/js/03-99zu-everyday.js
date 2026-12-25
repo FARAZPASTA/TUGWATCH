@@ -145,19 +145,19 @@
     var tb = $i('topbar'); if (!tb || !tb.offsetWidth) return;
     var c = $i('topbar-center'), sig = window.innerWidth + '|' + tb.children.length + '|' + (tb.querySelector('.topbar-actions') || tb).children.length + '|' + (window.devicePixelRatio || 1);
     if (!force && tb.__fit === sig) {   /* same screen: only step up if something no longer fits (a count or name got longer) */
-      if (Date.now() - (tb.__fitAt || 0) < 1000) return; tb.__fitAt = Date.now();
-      var lv = tb.classList.contains('tw-tbc3') ? 3 : tb.classList.contains('tw-tbc2') ? 2 : tb.classList.contains('tw-tbc1') ? 1 : 0;
-      if (lv < 3 && c && (c.scrollWidth > c.clientWidth + 1 || tb.scrollWidth > tb.clientWidth + 1)) tb.classList.add('tw-tbc' + (lv + 1));
-      return;
+      if (Date.now() - (tb.__fitAt || 0) < 1000) return;
+      /* 9.99.32: a moment of overflow (search box opening, a long name) used to shrink the search to an icon for good; now worked out afresh, and never while the search is open */
+      if (document.querySelector('.tw-sx.open') || (document.activeElement && tb.contains(document.activeElement))) return;
     }
     tb.__fit = sig; tb.__fitAt = Date.now();
     var over = function () { return tb.scrollWidth > tb.clientWidth + 1 || (c && c.scrollWidth > c.clientWidth + 1) || [].some.call(tb.querySelectorAll('.topbar-actions > *, #topbar-center > *'), function (x) { var r = x.getBoundingClientRect(), p = tb.getBoundingClientRect(); return r.width && (r.right > p.right + 1 || r.left < p.left - 1); }); };
     tb.classList.remove('tw-tbc1', 'tw-tbc2', 'tw-tbc3');
     for (var k = 1; k <= 3 && over(); k++) tb.classList.add('tw-tbc' + k);
   }
+  window.twTbFit = tbFit;
   var fitT = 0; window.addEventListener('resize', function () { clearTimeout(fitT); fitT = setTimeout(function () { tbFit(true); }, 120); });
   try { TWUI.ensure('tw-tb-fit', function () { var tb = $i('topbar'); if (!tb) return; var sig = window.innerWidth + '|' + tb.children.length + '|' + (tb.querySelector('.topbar-actions') || tb).children.length + '|' + (window.devicePixelRatio || 1); if (tb.__fit !== sig) tbFit(false); }); } catch (e) {}   /* 9.99.27: no layout reads on every change, only when the bar itself changed */
-  setTimeout(function () { tbFit(true); }, 1500); setTimeout(function () { tbFit(true); }, 5000); setInterval(function () { if (!document.hidden) tbFit(false); }, 3000);
+  setTimeout(function () { tbFit(true); }, 1500); setTimeout(function () { tbFit(true); }, 5000); setInterval(function () { if (!document.hidden) tbFit(false); }, 6000);
   window.twFindRecords = function (q) {
     return find(q).filter(function (x) { return !/^(vessels|crew)$/.test(x.s[0]); }).map(function (x) {
       var v = vn(x.r.vessel || x.r.vesselId);

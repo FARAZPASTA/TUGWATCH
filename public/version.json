@@ -1,6 +1,6 @@
 {
-  "version": "9.99.31",
+  "version": "9.99.33",
   "minVersion": "9.98.0",
-  "notes": "Faster clicks, redesigned forms, top loading bar, lazy photos.",
+  "notes": "Cost per vessel by type and month, more animations, confetti.",
   "apk": "https://github.com/FARAZPASTA/TUGWATCH/releases/latest"
 }

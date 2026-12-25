@@ -26,7 +26,10 @@
   function filled(el) { if (!el) return true; if (el.tagName === 'SELECT') { var v = el.value; return !!v && !/^(—|-|select|__none|0)?$/i.test(v.trim()) && !/^—/.test((el.options[el.selectedIndex] || {}).text || ''); } return String(el.value || '').trim() !== ''; }
   function dress(o) {
     var m = o.querySelector('.modal'); if (!m || m.__twF) return; m.__twF = 1;
-    m.classList.add('tw-f3');
+    m.classList.add('tw-f3'); o.classList.add('tw-f3o');
+    /* choice tiles: classes instead of :has() (cheaper to keep up to date while typing) */
+    var rad = function () { [].forEach.call(m.querySelectorAll('input[type=radio]'), function (r) { var l = r.parentElement; if (l && l.tagName === 'LABEL') { l.classList.add('tw-rad'); l.classList.toggle('tw-chk', r.checked); } }); };
+    rad(); m.addEventListener('change', function (e) { if (e.target && e.target.type === 'radio') rad(); });
     var cs = getComputedStyle(m); m.style.setProperty('--mpt', cs.paddingTop); m.style.setProperty('--mpx', cs.paddingLeft);
     var t = m.firstElementChild;
     if (t && t.classList.contains('modal-title') && !m.querySelector('.x-mhd')) {
@@ -95,7 +98,9 @@
   var st = document.createElement('style'); st.id = 'tw-forms3-css';
   st.textContent = ''
     /* backdrop + card */
-    + ':is(.overlay.on,.modal-overlay):has(.modal.tw-f3){background:rgba(15,23,42,.5)!important;-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px)}'
+    + ':is(.overlay.on,.modal-overlay).tw-f3o{background:rgba(15,23,42,.55)!important}'
+    /* 9.99.32: no frosted-glass blur anywhere — it re-drew the whole screen on every key press (typing went from ~100 ms to ~30 ms a key) */
+    + '*,*::before,*::after{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}'
     + S + '{border-radius:20px!important;box-shadow:0 24px 60px rgba(15,23,42,.28),0 2px 6px rgba(15,23,42,.08)!important;border:1px solid color-mix(in srgb,var(--sec,#2563eb) 14%,transparent)!important;border-top-width:1px!important}'
     /* header band (plain forms) */
     + S + '.tw-f3h>.modal-title:first-child{margin:calc(-1 * var(--mpt,20px)) calc(-1 * var(--mpx,20px)) 0!important;padding:18px var(--mpx,22px) 16px!important;border-radius:19px 19px 0 0;color:#fff!important;font-size:19px!important;font-weight:800!important;letter-spacing:-.2px;'
@@ -125,12 +130,12 @@
     + S + ' .fg.tw-ok .fi{border-left:4px solid #22c55e!important}'
     + S + ' .fg.tw-ok .fl::after{content:" ✓";color:#16a34a}'
     /* choice tiles */
-    + S + ' label:has(>input[type=radio]){border-radius:12px!important;border:1.5px solid var(--b1,#e2e8f0)!important;padding:10px 14px!important;background:var(--s1,#fff)!important;transition:all .15s;cursor:pointer}'
-    + S + ' label:has(>input[type=radio]):hover{border-color:color-mix(in srgb,var(--sec,#2563eb) 45%,transparent)!important;transform:translateY(-1px)}'
-    + S + ' label:has(>input[type=radio]:checked){border-color:var(--sec,#2563eb)!important;background:color-mix(in srgb,var(--sec,#2563eb) 11%,var(--s1,#fff))!important;box-shadow:0 4px 12px color-mix(in srgb,var(--sec,#2563eb) 18%,transparent);font-weight:800}'
+    + S + ' label.tw-rad{border-radius:12px!important;border:1.5px solid var(--b1,#e2e8f0)!important;padding:10px 14px!important;background:var(--s1,#fff)!important;transition:all .15s;cursor:pointer}'
+    + S + ' label.tw-rad:hover{border-color:color-mix(in srgb,var(--sec,#2563eb) 45%,transparent)!important;transform:translateY(-1px)}'
+    + S + ' label.tw-rad.tw-chk{border-color:var(--sec,#2563eb)!important;background:color-mix(in srgb,var(--sec,#2563eb) 11%,var(--s1,#fff))!important;box-shadow:0 4px 12px color-mix(in srgb,var(--sec,#2563eb) 18%,transparent);font-weight:800}'
     + S + ' input[type=radio],' + S + ' input[type=checkbox]{accent-color:var(--sec,#2563eb);width:17px;height:17px}'
     /* Save bar */
-    + S + '.tw-f3h>.modal-footer{position:sticky;bottom:calc(-1 * var(--mpt,20px));margin:18px calc(-1 * var(--mpx,20px)) calc(-1 * var(--mpt,20px))!important;padding:12px var(--mpx,22px)!important;background:color-mix(in srgb,var(--s1,#fff) 86%,transparent)!important;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border-top:1px solid var(--b1,#e2e8f0);border-radius:0 0 19px 19px;z-index:4;display:flex;gap:10px;justify-content:flex-end}'
+    + S + '.tw-f3h>.modal-footer{position:sticky;bottom:calc(-1 * var(--mpt,20px));margin:18px calc(-1 * var(--mpx,20px)) calc(-1 * var(--mpt,20px))!important;padding:12px var(--mpx,22px)!important;background:var(--s1,#fff)!important;border-top:1px solid var(--b1,#e2e8f0);border-radius:0 0 19px 19px;z-index:4;display:flex;gap:10px;justify-content:flex-end}'
     + S + ' .modal-footer .btn-primary{background:linear-gradient(120deg,var(--sec,#2563eb),color-mix(in srgb,var(--sec,#2563eb) 70%,#0f172a))!important;border:0!important;border-radius:12px!important;padding:11px 26px!important;font-weight:800!important;font-size:14.5px!important;box-shadow:0 8px 18px color-mix(in srgb,var(--sec,#2563eb) 32%,transparent)!important;transition:transform .12s,box-shadow .12s}'
     + S + ' .modal-footer .btn-primary:hover{transform:translateY(-1px);box-shadow:0 10px 22px color-mix(in srgb,var(--sec,#2563eb) 40%,transparent)!important}'
     + S + ' .modal-footer .btn-primary:active{transform:translateY(1px)}'
