@@ -116,6 +116,25 @@
     });
   }
   try { TWUI.ensure('tw-tb-wrap', tbWrap); } catch (e) {}
+  /* 9.99.25: the top bar fits itself to the space really there (any screen, any browser, any zoom):
+     step 1 long buttons show only their icon, step 2 the tide box hides, step 3 search becomes a 🔍 button */
+  function tbFit(force) {
+    var tb = $i('topbar'); if (!tb || !tb.offsetWidth) return;
+    var c = $i('topbar-center'), sig = window.innerWidth + '|' + tb.children.length + '|' + (tb.querySelector('.topbar-actions') || tb).children.length + '|' + (window.devicePixelRatio || 1);
+    if (!force && tb.__fit === sig) {   /* same screen: only step up if something no longer fits (a count or name got longer) */
+      if (Date.now() - (tb.__fitAt || 0) < 1000) return; tb.__fitAt = Date.now();
+      var lv = tb.classList.contains('tw-tbc3') ? 3 : tb.classList.contains('tw-tbc2') ? 2 : tb.classList.contains('tw-tbc1') ? 1 : 0;
+      if (lv < 3 && c && (c.scrollWidth > c.clientWidth + 1 || tb.scrollWidth > tb.clientWidth + 1)) tb.classList.add('tw-tbc' + (lv + 1));
+      return;
+    }
+    tb.__fit = sig; tb.__fitAt = Date.now();
+    var over = function () { return tb.scrollWidth > tb.clientWidth + 1 || (c && c.scrollWidth > c.clientWidth + 1) || [].some.call(tb.querySelectorAll('.topbar-actions > *, #topbar-center > *'), function (x) { var r = x.getBoundingClientRect(), p = tb.getBoundingClientRect(); return r.width && (r.right > p.right + 1 || r.left < p.left - 1); }); };
+    tb.classList.remove('tw-tbc1', 'tw-tbc2', 'tw-tbc3');
+    for (var k = 1; k <= 3 && over(); k++) tb.classList.add('tw-tbc' + k);
+  }
+  var fitT = 0; window.addEventListener('resize', function () { clearTimeout(fitT); fitT = setTimeout(function () { tbFit(true); }, 120); });
+  try { TWUI.ensure('tw-tb-fit', function () { tbFit(false); }); } catch (e) {}
+  setTimeout(function () { tbFit(true); }, 1500); setTimeout(function () { tbFit(true); }, 5000); setInterval(function () { if (!document.hidden) tbFit(false); }, 3000);
   window.twFindRecords = function (q) {
     return find(q).filter(function (x) { return !/^(vessels|crew)$/.test(x.s[0]); }).map(function (x) {
       var v = vn(x.r.vessel || x.r.vesselId);
@@ -321,7 +340,10 @@
     + '#tw-jump-btn{display:inline-flex!important;align-items:center;gap:8px;height:34px;min-width:230px;max-width:300px;flex:1 1 230px;padding:0 10px!important;border:1px solid var(--b2)!important;border-radius:10px!important;background:var(--bg1,#fff)!important;color:var(--t3)!important;font-size:13px;cursor:pointer;justify-content:flex-start}'
     + '#tw-jump-btn:hover{border-color:var(--accent)!important}#tw-jump-btn .tw-sb-t{flex:1;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#tw-jump-btn .tw-sb-i{font-size:14px}'
     + '@media (max-width:1100px){#tw-jump-btn{min-width:150px}}@media (max-width:768px){#tw-jump-btn{min-width:0;flex:0 0 auto;width:36px;padding:0!important;justify-content:center}#tw-jump-btn .tw-sb-t,#tw-jump-btn .tw-tb-k{display:none}}'
-    + '@media (max-width:1800px){#topbar .tw-tbl,#topbar .tw-crx-txt{display:none}#breadcrumb,#topbar .topbar-sep{display:none!important}#tw-sync-chip{display:none!important}}'
+    + '#topbar-center{justify-content:flex-start!important}'
+    + '#topbar.tw-tbc1 .tw-tbl,#topbar.tw-tbc1 .tw-crx-txt{display:none}#topbar.tw-tbc1 #breadcrumb,#topbar.tw-tbc1 .topbar-sep,#topbar.tw-tbc1 #tw-sync-chip{display:none!important}'
+    + '#topbar.tw-tbc2 [class*="tide-mini"],#topbar.tw-tbc2 #tw-tide-mini{display:none!important}'
+    + '#topbar.tw-tbc3 #tw-jump-btn{min-width:0!important;flex:0 0 auto!important;width:36px;padding:0!important;justify-content:center}#topbar.tw-tbc3 #tw-jump-btn .tw-sb-t,#topbar.tw-tbc3 #tw-jump-btn .tw-tb-k{display:none}'
     + '#topbar{align-items:center}#topbar-center,#topbar .topbar-actions,#topbar .topbar-right,#topbar .topbar-left{align-items:center!important}'
     + '#topbar .topbar-actions>*,#topbar-center>*{align-self:center}'
     + '.tw-gs-btn{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--b2);background:var(--bg1,#fff);color:var(--t2,#475569);border-radius:10px;padding:6px 10px;font-size:13px;cursor:pointer;margin-right:6px}.tw-gs-btn:hover{border-color:var(--accent)}'

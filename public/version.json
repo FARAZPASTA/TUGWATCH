@@ -1,6 +1,6 @@
 {
-  "version": "9.99.24",
+  "version": "9.99.25",
   "minVersion": "9.98.0",
-  "notes": "Salary flows linked, unpaid leave, bank details, link fixes.",
+  "notes": "Top bar fits any screen.",
   "apk": "https://github.com/FARAZPASTA/TUGWATCH/releases/latest"
 }
