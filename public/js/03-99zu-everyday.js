@@ -100,12 +100,36 @@
     };
     setTimeout(function () { q.focus(); }, 30);
   };
-  document.addEventListener('keydown', function (e) { if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K') && window.CU) { e.preventDefault(); twSearch(); } });
-  try { TWUI.ensure('tw-gs-btn', function () {
-    if (!window.CU || $i('tw-gs-b')) return; var tb = $i('topbar'); if (!tb) return;
-    var b = document.createElement('button'); b.id = 'tw-gs-b'; b.className = 'tw-gs-btn'; b.title = 'Search everything (Ctrl+K)'; b.innerHTML = '🔍<span> Search</span>'; b.onclick = twSearch;
-    var r = tb.querySelector('.topbar-right') || tb; r.insertBefore(b, r.firstChild);
-  }); } catch (e) {}
+  /* 9.99.22: one search only — the top bar's 🔍 box (Ctrl+K / ⌘K). Records found here are added to its list. */
+  /* top bar: on screens narrower than 1800 px the long buttons show only their icon, so the search box and tide fit */
+  function tbWrap() {
+    ['tw-crx-btn', 'tw-ap-btn', 'tw-rq-btn'].map($i).concat([].slice.call(document.querySelectorAll('#tw-tools > button'))).forEach(function (b) {
+      if (!b) return;
+      [].slice.call(b.childNodes).forEach(function (n) {
+        if (n.nodeType !== 3 || !/[A-Za-z]/.test(n.nodeValue)) return;
+        var m = n.nodeValue.match(/^([^A-Za-z]*)(.*?)(\s*)$/); if (!m) return;
+        var sp = document.createElement('span'); sp.className = 'tw-tbl'; sp.textContent = m[2];
+        if (!b.title) b.title = m[2].trim();
+        var f = document.createDocumentFragment(); if (m[1]) f.appendChild(document.createTextNode(m[1])); f.appendChild(sp); if (m[3]) f.appendChild(document.createTextNode(m[3]));
+        b.replaceChild(f, n);
+      });
+    });
+  }
+  try { TWUI.ensure('tw-tb-wrap', tbWrap); } catch (e) {}
+  window.twFindRecords = function (q) {
+    return find(q).filter(function (x) { return !/^(vessels|crew)$/.test(x.s[0]); }).map(function (x) {
+      var v = vn(x.r.vessel || x.r.vesselId);
+      return { id: 'r:' + x.s[0] + ':' + x.r.id, ic: x.s[1], t: x.t, s: x.s[2] + (v ? ' · ' + v : '') + (x.d ? ' · ' + fd(x.d) : ''), run: function () { openRec(x); } };
+    });
+  };
+  function openRec(x) {
+    try { go(x.s[3]); } catch (e) { try { showPage(x.s[3]); } catch (e2) {} }
+    setTimeout(function () {
+      var p = document.querySelector('.page.on'), inp = p && p.querySelector('input[type=search], input[placeholder*="earch"], input[placeholder*="🔍"]');
+      if (inp) { inp.value = x.t; inp.dispatchEvent(new Event('input', { bubbles: true })); inp.dispatchEvent(new Event('keyup', { bubbles: true })); }
+    }, 350);
+  }
+  var oldSearch = window.twSearch; window.twSearch = function () { if (typeof window.twJump === 'function') twJump(); else oldSearch(); };
 
   /* ═════════ ↩️ undo after delete ═════════ */
   var SNAP = null, skip = 0, lastAct = 0;
@@ -293,6 +317,13 @@
 
   var st = document.createElement('style');
   st.textContent =
+    '#global-search-wrap{display:none!important}'
+    + '#tw-jump-btn{display:inline-flex!important;align-items:center;gap:8px;height:34px;min-width:230px;max-width:300px;flex:1 1 230px;padding:0 10px!important;border:1px solid var(--b2)!important;border-radius:10px!important;background:var(--bg1,#fff)!important;color:var(--t3)!important;font-size:13px;cursor:pointer;justify-content:flex-start}'
+    + '#tw-jump-btn:hover{border-color:var(--accent)!important}#tw-jump-btn .tw-sb-t{flex:1;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#tw-jump-btn .tw-sb-i{font-size:14px}'
+    + '@media (max-width:1100px){#tw-jump-btn{min-width:150px}}@media (max-width:768px){#tw-jump-btn{min-width:0;flex:0 0 auto;width:36px;padding:0!important;justify-content:center}#tw-jump-btn .tw-sb-t,#tw-jump-btn .tw-tb-k{display:none}}'
+    + '@media (max-width:1800px){#topbar .tw-tbl,#topbar .tw-crx-txt{display:none}#breadcrumb,#topbar .topbar-sep{display:none!important}#tw-sync-chip{display:none!important}}'
+    + '#topbar{align-items:center}#topbar-center,#topbar .topbar-actions,#topbar .topbar-right,#topbar .topbar-left{align-items:center!important}'
+    + '#topbar .topbar-actions>*,#topbar-center>*{align-self:center}'
     '.tw-gs-btn{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--b2);background:var(--bg1,#fff);color:var(--t2,#475569);border-radius:10px;padding:6px 10px;font-size:13px;cursor:pointer;margin-right:6px}.tw-gs-btn:hover{border-color:var(--accent)}'
     + '@media (max-width:768px){.tw-gs-btn span{display:none}.tw-gs-btn{padding:6px 8px}}'
     + '.tw-gs-box{max-width:640px;width:94vw;margin-top:9vh;padding:12px}#tw-gs-q{font-size:17px;min-height:46px}#tw-gs-r{max-height:58vh;overflow:auto;margin-top:6px}'

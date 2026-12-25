@@ -157,7 +157,9 @@
   function ensureButtons() {
     var t = $i('theme-toggle'); if (!t || $i('tw-cz-btn')) return;
     var mk = function (id, html, title, fn) { var b = document.createElement('button'); b.id = id; b.type = 'button'; b.className = 'tw-tb-btn'; b.title = title; b.innerHTML = html; b.onclick = fn; return b; };
-    t.parentNode.insertBefore(mk('tw-jump-btn', '⚡<span class="tw-tb-k">' + (/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘K' : 'Ctrl K') + '</span>', 'Jump anywhere — pages, vessels, crew, actions', function () { twJump(); }), t);
+    /* 9.99.22: the one search box of the top bar (the old search field is hidden) */
+    var sb = mk('tw-jump-btn', '<span class="tw-sb-i">🔍</span><span class="tw-sb-t">Search pages, boats, records…</span><span class="tw-tb-k">' + (/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘K' : 'Ctrl K') + '</span>', 'Search pages, boats, crew, records and actions', function () { twJump(); });
+    var gw = $i('global-search-wrap'); if (gw && gw.parentNode) gw.parentNode.insertBefore(sb, gw); else t.parentNode.insertBefore(sb, t);
     t.parentNode.insertBefore(mk('tw-cz-btn', '🎨', 'Customise — colours, text size, menu, dashboard', function () { twCustomise(); }), t);
   }
   /* old dashboard "Customise" buttons open the new panel */
@@ -278,13 +280,14 @@
   window.twJump = function (q0) {
     var o = $i('tw-jump'); if (o) { o.remove(); return; }
     o = document.createElement('div'); o.id = 'tw-jump';
-    o.innerHTML = '<div class="tw-jump-box"><div class="tw-jump-in"><span>⚡</span><input id="tw-jq" placeholder="Jump to a page, vessel, crew, company or action…" autocomplete="off" data-nocaps data-noselect spellcheck="false"><kbd>Esc</kbd></div><div id="tw-jl" class="tw-jump-list"></div><div class="tw-jump-ft">↑ ↓ to move · Enter to open · ' + (/Mac/.test(navigator.platform) ? '⌘' : 'Ctrl') + ' K anywhere</div></div>';
+    o.innerHTML = '<div class="tw-jump-box"><div class="tw-jump-in"><span>⚡</span><input id="tw-jq" placeholder="Search pages, boats, crew, NDC, PO, parts, tasks or actions…" autocomplete="off" data-nocaps data-noselect spellcheck="false"><kbd>Esc</kbd></div><div id="tw-jl" class="tw-jump-list"></div><div class="tw-jump-ft">↑ ↓ to move · Enter to open · ' + (/Mac/.test(navigator.platform) ? '⌘' : 'Ctrl') + ' K anywhere</div></div>';
     document.body.appendChild(o);
     var all = sources(), sel = 0, shown = [], inp = $i('tw-jq');
     function render() {
       var q = inp.value.trim().toLowerCase();
       if (!q) { var R = recents(); shown = R.map(function (id) { return all.filter(function (x) { return x.id === id; })[0]; }).filter(Boolean); var rest = all.filter(function (x) { return x.s === 'Action' && shown.indexOf(x) < 0; }); shown = shown.concat(rest).slice(0, 12); }
       else shown = all.map(function (x) { return { x: x, sc: score(x, q) }; }).filter(function (y) { return y.sc >= 0; }).sort(function (a, b) { return b.sc - a.sc; }).slice(0, 14).map(function (y) { return y.x; });
+      if (q && typeof window.twFindRecords === 'function') { var seenT = {}; shown.forEach(function (x) { seenT[String(x.t).toUpperCase()] = 1; }); shown = shown.concat(twFindRecords(inp.value.trim()).filter(function (x) { return !seenT[String(x.t).toUpperCase()]; }).slice(0, 10)); }
       if (q && typeof openSearchPanel === 'function') shown = shown.concat([{ id: 'a:search', ic: '🔎', t: 'Search all records for "' + inp.value.trim() + '"', s: 'Certificates, requests, logs, documents…', run: function () { openSearchPanel(inp.value.trim()); } }]);
       if (sel >= shown.length) sel = Math.max(0, shown.length - 1);
       $i('tw-jl').innerHTML = shown.length ? (!q && recents().length ? '<div class="tw-jump-sec">Recent & quick actions</div>' : '') + shown.map(function (x, i) { return '<div class="tw-jump-it' + (i === sel ? ' on' : '') + '" data-i="' + i + '"><span class="tw-jump-ic">' + x.ic + '</span><span class="tw-jump-t">' + E(x.t) + '</span><span class="tw-jump-s">' + E(x.s) + '</span></div>'; }).join('') : '<div class="tw-jump-none">Nothing found for "' + E(inp.value) + '"</div>';

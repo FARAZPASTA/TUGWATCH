@@ -3,10 +3,10 @@
    • Libraries & fonts: cached after first use.
    • Cloud-stored files (PDFs/photos) you have opened: kept for offline viewing.
    • Database & sign-in traffic is never cached (handled by Firebase's own offline layer). */
-var VERSION = 'tw-v9.99.21';
+var VERSION = 'tw-v9.99.22';
 var APP_CACHE = VERSION + '-app';
 var FILE_CACHE = 'tw-files-v1';
-var PRECACHE = ['./', './index.html', './manifest.json', './css/tugwatch.css', './js/app-core.min.js?v=9.99.21', './js/app-main.min.js?v=9.99.21', './vendor/firebase-app-compat.js', './vendor/firebase-auth-compat.js', './vendor/firebase-database-compat.js', './vendor/firebase-storage-compat.js', './vendor/jszip.min.js', './vendor/xlsx.full.min.js', './vendor/localforage.min.js', './vendor/pdf.min.js', './vendor/pdf.worker.min.js'];
+var PRECACHE = ['./', './index.html', './manifest.json', './css/tugwatch.css', './js/app-core.min.js?v=9.99.22', './js/app-main.min.js?v=9.99.22', './vendor/firebase-app-compat.js', './vendor/firebase-auth-compat.js', './vendor/firebase-database-compat.js', './vendor/firebase-storage-compat.js', './vendor/jszip.min.js', './vendor/xlsx.full.min.js', './vendor/localforage.min.js', './vendor/pdf.min.js', './vendor/pdf.worker.min.js'];
 
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(APP_CACHE).then(function (c) {
@@ -19,7 +19,7 @@ self.addEventListener('activate', function (e) {
   }).then(function () { return self.clients.claim(); }));
 });
 
-/* 9.99.21: the two app files. Saved copy first; if none, download fresh. A failed save can't break the
+/* 9.99.22: the two app files. Saved copy first; if none, download fresh. A failed save can't break the
    file handed to the page, and a failed download is tried again once before giving up. */
 function bundle(req) {
   var net = function () { return fetch(req, { cache: 'reload' }); };

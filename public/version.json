@@ -1,6 +1,6 @@
 {
-  "version": "9.99.21",
+  "version": "9.99.22",
   "minVersion": "9.98.0",
-  "notes": "Loading fix, scrap unregistered boats, Data check.",
+  "notes": "One search box, tidy top bar.",
   "apk": "https://github.com/FARAZPASTA/TUGWATCH/releases/latest"
 }
