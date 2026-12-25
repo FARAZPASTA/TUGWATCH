@@ -1377,13 +1377,19 @@ var TWSync = (function () {
   function emptyDiff() { return { up: {}, del: [], n: 0, front: {}, edit: {} }; }
 
   /* ── local changes since last cloud sync ─────────────────── */
+  /* 9.99.27: a record only counts as deleted if it was really on this device during this session.
+     If the copy on this computer was loaded from an older save (that never had the record), the
+     record missing here is not a delete — it is left in the cloud and comes back here. */
+  var seenThisSession = {}, phantomRefetch = {};
   function localDiff(col) {
     var sh = shadow[col]; var d = emptyDiff();
     if (!sh) return d;
+    var SEEN = seenThisSession[col] || (seenThisSession[col] = {}), phantom = 0;
     if (ACCOUNT_COLS[col] && !isPrivileged() && !forceCols[col]) return d;
     if (sh.t === 'a') {
       var idx = buildIndex(Array.isArray(DB[col]) ? DB[col] : toArr(DB[col]));
       var half = idx.keys.length / 2;
+      idx.keys.forEach(function (k) { SEEN[k] = 1; });
       idx.keys.forEach(function (k) {
         if (sh.h[k] !== idx.h[k]) {
           d.up[k] = idx.map[k]; d.n++;
@@ -1391,17 +1397,23 @@ var TWSync = (function () {
           if (!sh.h[k] && idx.pos[k] < half && idx.keys.length > 1) d.front[k] = idx.pos[k];
         }
       });
-      Object.keys(sh.h).forEach(function (k) { if (!(k in idx.map)) { d.del.push(k); d.n++; } });
+      Object.keys(sh.h).forEach(function (k) { if (!(k in idx.map)) { if (!SEEN[k]) { phantom++; return; } d.del.push(k); d.n++; } });
     } else if (sh.t === 'o') {
       var obj = (DB[col] && typeof DB[col] === 'object') ? DB[col] : {};
+      Object.keys(obj).forEach(function (k) { if (obj[k] !== undefined && obj[k] !== null) SEEN[k] = 1; });
       Object.keys(obj).forEach(function (k) {
         if (obj[k] === undefined || obj[k] === null) return;
         var h = hashOf(obj[k]);
         if (sh.h[k] !== h) { d.up[k] = obj[k]; d.n++; }
       });
-      Object.keys(sh.h).forEach(function (k) { if (!(k in obj) || obj[k] === null || obj[k] === undefined) { d.del.push(k); d.n++; } });
+      Object.keys(sh.h).forEach(function (k) { if (!(k in obj) || obj[k] === null || obj[k] === undefined) { if (!SEEN[k]) { phantom++; return; } d.del.push(k); d.n++; } });
     } else {
       if (hashOf(DB[col]) !== sh.h) { d.up.__v = DB[col]; d.n = 1; }
+    }
+    if (phantom && (!phantomRefetch[col] || Date.now() - phantomRefetch[col] > 60000)) {
+      phantomRefetch[col] = Date.now();
+      console.warn('TugWatch: ' + phantom + ' record(s) in ' + col + ' were missing from this computer\'s copy (not deleted here) — fetching them back from the cloud');
+      try { withTimeout(FB_DB.ref(ROOT + '/' + col).once('value'), 30000).then(function (sv) { applyIncoming(col, sv.val()); try { if (typeof afterIncomingRender === 'function') afterIncomingRender(); } catch (e) {} }).catch(function () {}); } catch (e) {}
     }
     return d;
   }
@@ -1637,6 +1649,8 @@ var TWSync = (function () {
     var upd = {}, now = Date.now();
     keys.forEach(function (k) { upd[encKey(k)] = now; (tombs[col] = tombs[col] || {})[encKey(k)] = now; });
     try { FB_DB.ref(META_ROOT + '/tombstones/' + col).update(upd).catch(function () {}); } catch (e) {}
+    /* 9.99.27: a log of every deletion sent to the cloud — who, which device, which version, which list, how many */
+    try { FB_DB.ref(META_ROOT + '/deleteLog').push({ at: now, col: col, n: keys.length, keys: keys.slice(0, 20).join('|').slice(0, 400), by: (window.CU && (CU.username || CU.name)) || '?', ver: String(window.TW_APP_VERSION || ''), ua: String(navigator.userAgent || '').slice(0, 90) }).catch(function () {}); } catch (e) {}
   }
   function syncCol(col) {
     var sh = shadow[col];

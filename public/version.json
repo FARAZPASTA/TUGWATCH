@@ -1,6 +1,6 @@
 {
-  "version": "9.99.26",
+  "version": "9.99.27",
   "minVersion": "9.98.0",
-  "notes": "Top bar no longer jumps.",
+  "notes": "Search as you type, gliding highlight, skeleton, ripple, cursors, lighter clicks, deletion safety and log.",
   "apk": "https://github.com/FARAZPASTA/TUGWATCH/releases/latest"
 }

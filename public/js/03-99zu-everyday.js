@@ -36,7 +36,7 @@
     ['engParts', '🔩', 'Part', 'engine-book', ['name', 'partNo', 'spec']],
     ['engBreakdowns', '🛠', 'Breakdown', 'engine-book', ['machine', 'what', 'mechanic']],
     ['spares', '🔩', 'Spare', 'spares', ['name', 'item', 'partNo', 'code']],
-    ['maint', '🔧', 'Maintenance', 'maintenance', ['type', 'desc', 'notes']],
+    ['maint', '🔧', 'Maintenance', 'maintenance', ['desc', 'type', 'notes']],
     ['equipChanges', '🔁', 'Equipment', 'equip-register', ['type', 'oldEquip', 'newEquip', 'byVendor']],
     ['vendors', '🏭', 'Vendor', 'vendors', ['name', 'gst', 'cat', 'phone']],
     ['vendorBanks', '🏦', 'Payee', 'vendor-banks', ['name', 'bank', 'mobile']],
@@ -133,7 +133,7 @@
     for (var k = 1; k <= 3 && over(); k++) tb.classList.add('tw-tbc' + k);
   }
   var fitT = 0; window.addEventListener('resize', function () { clearTimeout(fitT); fitT = setTimeout(function () { tbFit(true); }, 120); });
-  try { TWUI.ensure('tw-tb-fit', function () { tbFit(false); }); } catch (e) {}
+  try { TWUI.ensure('tw-tb-fit', function () { var tb = $i('topbar'); if (!tb) return; var sig = window.innerWidth + '|' + tb.children.length + '|' + (tb.querySelector('.topbar-actions') || tb).children.length + '|' + (window.devicePixelRatio || 1); if (tb.__fit !== sig) tbFit(false); }); } catch (e) {}   /* 9.99.27: no layout reads on every change, only when the bar itself changed */
   setTimeout(function () { tbFit(true); }, 1500); setTimeout(function () { tbFit(true); }, 5000); setInterval(function () { if (!document.hidden) tbFit(false); }, 3000);
   window.twFindRecords = function (q) {
     return find(q).filter(function (x) { return !/^(vessels|crew)$/.test(x.s[0]); }).map(function (x) {
@@ -264,6 +264,10 @@
     var hid = ls('tw_myday_min_' + who()) === '1';
     var hm = $i('tw-home'), sig = (window.__twDataRev || 0) + '|' + hid + '|' + td() + '|' + !!(hm && p.contains(hm) && hm.offsetParent !== null);
     var el = $i('tw-myday'); if (el && el.__sig === sig && p.contains(el)) return;
+    if (!drawMyDay.ready) {   /* 9.99.27: work it out when the computer is idle, not in the middle of a click */
+      if (!drawMyDay.q) { drawMyDay.q = 1; (window.requestIdleCallback || function (f) { return setTimeout(f, 200); })(function () { drawMyDay.q = 0; drawMyDay.ready = 1; try { drawMyDay(); } finally { drawMyDay.ready = 0; } }, { timeout: 1500 }); }
+      return;
+    }
     var D = myDay();
     var h = new Date().getHours(), hi = h < 12 ? '☀️ Good morning' : h < 17 ? '🌤 Good afternoon' : '🌙 Good evening';
     var chips = [], T = function (tone, ic, n, lab, page) { return '<button class="tw-md-tile ' + tone + '" onclick="go(\'' + page + '\')"><span class="tw-md-ic">' + ic + '</span><span class="tw-md-n">' + n + '</span><span class="tw-md-l">' + E(lab) + '</span></button>'; };

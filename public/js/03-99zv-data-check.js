@@ -54,7 +54,7 @@
     FB_DB.ref('tugwatch_backups_meta/history').once('value').then(function (s) {
       var H = s.val() || {}, keys = Object.keys(H).sort().reverse();
       if (!keys.length) { $i('dck-b').innerHTML = 'No restore points in the cloud yet.'; return; }
-      $i('dck-b').innerHTML = '<div style="font-size:13px;margin-bottom:8px">Pick a restore point to compare with today, or check the last 5 together (records missing in any of them).</div>'
+      $i('dck-b').innerHTML = '<div style="margin-bottom:10px"><button class="btn btn-outline btn-sm" onclick="twDeleteLog()">🗒 Who deleted what (deletion log)</button></div><div style="font-size:13px;margin-bottom:8px">Pick a restore point to compare with today, or check the last 5 together (records missing in any of them).</div>'
         + '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px"><button class="btn btn-primary btn-sm" id="dck-all">🔎 Check the last 5 together</button></div>'
         + keys.slice(0, 14).map(function (k) { var m = H[k] || {}; return '<div style="display:flex;justify-content:space-between;gap:8px;padding:6px 2px;border-bottom:1px solid var(--b1);font-size:13px"><span>🕒 <b>' + E(m.formattedTime || k) + '</b> · ' + E(m.reason || '') + ' · by ' + E(m.by || '?') + '</span><button class="btn btn-ghost btn-sm" data-dk="' + E(k) + '">Compare</button></div>'; }).join('')
         + '<div id="dck-r" style="margin-top:12px"></div>';
@@ -99,5 +99,16 @@
     });
   }
 
+  /* 9.99.27: every deletion sent to the cloud is logged with who, device and version */
+  window.twDeleteLog = function () {
+    if (!window.CU || CU.role !== 'master') return;
+    window.__twBox('tw-dlog', '🗒 Deletion log', 'Every deletion sent to the cloud from 9.99.27 on: when, who, which list, how many, from which app version and device.', '<div id="dlog-b">Loading…</div>', 900);
+    FB_DB.ref('tugwatch_meta/deleteLog').limitToLast(300).once('value').then(function (s) {
+      var A = []; s.forEach(function (c) { A.push(c.val()); }); A.reverse();
+      var q = '<input class="fi" id="dlog-q" placeholder="🔍 list name or person (e.g. scrap)" style="margin-bottom:8px">';
+      function draw(f) { f = String(f || '').toUpperCase(); $i('dlog-l').innerHTML = A.filter(function (x) { return !f || (x.col + ' ' + x.by).toUpperCase().indexOf(f) >= 0; }).map(function (x) { var dev = /iPhone|iPad/.test(x.ua) ? '📱 iPhone/iPad' : /Android/.test(x.ua) ? '📱 Android' : /Mac/.test(x.ua) ? '💻 Mac' : /Windows/.test(x.ua) ? '💻 Windows' : '?'; return '<div style="font-size:12.5px;padding:5px 2px;border-bottom:1px solid var(--b1)"><b>' + new Date(x.at).toLocaleString('en-IN') + '</b> · <b>' + E(x.col) + '</b> · ' + x.n + ' record(s) · by <b>' + E(x.by) + '</b> · v' + E(x.ver) + ' · ' + dev + '</div>'; }).join('') || '<div style="color:var(--t3)">Nothing logged yet.</div>'; }
+      $i('dlog-b').innerHTML = q + '<div id="dlog-l"></div>'; $i('dlog-q').oninput = function () { draw(this.value); }; draw('');
+    }).catch(function (e) { $i('dlog-b').textContent = 'Could not read the log: ' + (e.message || e); });
+  };
   try { TWUI.ensure('tw-dck-mc', function () { var l = document.querySelector('#p-master-controls .tw-mc-links'); if (l && !l.querySelector('.tw-dck-m')) l.insertAdjacentHTML('afterbegin', '<button class="tw-mc-l tw-dck-m" onclick="twDataCheck()"><span>🔎</span>Data check</button>'); }); } catch (e) {}
 })();
