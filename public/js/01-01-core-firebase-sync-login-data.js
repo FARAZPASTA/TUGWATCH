@@ -29,7 +29,7 @@ window.onerror = function(msg, src, line, col, err) {
     document.addEventListener('DOMContentLoaded', function() {
       var sb = document.getElementById('sidebar');
       if (sb) {
-        sb.style.cssText = 'position:fixed!important;left:0!important;top:0!important;width:82vw!important;max-width:300px!important;height:100vh!important;z-index:9000!important;transform:translateX(-100%)!important;transition:transform .28s cubic-bezier(.4,0,.2,1)!important;display:flex!important;flex-direction:column!important;overflow:hidden!important;';
+        sb.style.cssText = 'position:fixed!important;left:0!important;top:0!important;width:82vw!important;max-width:300px!important;height:100vh!important;z-index:9000!important;transform:translateX(-100%)!important;transition:transform .28s cubic-bezier(.4,0,.2,1)!important;display:flex!important;flex-direction:column!important;overflow-x:hidden!important;overflow-y:auto!important;overscroll-behavior:contain;';   /* 9.99.45: the phone menu scrolls as one (was overflow:hidden) */
       }
       var main = document.getElementById('main');
       if (main) {
