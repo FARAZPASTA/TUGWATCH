@@ -4,7 +4,9 @@
    weeklySummary — every Monday at 08:15: last week + the next 2 weeks
    mailCompose  — "✉️ Prepare email" in the app: sends a message with attachments to registered addresses only
    digestNow    — "Send … now" buttons in Master Control (Master / Admin only)
-   nightlyBackup — every night at 02:30: full data copy to file storage, last 30 kept
+   nightlyBackup — every night at 02:30: full data copy to file storage, last 30 kept (read back and counted)
+   restorePoints — every 6 hours: a restore point for 🔎 Data check; e-mails the Master if a list loses records
+   mfa           — two-step login codes for Master / Admin (the secret stays in the cloud)
    Nothing here changes your data; it only reads it and writes a small "last sent" note. */
 const { onSchedule } = require('firebase-functions/v2/scheduler');
 const { onCall, HttpsError } = require('firebase-functions/v2/https');
@@ -347,6 +349,8 @@ async function runBackup(force, onlyTo) {
   const days = Object.keys(list).sort(), old = days.slice(0, Math.max(0, days.length - 30));
   for (const d of old) { try { await bucket.file(list[d].path).delete({ ignoreNotFound: true }); } catch (e) {} delete list[d]; }
   await metaRef.set({ list, last: list[day], ok: true });
+  /* 9.99.37: prove the file can be restored — read it back, unpack, count */
+  try { const v = await checkBackup(path, countsOf(data)); await metaRef.update({ verify: v }); } catch (e) { await metaRef.update({ verify: { ok: false, at: Date.now(), error: String(e.message || e) } }); }
   /* e-mail it */
   const cfg = ((data.masterConfig || {}).digest) || {};
   if (!force && cfg.backupMail === false) return { sent: false, why: 'turned off', bytes: gz.length };
@@ -362,4 +366,114 @@ async function runBackup(force, onlyTo) {
 exports.nightlyBackup = onSchedule({ region: 'asia-south1', schedule: '30 2 * * *', timeZone: 'Asia/Kolkata', timeoutSeconds: 300, memory: '1GiB', secrets: [GMAIL_PASS] }, async () => {
   try { await runBackup(false); } catch (e) { await admin.database().ref('tugwatch_backups_meta/auto').update({ mail: { error: String(e.message || e), at: Date.now(), ok: false } }); throw e; }
 });
+
+/* ═══════════════════════════════════════════════════════════════════════
+   9.99.37 — stronger back end
+   restorePoints — every 6 hours: a cloud restore point of the live data (logs left out),
+                   the same kind 🔎 Data check already reads; last 14 kept. If any list
+                   suddenly lost a lot of records since the last point, the Master is e-mailed.
+   backup check  — after each nightly backup the file is read back, unpacked and counted
+                   (a real test that it can be restored); the result shows in the app.
+   two-step login — Master / Admin can switch on a 6-digit code from an authenticator app
+                   (Google Authenticator, Microsoft Authenticator …). The secret never leaves
+                   the cloud. While it is on, the database refuses Master / Admin changes
+                   (logins, roles, settings) until the code has been entered (12 h).
+   ═══════════════════════════════════════════════════════════════════════ */
+const RP_SKIP = ['log', 'activityLog', 'changeLog', 'loginHistory', 'signOnLog', 'notifications', 'threads', 'masterPass', 'savedPasswords', 'backups'];
+function countsOf(data) { const c = {}; for (const k of Object.keys(data || {})) { const v = data[k]; c[k] = Array.isArray(v) ? v.filter(Boolean).length : v && typeof v === 'object' ? Object.keys(v).length : 0; } return c; }
+async function serverRestorePoint(reason) {
+  const db = admin.database();
+  const data = (await db.ref('tugwatch').once('value')).val() || {};
+  for (const k of RP_SKIP) delete data[k];
+  const size = JSON.stringify(data).length;
+  if (size > 60e6) { await db.ref('tugwatch_backups_meta/cloudLast').update({ skipped: 'data is ' + Math.round(size / 1e6) + ' MB — move files to Storage first', at: Date.now() }); return { skipped: true }; }
+  const now = new Date(), key = 'snapshot_' + now.toISOString().replace(/[:.]/g, '-') + '_cloud';
+  const counts = countsOf(data), stats = {};
+  ['vessels', 'crew', 'certs', 'voyages', 'invoices', 'dorEntries'].forEach((k) => { stats[k] = counts[k] || 0; });
+  const meta = { key, timestamp: now.toISOString(), formattedTime: now.toLocaleString('en-GB', { timeZone: 'Asia/Kolkata' }), by: 'Cloud (every 6 h)', reason: reason || 'automatic', stats, counts };
+  const prev = (await db.ref('tugwatch_backups_meta/cloudLast').once('value')).val();
+  await db.ref('tugwatch_backups/' + key).set({ _generator: 'TugWatch Restore Point', _exportedAt: meta.timestamp, stats, data });
+  await db.ref('tugwatch_backups_meta/history/' + key).set(meta);
+  await db.ref('tugwatch_backups_meta/latest').set(meta);
+  await db.ref('tugwatch_backups_meta/cloudLast').set({ key, at: Date.now(), counts });
+  /* keep the newest 14 */
+  const hist = (await db.ref('tugwatch_backups_meta/history').once('value')).val() || {};
+  const keys = Object.keys(hist).sort(), extra = keys.slice(0, Math.max(0, keys.length - 14));
+  for (const k of extra) { await db.ref('tugwatch_backups/' + k).remove(); await db.ref('tugwatch_backups_meta/history/' + k).remove(); }
+  /* a list that suddenly lost records? */
+  const drops = [];
+  if (prev && prev.counts) for (const k of Object.keys(prev.counts)) { const a = prev.counts[k] || 0, b = counts[k] || 0; if (a >= 10 && a - b >= 5 && (a - b) / a >= 0.2) drops.push([k, a, b]); }
+  if (drops.length) {
+    await db.ref('tugwatch_meta/dataAlarms').push({ at: Date.now(), drops, point: key, prev: prev.key });
+    try {
+      const cfg = ((await db.ref('tugwatch/masterConfig/digest').once('value')).val()) || {};
+      const from = String(cfg.from || '').trim(), to = arr(cfg.emails).map((e) => String(e).trim()).filter((e) => /@/.test(e));
+      if (from && to.length) await mailer(cfg).sendMail({ from: `TugWatch <${from}>`, to: to.join(', '), subject: '⚠️ TugWatch — records missing since the last restore point',
+        html: `<div style="font-family:system-ui,Arial;max-width:600px"><h3 style="margin:0 0 8px">Some lists lost records in the last 6 hours</h3><table style="border-collapse:collapse">${drops.map((d) => `<tr><td style="padding:4px 10px;border-bottom:1px solid #e2e8f0"><b>${d[0]}</b></td><td style="padding:4px 10px;border-bottom:1px solid #e2e8f0">${d[1]} → ${d[2]}</td></tr>`).join('')}</table><p>If this was not on purpose, open TugWatch › 🔎 Data check and put them back from restore point <b>${prev.key}</b>.</p></div>` });
+    } catch (e) { console.warn('alarm mail', e.message); }
+  }
+  return { key, drops: drops.length };
+}
+exports.restorePoints = onSchedule({ region: 'asia-south1', schedule: '15 */6 * * *', timeZone: 'Asia/Kolkata', timeoutSeconds: 300, memory: '1GiB', secrets: [GMAIL_PASS] }, async () => { await serverRestorePoint('every 6 h'); });
+
+/* read the nightly file back and count it */
+async function checkBackup(path, liveCounts) {
+  const zlib = require('zlib');
+  const bucket = admin.storage().bucket(JSON.parse(process.env.FIREBASE_CONFIG || '{}').storageBucket || 'tugwatch.firebasestorage.app');
+  const [buf] = await bucket.file(path).download();
+  const pkg = JSON.parse(zlib.gunzipSync(buf).toString('utf8'));
+  const c = countsOf(pkg.data || {}); let bad = [];
+  for (const k of Object.keys(liveCounts || {})) if ((liveCounts[k] || 0) !== (c[k] || 0)) bad.push(k);
+  const records = Object.values(c).reduce((a, b) => a + b, 0);
+  return { ok: bad.length === 0, at: Date.now(), sections: Object.keys(c).length, records, mismatch: bad.slice(0, 10) };
+}
+
+/* two-step login */
+const crypto2 = require('crypto');
+const B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+function b32enc(buf) { let bits = ''; for (const b of buf) bits += b.toString(2).padStart(8, '0'); let out = ''; for (let i = 0; i + 5 <= bits.length; i += 5) out += B32[parseInt(bits.slice(i, i + 5), 2)]; return out; }
+function b32dec(s) { let bits = ''; for (const ch of String(s).toUpperCase().replace(/[^A-Z2-7]/g, '')) bits += B32.indexOf(ch).toString(2).padStart(5, '0'); const out = []; for (let i = 0; i + 8 <= bits.length; i += 8) out.push(parseInt(bits.slice(i, i + 8), 2)); return Buffer.from(out); }
+function hotp(key, counter) { const b = Buffer.alloc(8); b.writeBigUInt64BE(BigInt(counter)); const h = crypto2.createHmac('sha1', key).update(b).digest(); const o = h[h.length - 1] & 15; const n = ((h[o] & 127) << 24 | h[o + 1] << 16 | h[o + 2] << 8 | h[o + 3]) % 1000000; return String(n).padStart(6, '0'); }
+function totpOk(secret, code) { code = String(code || '').replace(/\D/g, ''); if (code.length !== 6) return false; const key = b32dec(secret), t = Math.floor(Date.now() / 30000); let ok = false; for (const w of [-1, 0, 1]) { const c = hotp(key, t + w); if (crypto2.timingSafeEqual(Buffer.from(c), Buffer.from(code))) ok = true; } return ok; }
+exports._totp = { b32enc, b32dec, hotp, totpOk };   /* local test only */
+const MFA_TTL = 12 * 3600 * 1000;
+async function mfaRole(uid) { const r = (await admin.database().ref('tugwatch_roles/' + uid).once('value')).val(); return r && r.role; }
+async function setMfaClaim(uid, until) { const u = await admin.auth().getUser(uid); const c = Object.assign({}, u.customClaims || {}); if (until) c.mfaUntil = until; else delete c.mfaUntil; await admin.auth().setCustomUserClaims(uid, c); }
+async function tooMany(uid) {
+  const ref = admin.database().ref('tugwatch_mfa_secrets/' + uid + '/fails'), f = (await ref.once('value')).val() || { n: 0, t: 0 };
+  if (Date.now() - f.t > 15 * 60000) return false; return f.n >= 6;
+}
+async function failed(uid) { const ref = admin.database().ref('tugwatch_mfa_secrets/' + uid + '/fails'); await ref.transaction((f) => { f = f || { n: 0, t: 0 }; if (Date.now() - f.t > 15 * 60000) f = { n: 0, t: Date.now() }; f.n++; return f; }); }
+const MFA_OPTS = { region: 'asia-south1', timeoutSeconds: 30, memory: '256MiB' };
+exports.mfa = onCall(MFA_OPTS, async (req) => {
+  if (!req.auth) throw new HttpsError('unauthenticated', 'Sign in first');
+  const uid = req.auth.uid, role = await mfaRole(uid), d = req.data || {}, db = admin.database();
+  if (role !== 'master' && role !== 'admin') throw new HttpsError('permission-denied', 'Two-step login is for Master and Admin');
+  const secRef = db.ref('tugwatch_mfa_secrets/' + uid), pubRef = db.ref('tugwatch_mfa/' + uid);
+  const s = (await secRef.once('value')).val() || {};
+  if (d.op === 'status') return { on: !!s.secret, until: (req.auth.token && req.auth.token.mfaUntil) || 0 };
+  if (d.op === 'start') {
+    const secret = b32enc(crypto2.randomBytes(20)), name = String(d.name || 'TugWatch').replace(/[^\w .@-]/g, '').slice(0, 40) || 'TugWatch';
+    await secRef.update({ pending: secret, pendingAt: Date.now() });
+    return { secret, uri: 'otpauth://totp/' + encodeURIComponent('TugWatch:' + name) + '?secret=' + secret + '&issuer=TugWatch&algorithm=SHA1&digits=6&period=30' };
+  }
+  if (await tooMany(uid)) throw new HttpsError('resource-exhausted', 'Too many wrong codes — wait 15 minutes');
+  if (d.op === 'confirm') {
+    if (!s.pending || Date.now() - (s.pendingAt || 0) > 15 * 60000) throw new HttpsError('failed-precondition', 'Start again');
+    if (!totpOk(s.pending, d.code)) { await failed(uid); throw new HttpsError('invalid-argument', 'Wrong code'); }
+    await secRef.set({ secret: s.pending, at: Date.now() }); await pubRef.set({ on: true, at: Date.now() });
+    const until = Date.now() + MFA_TTL; await setMfaClaim(uid, until); return { ok: true, until };
+  }
+  if (d.op === 'verify') {
+    if (!s.secret) return { ok: true, off: true };
+    if (!totpOk(s.secret, d.code)) { await failed(uid); throw new HttpsError('invalid-argument', 'Wrong code'); }
+    await secRef.child('fails').remove(); const until = Date.now() + MFA_TTL; await setMfaClaim(uid, until); return { ok: true, until };
+  }
+  if (d.op === 'off') {
+    if (!s.secret || !totpOk(s.secret, d.code)) { await failed(uid); throw new HttpsError('invalid-argument', 'Wrong code'); }
+    await secRef.remove(); await pubRef.remove(); await setMfaClaim(uid, 0); return { ok: true };
+  }
+  throw new HttpsError('invalid-argument', 'Unknown');
+});
+
 exports._build = build; exports._html = html; exports._pack = TWPack; /* used by the local test only */
