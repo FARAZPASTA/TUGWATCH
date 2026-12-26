@@ -1,6 +1,6 @@
 {
-  "version": "9.99.33",
+  "version": "9.99.44",
   "minVersion": "9.98.0",
-  "notes": "Cost per vessel by type and month, more animations, confetti.",
+  "notes": "Calendar, timeline, guided tour, read text from photos.",
   "apk": "https://github.com/FARAZPASTA/TUGWATCH/releases/latest"
 }

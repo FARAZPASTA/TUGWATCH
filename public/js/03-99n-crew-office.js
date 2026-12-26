@@ -66,7 +66,7 @@
     var scopes = ['#p-crew', '#p-work-files', '#p-crew-list', '#p-crewlist', '#tw-rts', '#wf-crew', '.overlay.on'];
     scopes.forEach(function (sc) {
       [].forEach.call(document.querySelectorAll(sc), function (root) {
-        if (!root || root.offsetParent === null && !root.classList.contains('overlay')) return;
+        if (!root || (!root.classList.contains('overlay') && !root.closest('.page.on') && !root.closest('.overlay.on'))) return;   /* 9.99.44: no offsetParent (it re-measured the page every 2.5 s) */
         var w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: function (n) { var p = n.parentNode; if (!p || p.closest('.wf-paper,script,style,option,select,textarea,input,.tw-cm,#cz-ui')) return 2; var t = n.nodeValue.trim(); return t && by[t.toUpperCase()] ? 1 : 2; } });
         var nodes = []; var n; while ((n = w.nextNode())) nodes.push(n);
         nodes.forEach(function (n) {
@@ -81,7 +81,7 @@
       });
     });
   }
-  setInterval(function () { if (!window.DB || !DB.crew) return; try { var by = crewIndex(); markOptions(by); markText(by); } catch (e) {} }, 2500);
+  setInterval(function () { if (!window.DB || !DB.crew || document.hidden) return; if (!document.querySelector('.overlay.on, #p-crew.on, #p-work-files.on, #p-crew-list.on, #p-crewlist.on, #tw-rts')) return; try { var by = crewIndex(); markOptions(by); markText(by); } catch (e) {} }, 2500);
   /* warning before a port crew list goes out */
   if (typeof window.twWfPack === 'function') {
     var oPack = window.twWfPack;

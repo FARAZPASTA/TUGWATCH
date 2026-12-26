@@ -148,6 +148,17 @@
     }, 800);
     window['twRenderApp_' + id.replace(/-/g, '_')] = function () { renderApp(id); };
   });
+  /* 9.99.43: a NautiQ or Cash-voucher page you have left keeps running out of sight (the map especially) and makes the
+     rest of TugWatch heavier — close it 30 seconds after you leave; coming back opens it again */
+  var leftAt = {};
+  setInterval(function () {
+    Object.keys(APPS).forEach(function (id) {
+      var p = $i('p-' + id), fr = p && p.querySelector('iframe'); if (!fr) { delete leftAt[id]; return; }
+      if (p.classList.contains('on')) { delete leftAt[id]; return; }
+      if (!leftAt[id]) { leftAt[id] = Date.now(); return; }
+      if (Date.now() - leftAt[id] > 30000) { try { fr.src = 'about:blank'; } catch (e) {} p.innerHTML = ''; delete leftAt[id]; }
+    });
+  }, 5000);
   function renderApp(id, extra) {
     var p = $i('p-' + id); if (!p) return; var a = APPS[id], url = appUrl(id) + (extra || '');
     var fr = p.querySelector('iframe');

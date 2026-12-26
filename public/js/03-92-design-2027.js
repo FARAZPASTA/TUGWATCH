@@ -89,10 +89,10 @@
     X + '.modal{border-radius:22px!important;border:1px solid var(--x-line)!important;box-shadow:var(--x-sh-3)!important}',
     X + '.modal-title{font-weight:800!important;letter-spacing:-.025em!important}',
     /* staggered entrance */
-    X + '.page.on>*{animation:x27in .42s cubic-bezier(.2,.8,.2,1) both}',
+    X + '.page.on>*{animation:x27in .42s cubic-bezier(.2,.8,.2,1) backwards}',
     X + '.page.on>*:nth-child(2){animation-delay:.04s}' + X + '.page.on>*:nth-child(3){animation-delay:.08s}' + X + '.page.on>*:nth-child(4){animation-delay:.12s}' + X + '.page.on>*:nth-child(5){animation-delay:.16s}' + X + '.page.on>*:nth-child(n+6){animation-delay:.2s}',
-    X + '.kpi-grid>*{animation:x27in .5s cubic-bezier(.2,.8,.2,1) both}' + X + '.kpi-grid>*:nth-child(2){animation-delay:.05s}' + X + '.kpi-grid>*:nth-child(3){animation-delay:.1s}' + X + '.kpi-grid>*:nth-child(4){animation-delay:.15s}',
-    '@keyframes x27in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}',
+    X + '.kpi-grid>*{animation:x27in .5s cubic-bezier(.2,.8,.2,1) backwards}' + X + '.kpi-grid>*:nth-child(2){animation-delay:.05s}' + X + '.kpi-grid>*:nth-child(3){animation-delay:.1s}' + X + '.kpi-grid>*:nth-child(4){animation-delay:.15s}',
+    '@keyframes x27in{from{opacity:.35;transform:translateY(8px)}to{opacity:1;transform:none}}',
     '@media (prefers-reduced-motion:reduce){' + X + '.page.on>*,' + X + '.kpi-grid>*{animation:none}}',
     /* floating action + chat buttons */
     X + '#fab-container [class*=fab-main],' + X + '#fab-main,' + X + '#fab-btn{background:var(--x-grad)!important;box-shadow:0 14px 30px -10px color-mix(in oklab,var(--accent) 80%,transparent),inset 0 1px 0 rgba(255,255,255,.3)!important}',

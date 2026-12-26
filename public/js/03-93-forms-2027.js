@@ -92,7 +92,7 @@
     X + '.modal hr{border:0;height:1px;background:linear-gradient(90deg,transparent,var(--x-line-2,#ddd),transparent);margin:18px 0}',
     X + '.modal input[type=checkbox],' + X + '.modal input[type=radio]{accent-color:var(--accent);width:16px;height:16px}',
     /* entrance */
-    X + '.overlay.on .modal .x-in{animation:xin .38s cubic-bezier(.2,.8,.2,1) both}',
+    X + '.overlay.on .modal .x-in{animation:xin .38s cubic-bezier(.2,.8,.2,1) backwards}',
     '@keyframes xin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}',
     '@media (prefers-reduced-motion:reduce){' + X + '.overlay.on .modal .x-in,' + X + '.modal .fg.x-ok>.fl::after{animation:none}}',
     'body.tw-nomotion .x-in{animation:none!important}'

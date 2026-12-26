@@ -175,7 +175,7 @@
   function bodyRows(tb) { var hr = tb.tHead ? null : tb.rows[0]; return [].slice.call(tb.tBodies.length ? tb.tBodies[0].rows : tb.rows).filter(function (r) { return r !== hr && !r.querySelector('th'); }); }
   function tables(root) {
     [].forEach.call(root.querySelectorAll('table'), function (tb) {
-      if (tb.closest('#tw-pp-bar') || tb.dataset.nosort) return;
+      if (tb.closest('#tw-pp-bar, .fc, .gantt-container, #tw-cal') || tb.dataset.nosort) return;
       var H = headers(tb); if (!H.length || H.some(function (h) { return (h.colSpan || 1) > 1; })) return;
       /* S10 · sort */
       if (!tb.dataset.twSort) {

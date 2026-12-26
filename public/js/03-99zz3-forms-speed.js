@@ -89,7 +89,11 @@
   /* ═════════ 🖼 photos load when seen ═════════ */
   function lazyImgs() {
     var I = document.querySelectorAll('.page.on img:not([loading]), .overlay.on img:not([loading])');
-    for (var i = 0; i < I.length && i < 400; i++) { I[i].loading = 'lazy'; I[i].decoding = 'async'; }
+    for (var i = 0; i < I.length && i < 400; i++) {
+      var im = I[i]; im.loading = 'lazy'; im.decoding = 'async';
+      /* 9.99.35: a soft moving shade while a photo loads, then it fades in */
+      if (!im.complete && (im.width > 40 || im.offsetWidth > 40 || !im.width)) { im.classList.add('tw-imgl'); var dn = function () { this.classList.remove('tw-imgl'); this.classList.add('tw-imgin'); }; im.addEventListener('load', dn, { once: true }); im.addEventListener('error', function () { this.classList.remove('tw-imgl'); }, { once: true }); }
+    }
   }
   try { TWUI.ensure('lazy-img', lazyImgs); } catch (e) {}
 
@@ -144,6 +148,8 @@
     + 'html.tw-nav::before{content:"";position:fixed;top:0;left:0;width:100%;height:3px;z-index:2147483000;pointer-events:none;transform-origin:0 50%;background:linear-gradient(90deg,#38bdf8,#2563eb,#7c3aed);box-shadow:0 0 10px rgba(37,99,235,.55);animation:twNav 2.2s cubic-bezier(.1,.7,.2,1) forwards}'
     + 'html.tw-nav.tw-nav-done::before{animation:twNavDone .35s ease-out forwards}'
     + '@keyframes twNav{from{transform:scaleX(.04)}to{transform:scaleX(.86)}}@keyframes twNavDone{0%{transform:scaleX(.9);opacity:1}60%{transform:scaleX(1);opacity:1}100%{transform:scaleX(1);opacity:0}}'
+    + 'img.tw-imgl{background:linear-gradient(100deg,rgba(148,163,184,.18) 30%,rgba(148,163,184,.38) 50%,rgba(148,163,184,.18) 70%) 0 0/300% 100%;animation:twImgSh 1.2s linear infinite;min-height:40px;border-radius:8px}'
+    + '@keyframes twImgSh{from{background-position:100% 0}to{background-position:0 0}}img.tw-imgin{animation:twImgIn .35s ease-out}@keyframes twImgIn{from{opacity:0}to{opacity:1}}'
     /* NProgress bar, in TugWatch colours */
     + '#nprogress{pointer-events:none}#nprogress .bar{background:linear-gradient(90deg,#38bdf8,#2563eb,#7c3aed);position:fixed;z-index:2147483000;top:0;left:0;width:100%;height:3px;border-radius:0 3px 3px 0;box-shadow:0 0 10px rgba(37,99,235,.55)}'
     + '#nprogress .peg{display:block;position:absolute;right:0;width:100px;height:100%;box-shadow:0 0 10px #2563eb,0 0 5px #2563eb;opacity:1;transform:rotate(3deg) translate(0,-4px)}'

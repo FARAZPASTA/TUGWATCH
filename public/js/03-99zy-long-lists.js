@@ -11,14 +11,14 @@
 ═══════════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
-  var LIMIT = 250, FIRST = 150, STEP = 150;
+  var LIMIT = 100, FIRST = 50, STEP = 100;   /* 9.99.44: was 250/150 — the rest now fills in quietly (see fill), so the first view can be much smaller */
   var io = 'IntersectionObserver' in window ? new IntersectionObserver(function (ents) {
     ents.forEach(function (en) { if (en.isIntersecting) more(en.target.__tb, STEP); });
-  }, { rootMargin: '600px 0px' }) : null;
+  }, { rootMargin: '2000px 0px' }) : null;
 
   /* also checked on every scroll (some browsers/containers don't report the end row reliably) */
   var ACTIVE = new Set(), ck = 0;
-  function check() { ck = 0; ACTIVE.forEach(function (tr) { if (!tr.isConnected) { ACTIVE.delete(tr); return; } var r = tr.getBoundingClientRect(); if (r.height && r.top < window.innerHeight + 600) more(tr.__tb, STEP); }); }
+  function check() { ck = 0; ACTIVE.forEach(function (tr) { if (!tr.isConnected) { ACTIVE.delete(tr); return; } var r = tr.getBoundingClientRect(); if (r.height && r.top < window.innerHeight + 2000) more(tr.__tb, STEP * 2); }); }
   document.addEventListener('scroll', function () { if (!ck && ACTIVE.size) ck = requestAnimationFrame(check); }, { capture: true, passive: true });
   function rows(tb) { return tb.rows; }
   function more(tb, n) {
@@ -31,6 +31,17 @@
     if (s) { tb.appendChild(s); s.querySelector('b').textContent = (R.length - left - 1) + ' of ' + (R.length - 1); }
   }
   function all(tb) { more(tb, 1e9); }
+  /* 9.99.44: the rest of the rows are added a little at a time while you're not doing anything, so a fast scroll never
+     reaches an empty part of the list */
+  var idle = window.requestIdleCallback || function (f) { return setTimeout(function () { f({ timeRemaining: function () { return 8; } }); }, 40); };
+  function fill(tb) {
+    idle(function (d) {
+      if (!tb.__lh || !tb.isConnected) return;
+      var p = tb.closest('.page'); if (p && !p.classList.contains('on')) return setTimeout(function () { fill(tb); }, 800);
+      do { more(tb, 60); } while (tb.__lh && d.timeRemaining() > 6);
+      if (tb.__lh) fill(tb);
+    }, { timeout: 400 });
+  }
   window.__twLL = { more: function (tb, n) { return more(tb, n); }, check: function () { return check(); }, size: function () { return ACTIVE.size; } };
   window.twShowAllRows = function (btn) { var tb = btn.closest('tbody'); if (tb) all(tb); };
 
@@ -45,6 +56,7 @@
     tr.innerHTML = '<td colspan="' + cols + '"><span>Showing <b>' + FIRST + ' of ' + n + '</b> — more appear as you scroll</span> <button type="button" class="btn btn-ghost btn-sm" onclick="twShowAllRows(this)">Show all</button></td>';
     tr.__tb = tb; tb.appendChild(tr); tb.__lhRow = tr; tb.__lh = true;
     if (io) io.observe(tr); ACTIVE.add(tr); setTimeout(check, 50);
+    fill(tb);
     tb.__lhBusy = false;
   }
 
@@ -83,7 +95,7 @@
   /* card pages: skip drawing cards that are off screen */
   try { TWUI.ensure('tw-cv', function () {
     var p = document.querySelector('.page.on'); if (!p || p.__cv) return;
-    var C = p.querySelectorAll('.data-card'); if (C.length < 40) return;
+    var C = p.querySelectorAll('.data-card'); if (C.length < 150) return;   /* 9.99.44: was 40 — skipped cards showed blank for a moment on a fast scroll */
     p.__cv = 1; p.classList.add('tw-cv');
   }); } catch (e) {}
 

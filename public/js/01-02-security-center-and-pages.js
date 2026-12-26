@@ -366,15 +366,31 @@ function getTugWatchIDB(cb) {
   }
 }
 
+/* 9.99.34: the device copy is kept one list per entry ("twc:<list>") and only the lists that changed are written.
+   Before, every save copied the WHOLE database (photos and PDFs included) in one go, which froze the screen
+   for a moment after each save and every few seconds while others were working. */
+var __twIdbSig = {}, __twIdbBusy = false, __twIdbAgain = null;
 function saveToIDB(data) {
   if (typeof localforage !== 'undefined') {
     try {
-      var __at = window.__twSaveAt || Date.now();
-      localforage.setItem('tugwatch_master_db', data).then(function(){ return localforage.setItem('tugwatch_master_db_at', __at); }).catch(function(e){
-        console.warn('localForage save error:', e);
+      if (__twIdbBusy) { __twIdbAgain = data; return; }
+      var __at = window.__twSaveAt || Date.now(), H = (window.TWSync && TWSync.hashOf) || null, keys = [], jobs = [], changed = [];
+      Object.keys(data || {}).forEach(function (k) {
+        var v = data[k]; if (v === undefined || typeof v === 'function') return; keys.push(k);
+        var sg; try { sg = H ? H(v) : JSON.stringify(v).length; } catch (e) { sg = Math.random(); }
+        if (__twIdbSig[k] === sg) return;
+        __twIdbSig[k] = sg; changed.push(k); jobs.push(localforage.setItem('twc:' + k, v));
       });
+      Object.keys(__twIdbSig).forEach(function (k) { if (keys.indexOf(k) < 0) { delete __twIdbSig[k]; jobs.push(localforage.removeItem('twc:' + k)); } });
+      if (!jobs.length) return;
+      __twIdbBusy = true;
+      Promise.all(jobs).then(function () { return localforage.setItem('twc:_index', { keys: keys, at: __at, v: 1 }); })
+        .then(function () { return localforage.setItem('tugwatch_master_db_at', __at); })
+        .then(function () { if (!window.__twOldIdbGone) { window.__twOldIdbGone = 1; return localforage.removeItem('tugwatch_master_db'); } })
+        .catch(function (e) { __twIdbSig = {}; console.warn('localForage save error:', e); })
+        .then(function () { __twIdbBusy = false; if (__twIdbAgain) { var d = __twIdbAgain; __twIdbAgain = null; saveToIDB(d); } });
       return;
-    } catch(e){}
+    } catch(e){ __twIdbSig = {}; __twIdbBusy = false; }
   }
   getTugWatchIDB(function(db) {
     if (!db) return;
@@ -391,11 +407,19 @@ function saveToIDB(data) {
 function loadFromIDB(cb) {
   if (typeof localforage !== 'undefined') {
     try {
+      /* 9.99.34: one entry per list; older copies (one big entry) are still read */
+      localforage.getItem('twc:_index').then(function (ix) {
+        if (!ix || !Array.isArray(ix.keys) || !ix.keys.length) return null;
+        return Promise.all(ix.keys.map(function (k) { return localforage.getItem('twc:' + k).then(function (v) { return [k, v]; }, function () { return [k, null]; }); }))
+          .then(function (P) { var o = {}, n = 0; P.forEach(function (p) { if (p[1] !== null && p[1] !== undefined) { o[p[0]] = p[1]; n++; } }); return n ? o : null; });
+      }).catch(function () { return null; }).then(function (split) {
+        if (split) { if (cb) cb(split); return; }
       localforage.getItem('tugwatch_master_db').then(function(val) {
         if (val) { if (cb) cb(val); }
         else { fallbackNativeIDB(cb); }
       }).catch(function() {
         fallbackNativeIDB(cb);
+      });
       });
       return;
     } catch(e){ fallbackNativeIDB(cb); return; }
@@ -503,9 +527,10 @@ function sanitizeDB() {
     });
     // Per-record field repairs (fields render functions iterate over)
     (DB.vessels||[]).forEach(function(v){
-      if (!Array.isArray(v.photos)) { v.photos = []; repaired++; }
-      if (!Array.isArray(v.drawings)) { v.drawings = []; repaired++; }
-      if (!v.mandatoryDocs || typeof v.mandatoryDocs !== 'object') { v.mandatoryDocs = {}; repaired++; }
+      /* 9.99.34: the cloud drops empty lists, so these are put back on every start — normal, not damage: not counted */
+      if (!Array.isArray(v.photos)) v.photos = [];
+      if (!Array.isArray(v.drawings)) v.drawings = [];
+      if (!v.mandatoryDocs || typeof v.mandatoryDocs !== 'object') v.mandatoryDocs = {};
       if (v.customDocs && !Array.isArray(v.customDocs)) { v.customDocs = []; repaired++; }
     });
     (DB.equipMoves||[]).forEach(function(m){

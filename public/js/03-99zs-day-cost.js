@@ -53,6 +53,7 @@
     return 'other';
   }
   window.twCostTypeOf = typeOf;
+  window.__twDcCols = function () { return cols().filter(function (c) { return on(c[0]); }); };
 
   /* unpaid leave days for one person between F and T */
   function lwop(p, F, T) {

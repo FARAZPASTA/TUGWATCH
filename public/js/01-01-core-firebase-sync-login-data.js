@@ -2094,13 +2094,16 @@ var __twLiveCols = {}, __twLiveT = null, __twIdbT = null;
    (with big fuel logs this froze phones for seconds). Now: first value at once, later changes
    are gathered for 250 ms and only the newest is applied. */
 var __twWatch = {};
+/* 9.99.34: logs and notes that change with every click anyone makes are taken in every 4 s at most, not on each change —
+   with several people working, they kept the app busy redrawing while you typed */
+var TW_LOWP = { log: 1, activityLog: 1, changeLog: 1, loginHistory: 1, signOnLog: 1, companyVaultLog: 1 };
 function twFbWatch(col, fn, onErr, persist) {
   if (__twWatch[col] || typeof FB_DB === 'undefined' || !FB_DB) return null;
   var st = __twWatch[col] = { snap: null, t: 0, n: 0, persist: !!persist };
   var ref = FB_DB.ref('tugwatch/' + col);
   ref.on('value', function (snap) {
     st.snap = snap; if (st.t) return;
-    st.t = setTimeout(function () { st.t = 0; var x = st.snap; st.snap = null; if (!x) return; try { fn(x); } catch (e) { console.warn('sync ' + col, e); } }, st.n++ ? 250 : 0);
+    st.t = setTimeout(function () { st.t = 0; var x = st.snap; st.snap = null; if (!x) return; try { fn(x); } catch (e) { console.warn('sync ' + col, e); } }, st.n++ ? (TW_LOWP[col] ? 4000 : 250) : 0);
   }, onErr || function () {});
   st.ref = ref; return ref;
 }

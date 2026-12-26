@@ -125,6 +125,7 @@
       return { el: c, key: key, label: t || c.id || 'Block' };
     }).filter(function (b) { return b.key !== 't:'; });
   }
+  window.__twCzApi = { mine: function () { return mine(); }, savePrefs: function (m) { return savePrefs(m); }, applyAll: function () { try { applyAll(); } catch (e) {} }, dashBlocks: function () { return dashBlocks(); } };   /* 9.99.39: for drag-to-arrange */
   function applyDash(p) {
     var d = $i('p-dashboard'); if (!d) return;
     var dd = p.dash || {}, ord = dd.order || [], hid = dd.hide || [];

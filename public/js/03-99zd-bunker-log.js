@@ -32,8 +32,22 @@
   /* is this receipt already in the fuel log? (the litres received within 3 days) */
   /* 9.99.31: the reconciliation was worked out again for every receipt (≈0.9 s on the fuel page); now once, kept until the data changes */
   var RC = { k: '', m: null };
+  var SG = { r: null, s: '' };
+  function sigOf() {
+    var rv = window.__twDataRev; if (rv != null && SG.r === rv) return SG.s;   /* nothing saved since last time */
+    SG.r = rv; SG.s = sigOf2(); return SG.s;
+  }
+  function sigOf2() {
+    var h = 0, B = DB.bunkerReceipts || [], H = DB.hsd || {}, n2 = 0;
+    function add(x) { x = String(x); for (var i = 0; i < x.length; i++) h = (h * 31 + x.charCodeAt(i)) | 0; }
+    for (var i = 0; i < B.length; i++) { var r = B[i]; if (r) add(r.id + ':' + r.vessel + ':' + r.date + ':' + r.qty + ':' + (r.logAdded ? 1 : 0)); }
+    for (var key in H) { var e = H[key]; n2++; if (!e || !e.trips) continue; for (var j = 0; j < e.trips.length; j++) { var t = e.trips[j]; if (t && t.hsd && t.hsd.recv) add(key + t.hsd.recv); } }
+    return B.length + '|' + n2 + '|' + h;
+  }
   function recon() {
-    var k = (window.__twDataRev || 0) + '|' + (DB.bunkerReceipts || []).length + '|' + Object.keys(DB.hsd || {}).length;
+    /* 9.99.44: keyed on the receipts and the litres received in the log only — any save anywhere (crew, a certificate)
+       used to throw the result away, and it took about half a second to work out again each time the Fuel page opened */
+    var k = sigOf();
     if (RC.k === k && RC.m) return RC.m;
     var m = {}; try { (twBunkerReconData().rows || []).forEach(function (x) { if (x.b && x.b.id != null && !(x.b.id in m)) m[x.b.id] = x; }); } catch (e) {}
     RC = { k: k, m: m }; return m;

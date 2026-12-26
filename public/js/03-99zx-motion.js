@@ -48,11 +48,14 @@
   }
   function syncPill(instant) { var on = document.querySelector('#sidebar .nav-item.on'); if (on) placePill(on, instant); else if (pill) pill.style.opacity = '0'; }
   var pre = null;
-  document.addEventListener('pointerdown', function (e) {
+  /* 9.99.42: on a phone a finger touching the screen may be the start of a scroll, not a tap — so there we wait for the tap itself */
+  function tapEv(e) { return e.type === 'click' ? !e.__twMouse : e.pointerType === 'mouse' || e.pointerType === 'pen'; }
+  function onTap(fn) { document.addEventListener('pointerdown', function (e) { if (tapEv(e)) fn(e); }, true); document.addEventListener('click', function (e) { if (e.pointerType === 'mouse' || (e.detail && !e.pointerType && window.matchMedia && matchMedia('(pointer:fine)').matches)) return; fn(e); }, true); }
+  onTap(function (e) {
     var n = e.target.closest && e.target.closest('#sidebar .nav-item[data-page]'); if (!n || e.button > 0 || window.__twNoFx) return;
     if (pre) pre.classList.remove('tw-pre'); pre = n; n.classList.add('tw-pre');   /* white text at once, before the page is built */
     placePill(n, false); busy(true, n.getAttribute('data-page'));
-  }, true);
+  });
   try { TWBus.on('page', function () { raf(function () { if (pre) { pre.classList.remove('tw-pre'); pre = null; } syncPill(false); }); }); } catch (e) {}
   window.addEventListener('resize', function () { syncPill(true); });
   document.addEventListener('scroll', function (e) { if (e.target === navBox()) return; }, true);
@@ -72,7 +75,10 @@
         skel.innerHTML = '<div class="sk sk-t"></div><div class="sk-row"><div class="sk sk-c"></div><div class="sk sk-c"></div><div class="sk sk-c"></div><div class="sk sk-c"></div></div>' + new Array(7).join('<div class="sk sk-l"></div>');
         document.body.appendChild(skel);
       }
-      skelT = setTimeout(function () { busy(false); }, 4000);   /* never stays stuck */
+      /* 9.99.42: hide it as soon as the new page is on screen — some buttons (the phone's bottom bar) change page
+         without announcing it, and the grey boxes then stayed for 4 seconds over a page that was already there */
+      var want = 'p-' + page, t0 = Date.now();
+      (function watch() { if (!skel) return; var on = document.querySelector('.page.on'); if ((on && on.id === want) || Date.now() - t0 > 1500) { raf(function () { busy(false); }); return; } skelT = setTimeout(watch, 60); })();
     } else {
       document.documentElement.classList.remove('tw-busy');
       if (skel) { var s = skel; skel = null; s.classList.add('out'); setTimeout(function () { s.remove(); }, 180); }
@@ -83,11 +89,11 @@
   /* handoff: only the top few parts of the new page slide in, and only for a moment */
   try { TWBus.on('page', function () { var p = document.querySelector('.page.on'); if (!p || !animOn()) return; p.classList.add('tw-in'); setTimeout(function () { p.classList.remove('tw-in'); }, 520); }); } catch (e) {}
   /* a page opened from anywhere else (bottom bar, search, links): the same, from the moment of the tap */
-  document.addEventListener('pointerdown', function (e) {
+  onTap(function (e) {
     var t = e.target.closest && e.target.closest('.mob-nav-item[data-p], [onclick*="go(\'"], [onclick*="showPage(\'"]'); if (!t || t.closest('#sidebar')) return;
     var m = (t.getAttribute('onclick') || '').match(/(?:go|showPage)\('([a-z0-9-]+)'/) || [0, t.getAttribute('data-p')];
     if (m[1] && m[1] !== 'menu') busy(true, m[1]);
-  }, true);
+  });
 
   /* ═════════ 🔍 search that widens and answers while you type ═════════ */
   function pages() {

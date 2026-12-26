@@ -32,6 +32,7 @@
   function setMine(a) { try { localStorage.setItem(key(), JSON.stringify(a.slice(0, 40))); } catch (e) {} draw(); }
   function shared() { var a = mc().sharedPins; return Array.isArray(a) ? a : []; }
   function all() { var S = shared().map(function (p) { return Object.assign({ sh: 1 }, p); }), M = mine(); var seen = {}; return S.concat(M).filter(function (p) { var k = p.t + '|' + p.id + '|' + (p.act || ''); if (seen[k]) return false; seen[k] = 1; return true; }); }
+  window.__twPinsApi = { mine: function () { return mine(); }, setMine: function (a) { setMine(a); }, all: function () { return all(); }, open: function (p) { open(p); } };
   function same(a, b) { return a.t === b.t && a.id === b.id && (a.act || '') === (b.act || ''); }
 
   /* ═════════ what is under the mouse ═════════ */
@@ -194,7 +195,9 @@
   };
   /* a button in ⏱ Speed check */
   if (typeof window.twSpeedCheck === 'function' && !window.twSpeedCheck.__slow) {
-    var oS = window.twSpeedCheck; window.twSpeedCheck = function () { var r = oS.apply(this, arguments); setTimeout(function () { var m = document.querySelector('.overlay.on .modal'); if (m && !m.querySelector('.tw-slow-btn')) { var b = document.createElement('button'); b.className = 'btn btn-outline btn-sm tw-slow-btn'; b.style.margin = '8px 0'; b.textContent = '🐢 Slow taps (' + SLOW.length + ')'; b.onclick = window.twSlowTaps; var t = m.querySelector('.modal-title'); (t || m.firstChild).insertAdjacentElement('afterend', b); } }, 300); return r; }; window.twSpeedCheck.__slow = 1;
+    var oS = window.twSpeedCheck; window.twSpeedCheck = function () { var r = oS.apply(this, arguments); setTimeout(function () { var m = document.querySelector('.overlay.on .modal'); if (m && !m.querySelector('.tw-slow-btn')) { var b = document.createElement('button'); b.className = 'btn btn-outline btn-sm tw-slow-btn'; b.style.margin = '8px 0'; b.textContent = '🐢 Slow taps (' + SLOW.length + ')'; b.onclick = window.twSlowTaps; var t = m.querySelector('.modal-title'); (t || m.firstChild).insertAdjacentElement('afterend', b);
+        /* 9.99.35: photos / PDFs still kept inside the data slow every save and sync */
+        try { if (typeof twMoveScan === 'function' && window.CU && CU.role === 'master') { var it = twMoveScan(), mb = it.reduce(function (a, x) { return a + x.size; }, 0) / 1048576 * 0.75; var fz = document.createElement('div'); fz.style.cssText = 'margin:4px 0 8px;font-size:13px;padding:7px 10px;border-radius:10px;background:' + (it.length ? '#fff7ed;color:#9a3412' : '#f0fdf4;color:#166534'); fz.innerHTML = it.length ? '📦 <b>' + it.length + ' photo(s)/file(s) — ' + mb.toFixed(1) + ' MB</b> are still inside the data (slows every save and sync). <button class="btn btn-primary btn-sm" onclick="twMoveFilesTool()">Move to Storage</button>' : '📦 No files inside the data — all photos and PDFs are in Storage ✓'; b.insertAdjacentElement('afterend', fz); } } catch (e) {} } }, 300); return r; }; window.twSpeedCheck.__slow = 1;
   }
 
   /* ═════════ keep it drawn ═════════ */
