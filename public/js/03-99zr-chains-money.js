@@ -229,6 +229,7 @@
 
   /* ═════════ 📰 what changed ═════════ */
   var NEWS = {
+    '9.99.51': ['📜 My day: “certificates due in 15 days” now opens only those certificates, with a Show all button.'],
     '9.99.50': ['🚢 Fleet status replaces the Tug map: one row per tug — where, status, job, last update (red when old) and next due.', '⛽ Fuel watch: every tug compared with its own normal litres per hour, flagged days in one place, sensitivity set by the Master.', '✨ Calmer motion: a small ✓ on the button you pressed, numbers only count when they change, Full dashboard opens smoothly, empty required fields nudge once.', '🔑 Sign-in: no big ✓ and no green streak.'],
     '9.99.49': ['🦊 Firefox: the always-moving bits (ticker dot, pulsing chips and badges, floating icons) now rest after a moment, so Firefox stops redrawing the screen nonstop.', '📊 Speed this week now shows Freezes over 1 s for each person and device, to track the Firefox pauses from real use.'],
     '9.99.48': ['🦊 Firefox freezes fixed (found with your Firefox recording): a background check re-read every record every 1.5 seconds to count unsent changes — it now only runs while offline, and its answer is remembered. The alert list is now worked out once and reused instead of up to every second.'],
