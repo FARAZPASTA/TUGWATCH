@@ -1825,10 +1825,18 @@ var TWSync = (function () {
     window.addEventListener('online', function () { schedule(500); });
     document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') runSync(); });
     window.addEventListener('beforeunload', function (e) {
-      try { if (pendingCount() > 0) { runSync(); e.preventDefault(); e.returnValue = 'Changes are still being saved to the cloud.'; return e.returnValue; } } catch (er) {}
+      try { if (pendingCount(true) > 0) { runSync(); e.preventDefault(); e.returnValue = 'Changes are still being saved to the cloud.'; return e.returnValue; } } catch (er) {}
     });
   }
-  function pendingCount() {
+  /* 9.99.48: remembered — the full count re-reads every record of every list. Same answer while nothing was
+     saved and less than 5 s passed; status screens and the leave-page check still get a fresh count. */
+  var PC = { r: -1, t: 0, n: 0 };
+  function pendingCount(fresh) {
+    var rv = window.__twDataRev || 0, now = Date.now();
+    if (!fresh && PC.r === rv && now - PC.t < 5000) return PC.n;
+    PC.n = pendingCount2(); PC.r = rv; PC.t = Date.now(); return PC.n;
+  }
+  function pendingCount2() {
     var n = 0;
     try { Object.keys(DB).forEach(function (c) { if (!NEVER_SYNC[c] && shadow[c]) n += localDiff(c).n; }); } catch (e) {}
     return n;

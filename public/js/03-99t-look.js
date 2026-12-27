@@ -172,7 +172,14 @@
   window.twNavOpenAll = function (on) { var o = {}; if (on) GROUPS.forEach(function (g) { o[g[0]] = 1; }); else o.home = 1; saveOpen(o); navSig = ''; arrangeNav(); };
 
   /* ═════════════ U1 · home screen ═════════════ */
-  function alertsNow() { try { return (typeof twAlertItems === 'function' ? twAlertItems() : []).filter(function (i) { return !i.ack && !i.done; }); } catch (e) { return []; } }
+  /* 9.99.48: remembered until something is saved (or 30 s) — this ran every 0.7 s through 12 add-ons and made Firefox stutter */
+  var ALN = { r: -1, t: 0, d: '', v: [] };
+  function alertsNow() {
+    var rv = window.__twDataRev || 0, now = Date.now(), dd = new Date().toDateString();
+    if (ALN.r === rv && ALN.d === dd && now - ALN.t < 30000) return ALN.v;
+    var v = []; try { v = (typeof twAlertItems === 'function' ? twAlertItems() : []).filter(function (i) { return !i.ack && !i.done; }); } catch (e) {}
+    ALN = { r: rv, t: Date.now(), d: dd, v: v }; return v;
+  }
   function fuelToday() {
     var V = L('vessels'), n = 0, lit = 0, y = new Date(Date.parse(td() + 'T00:00:00Z') - 864e5).toISOString().slice(0, 10);
     try { var D = TWFuelCore.days(DB.hsd || {}); V.forEach(function (v) { if ((D[v.id] || []).some(function (d) { return d.date === td(); })) n++; }); } catch (e) {}

@@ -231,7 +231,7 @@
   function pending() { try { return window.TWSync && TWSync.pendingCount ? TWSync.pendingCount() : 0; } catch (e) { return 0; } }
   setInterval(function () {
     if (!window.CU) return;
-    var off = navigator.onLine === false || (window.TWSync && TWSync.isConnected && TWSync.isConnected() === false && navigator.onLine === false), n = pending(), bar = $i('tw-off');
+    var off = navigator.onLine === false || (window.TWSync && TWSync.isConnected && TWSync.isConnected() === false && navigator.onLine === false), n = (off || wasOff) ? pending() : 0, bar = $i('tw-off');   /* 9.99.48: counting waiting entries re-read every record — only needed while offline (it froze Firefox every 1.5 s) */
     if (off) {
       if (!bar) { bar = document.createElement('div'); bar.id = 'tw-off'; document.body.appendChild(bar); }
       bar.className = 'off'; bar.innerHTML = '📴 <b>No signal</b> — keep working. Entries are saved on this ' + (innerWidth < 800 ? 'phone' : 'device') + ' and sent by themselves when the signal returns.' + (n ? ' <b>' + n + ' waiting to send.</b>' : '') + ' <small>Photos and files need signal.</small>';
