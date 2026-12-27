@@ -5,7 +5,7 @@
     "tugwatch": {
       ".read": "auth != null && root.child('tugwatch_roles').child(auth.uid).child('role').exists()",
       "$section": {
-        ".write": "auth != null && root.child('tugwatch_roles').child(auth.uid).child('role').exists() && (($section !== 'accounts' && $section !== 'users' && $section !== 'dynamicAdmins' && $section !== 'masterPass' && $section !== 'masterUsername' && $section !== 'securityConfig' && $section !== 'adminOverrides' && $section !== 'disabledAdmins' && $section !== 'masterConfig') || root.child('tugwatch_roles').child(auth.uid).child('role').val() === 'master' || root.child('tugwatch_roles').child(auth.uid).child('role').val() === 'admin')"
+        ".write": "(auth != null && root.child('tugwatch_roles').child(auth.uid).child('role').exists() && (($section !== 'accounts' && $section !== 'users' && $section !== 'dynamicAdmins' && $section !== 'masterPass' && $section !== 'masterUsername' && $section !== 'securityConfig' && $section !== 'adminOverrides' && $section !== 'disabledAdmins' && $section !== 'masterConfig') || ((root.child('tugwatch_roles').child(auth.uid).child('role').val() === 'master' || root.child('tugwatch_roles').child(auth.uid).child('role').val() === 'admin') && (!root.child('tugwatch_mfa').child(auth.uid).child('on').exists() || (auth.token.mfaUntil != null && auth.token.mfaUntil > now))))) && (newData.exists() || !data.hasChildren() || root.child('tugwatch_roles').child(auth.uid).child('role').val() === 'master')"
       }
     },
     "tugwatch_meta": {
@@ -28,14 +28,14 @@
       ".read": "auth != null && (root.child('tugwatch_roles').child(auth.uid).child('role').val() === 'master' || root.child('tugwatch_roles').child(auth.uid).child('role').val() === 'admin')",
       "$username": {
         ".read": true,
-        ".write": "auth != null && (root.child('tugwatch_roles').child(auth.uid).child('role').val() === 'master' || (root.child('tugwatch_roles').child(auth.uid).child('role').val() === 'admin' && (!data.exists() || root.child('tugwatch_roles').child(data.child('uid').val()).child('role').val() !== 'master')))"
+        ".write": "(auth != null && (root.child('tugwatch_roles').child(auth.uid).child('role').val() === 'master' || (root.child('tugwatch_roles').child(auth.uid).child('role').val() === 'admin' && (!data.exists() || root.child('tugwatch_roles').child(data.child('uid').val()).child('role').val() !== 'master')))) && (!root.child('tugwatch_mfa').child(auth.uid).child('on').exists() || (auth.token.mfaUntil != null && auth.token.mfaUntil > now))"
       }
     },
     "tugwatch_roles": {
       ".read": "auth != null && (root.child('tugwatch_roles').child(auth.uid).child('role').val() === 'master' || root.child('tugwatch_roles').child(auth.uid).child('role').val() === 'admin')",
       "$uid": {
         ".read": "auth != null && auth.uid === $uid",
-        ".write": "auth != null && (root.child('tugwatch_roles').child(auth.uid).child('role').val() === 'master' || (root.child('tugwatch_roles').child(auth.uid).child('role').val() === 'admin' && data.child('role').val() !== 'master' && (!newData.exists() || newData.child('role').val() === 'admin' || newData.child('role').val() === 'staff')))"
+        ".write": "(auth != null && (root.child('tugwatch_roles').child(auth.uid).child('role').val() === 'master' || (root.child('tugwatch_roles').child(auth.uid).child('role').val() === 'admin' && data.child('role').val() !== 'master' && (!newData.exists() || newData.child('role').val() === 'admin' || newData.child('role').val() === 'staff')))) && (!root.child('tugwatch_mfa').child(auth.uid).child('on').exists() || (auth.token.mfaUntil != null && auth.token.mfaUntil > now))"
       }
     },
     "tugwatch_pwchanged": {
@@ -66,6 +66,16 @@
     "tugwatch_admin": {
       ".read": "auth != null && (root.child('tugwatch_roles').child(auth.uid).child('role').val() === 'master' || root.child('tugwatch_roles').child(auth.uid).child('role').val() === 'admin')",
       ".write": "auth != null && (root.child('tugwatch_roles').child(auth.uid).child('role').val() === 'master' || root.child('tugwatch_roles').child(auth.uid).child('role').val() === 'admin')"
+    },
+    "tugwatch_mfa": {
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || root.child('tugwatch_roles').child(auth.uid).child('role').val() === 'master')",
+        ".write": false
+      }
+    },
+    "tugwatch_mfa_secrets": {
+      ".read": false,
+      ".write": false
     }
   }
 }
