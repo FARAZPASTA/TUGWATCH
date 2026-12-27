@@ -33,7 +33,7 @@
     /* pop-ups: full screen sheet */
     + '.overlay .modal,#twmf .modal,#tw-trip .modal,#tw-crx .modal,#tw-matv .modal,#tw-reqv .modal,#tw-dupf .modal,#tw-dupc .modal,#tw-matl .modal,#tw-mati .modal,[id^="tw-"] > .modal{max-width:100vw!important;width:100%!important;max-height:100dvh!important;border-radius:14px 14px 0 0!important;padding:14px!important;margin:0!important}'
     + '#twmf,#tw-trip,#tw-crx,#tw-matv,#tw-reqv,#tw-dupf,#tw-dupc,#tw-matl,#tw-mati{align-items:flex-end!important;padding:0!important;z-index:10060!important}'
-    + 'body:has(#twmf,#tw-trip,#tw-crx,#tw-matv,#tw-reqv,#tw-dupf,#tw-dupc,#tw-matl,#tw-mati,.overlay.on) #fab-container,body:has(#twmf,#tw-trip,#tw-crx,#tw-matv,#tw-reqv,#tw-dupf,#tw-dupc,#tw-matl,#tw-mati,.overlay.on) [class*="fab"],body:has(#twmf,#tw-trip,#tw-crx,#tw-matv,#tw-reqv,#tw-dupf,#tw-dupc,#tw-matl,#tw-mati,.overlay.on) .tw-chat-btn{display:none!important}'
+    + 'body.tw-ovl #fab-container,body.tw-ovl [class*="fab"],body.tw-ovl .tw-chat-btn{display:none!important}'
     + '.modal{padding-bottom:calc(14px + env(safe-area-inset-bottom))!important}'
     /* vessel cards */
     + '.vacc-hdr{flex-wrap:wrap!important;gap:6px}.vacc-hdr-l{min-width:0;flex:1 1 100%}.vacc-hdr-r{flex-wrap:wrap!important;width:100%!important;justify-content:flex-start!important;gap:4px!important}.vacc-hdr-r>*{flex:0 0 auto}'

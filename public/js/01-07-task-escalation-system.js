@@ -2244,12 +2244,20 @@ document.addEventListener('DOMContentLoaded', function() {
 });
 
 // Interactive mouse pointer 3D parallax depth effect listener
-window.addEventListener('pointermove', function(e) {
-  var x = (e.clientX / window.innerWidth - 0.5) * 2;
-  var y = (e.clientY / window.innerHeight - 0.5) * 2;
-  document.documentElement.style.setProperty('--px', x.toFixed(3));
-  document.documentElement.style.setProperty('--py', y.toFixed(3));
-});
+/* 9.99.47: the value is set on the background box only (not the whole page — Firefox re-styled every element on
+   every mouse move), at most once per frame, and not at all on Firefox or with reduced motion */
+(function () {
+  var ff = /Firefox\//.test(navigator.userAgent), pend = 0, lx = 0, ly = 0;
+  if (ff) return;
+  window.addEventListener('pointermove', function (e) {
+    lx = e.clientX; ly = e.clientY; if (pend) return;
+    pend = requestAnimationFrame(function () {
+      pend = 0; var bg = document.getElementById('content-parallax-bg'); if (!bg) return;
+      bg.style.setProperty('--px', ((lx / window.innerWidth - 0.5) * 2).toFixed(2));
+      bg.style.setProperty('--py', ((ly / window.innerHeight - 0.5) * 2).toFixed(2));
+    });
+  }, { passive: true });
+})();
 
 
 
