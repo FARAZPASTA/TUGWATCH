@@ -128,7 +128,7 @@
       if (noQ.length) { uiAlert('Enter the quantity for:\n• ' + noQ.map(function (x) { return x.item; }).join('\n• ')); return; }
       items.forEach(function (x) { if (!(n(x.rate) > 0) && n(x.cost) > 0 && n(x.qty) > 0) x.rate = Math.round(n(x.cost) / n(x.qty) * 100) / 100; if (!(n(x.cost) > 0) && n(x.rate) > 0) x.cost = Math.round(n(x.rate) * n(x.qty) * 100) / 100; });
       var noP = items.filter(function (x) { return !(n(x.rate) > 0); });
-      if (noP.length && !(window.masterConfig && masterConfig.priceRequired === false)) { uiAlert('Enter the rate (price per unit) for:\n• ' + noP.map(function (x) { return x.item; }).join('\n• ') + '\n\nIt will be remembered and filled in next time.'); return; }
+      if (noP.length && !(window.DB && DB.masterConfig && DB.masterConfig.priceRequired === false)) { uiAlert('Enter the rate (price per unit) for:\n• ' + noP.map(function (x) { return x.item; }).join('\n• ') + '\n\nIt will be remembered and filled in next time.'); return; }
       var batch = (F.edit && F.edit.batch) || ('MPB' + Date.now().toString(36)), base = F.edit && F.edit.recs && F.edit.recs[0];
       if (F.edit) { var ids = F.edit.recs.map(function (r) { return r.id; }); for (var z = mats().length - 1; z >= 0; z--) { var mm = mats()[z]; if (mm && ((mm.id && ids.indexOf(mm.id) >= 0) || F.edit.recs.indexOf(mm) >= 0)) mats().splice(z, 1); } }
       items.forEach(function (x, k) {

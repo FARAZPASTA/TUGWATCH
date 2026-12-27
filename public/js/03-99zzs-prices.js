@@ -10,7 +10,7 @@
    A rate the user typed is never overwritten.
    Used in: 📦 Material provided form, and "Provide" against material requests
    (cost there = rate × qty, filled in; a price is required when giving).
-   Master can turn "price required" off: masterConfig.priceRequired = false.
+   Master can turn "rate required" off with the tickbox in the form (DB.masterConfig.priceRequired).
 ═══════════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
@@ -61,6 +61,10 @@
       if (t.id === 'twmf-supplier') w.querySelectorAll('#twmf-rows tr').forEach(fillRow);
     }, true);
     w.querySelectorAll('#twmf-rows tr').forEach(fillRow);
+    if (window.CU && CU.role === 'master') {
+      var rem = $i('twmf-remember'); if (rem && !$i('twmf-preq')) { var lb = document.createElement('label'); lb.style.cssText = 'font-size:12.5px;display:flex;gap:6px;align-items:center'; lb.innerHTML = '<input type="checkbox" id="twmf-preq"' + (DB.masterConfig && DB.masterConfig.priceRequired === false ? '' : ' checked') + '>💰 Rate required (everyone)'; rem.parentNode.insertAdjacentElement('afterend', lb);
+        $i('twmf-preq').onchange = function () { DB.masterConfig = DB.masterConfig || {}; DB.masterConfig.priceRequired = this.checked; try { saveDB(); toast(this.checked ? 'Rate is now required' : 'Rate is now optional', 'var(--ok)'); } catch (e) {} }; }
+    }
   }
   try { new MutationObserver(function () { if ($i('twmf') && !$i('twmf').__twPm) hookForm(); }).observe(document.body, { childList: true }); } catch (e) {}
 
@@ -88,7 +92,7 @@
     if (typeof window.twMPSave !== 'function' || window.twMPSave.__twPr) return; clearInterval(t0);
     var orig = window.twMPSave;
     window.twMPSave = function (btn) {
-      if (!(window.masterConfig && masterConfig.priceRequired === false)) {
+      if (!(window.DB && DB.masterConfig && DB.masterConfig.priceRequired === false)) {
         var card = btn && btn.closest('.tw-mpb'), miss = [];
         if (card) card.querySelectorAll('tr[data-id]').forEach(function (tr) {
           var res = (tr.querySelector('.tw-mp-r') || {}).value, c = tr.querySelector('.tw-mp-c');
