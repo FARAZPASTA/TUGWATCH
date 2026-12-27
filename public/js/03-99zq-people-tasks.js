@@ -183,7 +183,22 @@
   /* ═════════ 🧒 Simple mode ═════════ */
   var SIMPLE_DEF = ['dashboard', 'fuel', 'tasklist', 'vehicles', 'leave', 'mat-request'];
   function simpleOn() { if (!window.CU || CU.role === 'master' || CU.role === 'admin') return false; var S = (window.DB && DB.masterConfig && DB.masterConfig.simpleMode) || {}; return !!(S.on && (S.on[CU.username] || S.on[CU.id])); }
-  function simplePages() { var S = (DB.masterConfig && DB.masterConfig.simpleMode) || {}; return (S.pages && S.pages.length ? S.pages : SIMPLE_DEF); }
+  function simplePages() { var S = (DB.masterConfig && DB.masterConfig.simpleMode) || {}, u = window.CU ? (CU.username || CU.id) : ''; var by = S.pagesBy && u && S.pagesBy[u]; if (by && by.length) return by; return (S.pages && S.pages.length ? S.pages : SIMPLE_DEF); }   /* 9.99.46: a person can have their own list */
+  /* 9.99.46: each person's own pages, picked from what they really opened (📊 speed numbers, last 14 days) */
+  window.twSimpleFromUse = function (u) {
+    if (!isM() || typeof FB_DB === 'undefined' || !FB_DB) return;
+    var key = String(u).toUpperCase().replace(/[.#$\/\[\]]/g, '_');
+    FB_DB.ref('tugwatch_meta/speed/' + key).once('value').then(function (sn) {
+      var all = sn.val() || {}, cnt = {};
+      Object.keys(all).forEach(function (d) { Object.keys(all[d] || {}).forEach(function (day) { var p = (all[d][day] || {}).p || {}; Object.keys(p).forEach(function (k) { cnt[k] = (cnt[k] || 0) + (p[k][0] || 0); }); }); });
+      var L2 = Object.keys(cnt).filter(function (k) { return cnt[k] >= 2 && document.querySelector('.nav-item[data-page="' + k + '"]'); }).sort(function (a, b) { return cnt[b] - cnt[a]; }).slice(0, 12);
+      if (!L2.length) { uiAlert('No use recorded yet for ' + u + '. Numbers arrive once they use TugWatch 9.99.46 for a day or two.'); return; }
+      if (L2.indexOf('dashboard') < 0) L2.unshift('dashboard');
+      var S = mc().simpleMode = mc().simpleMode || {}; S.pagesBy = S.pagesBy || {}; S.pagesBy[u] = L2;
+      save(['masterConfig'], '🧒 Simple screen for ' + u + ': ' + L2.join(', ')); toast('✓ ' + u + ' now sees ' + L2.length + ' pages they use', 'var(--ok)'); var x = $i('tw-sp'); if (x) { x.remove(); twSimpleSetup(); }
+    }).catch(function (e) { uiAlert('Could not read: ' + (e && e.message || e)); });
+  };
+  window.twSimpleShared = function (u) { var S = mc().simpleMode = mc().simpleMode || {}; if (S.pagesBy) delete S.pagesBy[u]; save(['masterConfig'], '🧒 Simple screen for ' + u + ': shared list'); var x = $i('tw-sp'); if (x) { x.remove(); twSimpleSetup(); } };
   function applySimple() {
     var on = simpleOn(), b = document.body; if (!b) return;
     if (b.classList.contains('tw-simple') !== on) b.classList.toggle('tw-simple', on);
@@ -198,7 +213,8 @@
     var S = mc().simpleMode = mc().simpleMode || {}, P = simplePages();
     var all = [].slice.call(document.querySelectorAll('.nav-item[data-page]')).map(function (n) { return { p: n.getAttribute('data-page'), t: (n.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 40) }; }).filter(function (x, i, A) { return x.p && x.t && A.map(function (y) { return y.p; }).indexOf(x.p) === i; });
     var n = Object.keys(S.on || {}).length;
-    var b = '<div style="font-size:13px;margin-bottom:8px">' + n + ' login(s) use the simple screen. Choose them in 👥 People.</div><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:4px">' + all.map(function (x) { return '<label style="font-size:13px"><input type="checkbox" data-sp="' + E(x.p) + '"' + (P.indexOf(x.p) >= 0 ? ' checked' : '') + '> ' + E(x.t) + '</label>'; }).join('') + '</div><button class="btn btn-primary" style="margin-top:10px" id="sp-save">Save pages</button> <button class="btn btn-ghost" onclick="twPeople()">👥 Choose people</button>';
+    var b = '<div style="font-size:13px;margin-bottom:8px">' + n + ' login(s) use the simple screen. Choose them in 👥 People.</div><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:4px">' + all.map(function (x) { return '<label style="font-size:13px"><input type="checkbox" data-sp="' + E(x.p) + '"' + (P.indexOf(x.p) >= 0 ? ' checked' : '') + '> ' + E(x.t) + '</label>'; }).join('') + '</div><button class="btn btn-primary" style="margin-top:10px" id="sp-save">Save pages</button> <button class="btn btn-ghost" onclick="twPeople()">👥 Choose people</button>'
+      + (n ? '<div style="margin-top:14px;font-weight:700">Per person</div><div style="font-size:12px;color:var(--t3);margin-bottom:6px">Give someone only the pages they really use (from the last 14 days), or the shared list above.</div>' + Object.keys(S.on || {}).map(function (u) { var own = S.pagesBy && S.pagesBy[u]; return '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 0;border-top:1px solid var(--b1)"><b style="min-width:110px">' + E(u) + '</b><span style="font-size:12px;color:var(--t3);flex:1">' + (own ? own.length + ' own pages: ' + E(own.join(', ')) : 'shared list') + '</span><button class="btn btn-outline btn-sm" onclick="twSimpleFromUse(\'' + E(u) + '\')">✨ From what they use</button>' + (own ? '<button class="btn btn-ghost btn-sm" onclick="twSimpleShared(\'' + E(u) + '\')">Shared list</button>' : '') + '</div>'; }).join('') : '');
     box('tw-sp', '🧒 Simple screen', 'Pages shown to logins with the simple screen. Buttons and text are bigger for them.', b, 720);
     $i('sp-save').onclick = function () { var L2 = [].slice.call(document.querySelectorAll('#tw-sp [data-sp]:checked')).map(function (c) { return c.getAttribute('data-sp'); }); if (!L2.length) { uiAlert('Tick at least one page.'); return; } S.pages = L2; save(['masterConfig'], '🧒 Simple screen pages: ' + L2.join(', ')); toast('Saved ✓', 'var(--ok)'); $i('tw-sp').remove(); };
   };

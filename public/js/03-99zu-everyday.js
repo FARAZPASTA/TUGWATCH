@@ -319,6 +319,19 @@
   try { TWUI.ensure('tw-myday', drawMyDay); } catch (e) {}
 
   /* ═════════ 🗜 shrink photos before upload ═════════ */
+  var DOCS = /cert|doc|vault|file|letter|survey|insur|licen|regist|contract|invoice|bill|receipt|passport|cdc|stcw|medical|endorse|agreement|policy|class|statutory|pdf|scan/i;
+  function keepOriginal(inp) {
+    var own = inp.id + ' ' + (inp.name || '');
+    if (inp.closest('#companies-grid, [id*="logo"], [id*="brand"]')) return true;
+    if (/photo|pic|image|img|progress|repair|defect|damage/i.test(own)) return false;   /* everyday photos (a PDF in them is never touched) */
+    if (/pdf|application\//i.test(inp.getAttribute('accept') || '')) return true;          /* a box that also takes PDFs is a document box */
+    var ctx = inp.id + ' ' + (inp.name || '') + ' ' + (inp.className || '');
+    var box = inp.closest('.overlay, .modal, .page, [id]');
+    for (var el = inp, n = 0; el && n < 8; el = el.parentElement, n++) ctx += ' ' + (el.id || '') + ' ' + (typeof el.className === 'string' ? el.className : '');
+    var title = box ? ((box.querySelector('.modal-title, .page-hdr-title, h2, h3') || {}).textContent || '') : '';
+    return DOCS.test(ctx + ' ' + title);
+  }
+  window.twKeepsOriginal = keepOriginal;
   function shrink(file) {
     return new Promise(function (res) {
       if (!file || !/^image\/(jpe?g|heic|heif|webp)$/i.test(file.type) || file.size < 350 * 1024) return res(file);
@@ -338,6 +351,7 @@
   document.addEventListener('change', function (e) {
     var inp = e.target; if (!inp || inp.type !== 'file' || inp.__twShrunk || opt().shrink === false || !inp.files || !inp.files.length) { if (inp) inp.__twShrunk = false; return; }
     if (/sign|stamp|logo|seal/i.test(inp.id + ' ' + (inp.name || '') + ' ' + (inp.className || ''))) return;
+    if (keepOriginal(inp)) return;   /* 9.99.46: certificates and documents keep the original — only everyday photos are made smaller */
     var big = [].some.call(inp.files, function (f) { return /^image\/(jpe?g|heic|heif|webp)$/i.test(f.type) && f.size >= 350 * 1024; });
     if (!big || typeof DataTransfer === 'undefined') return;
     e.stopImmediatePropagation(); e.preventDefault();

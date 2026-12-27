@@ -229,6 +229,7 @@
 
   /* ═════════ 📰 what changed ═════════ */
   var NEWS = {
+    '9.99.46': ['📝 Daily tug report fills in diesel received, hour meters and the job (from bunker receipts and the Trip Register); 📋 Same as yesterday button.', '⚡ Pages you go back to appear instantly when nothing changed.', '🖼️ Only everyday photos are made smaller — certificates and documents keep the original.', '📊 Speed this week (Master controls), 🧹 Data clean-up check, 🧒 per-person simple menus.', '🔄 New versions download in the background before you are asked to reload.'],
     '9.99.45': ['📱 Phone menu scrolls again, top to bottom — nothing hidden behind the bottom bar. The 12 tool buttons are folded into one “🧰 Tools” row (tap to open).'],
     '9.99.44': ['⚡ Faster pages: Certificates opens in about half the time, Fuel no longer freezes for a second after opening, long lists show at once and fill in the rest quietly.', '🖥️ Fast scrolling no longer leaves blank areas — pages and the side menu use far less graphics memory.', '✨ Animations kept, but pages start already mostly visible so you can read straight away.'],
     '9.99.43': ['🧭 NautiQ and 🧾 Cash vouchers now close 30 seconds after you leave them, so they stop running in the background and slowing the rest of TugWatch. Going back opens them again in a second or two.'],
