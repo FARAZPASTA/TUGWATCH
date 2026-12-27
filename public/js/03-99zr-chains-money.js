@@ -229,6 +229,7 @@
 
   /* ═════════ 📰 what changed ═════════ */
   var NEWS = {
+    '9.99.49': ['🦊 Firefox: the always-moving bits (ticker dot, pulsing chips and badges, floating icons) now rest after a moment, so Firefox stops redrawing the screen nonstop.', '📊 Speed this week now shows Freezes over 1 s for each person and device, to track the Firefox pauses from real use.'],
     '9.99.48': ['🦊 Firefox freezes fixed (found with your Firefox recording): a background check re-read every record every 1.5 seconds to count unsent changes — it now only runs while offline, and its answer is remembered. The alert list is now worked out once and reused instead of up to every second.'],
     '9.99.47': ['🦊 Firefox: much less lag — moving the mouse no longer makes Firefox re-check the whole page, the faint background pictures stop blurring and drifting on Firefox, and one page-wide rule that Firefox re-checked after every change is gone.'],
     '9.99.46': ['📝 Daily tug report fills in diesel received, hour meters and the job (from bunker receipts and the Trip Register); 📋 Same as yesterday button.', '⚡ Pages you go back to appear instantly when nothing changed.', '🖼️ Only everyday photos are made smaller — certificates and documents keep the original.', '📊 Speed this week (Master controls), 🧹 Data clean-up check, 🧒 per-person simple menus.', '🔄 New versions download in the background before you are asked to reload.'],

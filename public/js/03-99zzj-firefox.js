@@ -16,7 +16,11 @@
   var st = document.createElement('style');
   st.textContent = 'html.tw-ff .px-layer,html.tw-ff #px-ship,html.tw-ff #px-compass,html.tw-ff #px-waves,html.tw-ff #px-texture{animation:none!important;filter:none!important;transition:none!important;transform:none!important;will-change:auto!important}'
     + 'html.tw-ff #content-parallax-bg{clip-path:none!important}'
-    + 'html.tw-ff .ticker-pulse{box-shadow:none!important}';
+    + 'html.tw-ff .ticker-pulse{box-shadow:none!important;animation:none!important;opacity:1!important}'
+    /* 9.99.49: nonstop animations made Firefox redraw ~50 times a second (seen in the recording) — on Firefox they
+       pulse 3 times and rest, or stay still; loading spinners and the loading placeholder are unchanged */
+    + 'html.tw-ff .tw-oh-chip.off,html.tw-ff .tw-pulse1,html.tw-ff #sidebar .nav-item.tw-pulse-nav .nav-badge,html.tw-ff #sidebar .nav-item.tw-pulse-nav .nb{animation-iteration-count:3!important}'
+    + 'html.tw-ff .tw-emp-i,html.tw-ff #tw-sync-lab.tw-sync-ok,html.tw-ff .tw-mic.on{animation:none!important}';
   document.head.appendChild(st);
 
   /* floating buttons hide while a form is open */
