@@ -76,7 +76,7 @@
         /* litres per hour far from normal */
         if (norm && d.meMin >= 60 && d.meL > 0) {
           var r = d.meL / (d.meMin / 60);
-          if (r > norm * 1.6 || r < norm * 0.5) push('lph', d.date, 'M/E used ' + Math.round(r) + ' L per hour on ' + dmy(d.date) + ' — normal for this vessel is about ' + Math.round(norm) + ' L/hr (' + fmtN(d.meL) + ' L in ' + Math.floor(d.meMin / 60) + ':' + String(d.meMin % 60).padStart(2, '0') + ' h)', { ratio: r / norm });
+          if (r > norm * ((o && o.hi) || 1.6) || r < norm * ((o && o.lo) || 0.5)) push('lph', d.date, 'M/E used ' + Math.round(r) + ' L per hour on ' + dmy(d.date) + ' — normal for this vessel is about ' + Math.round(norm) + ' L/hr (' + fmtN(d.meL) + ' L in ' + Math.floor(d.meMin / 60) + ':' + String(d.meMin % 60).padStart(2, '0') + ' h)', { ratio: r / norm });
         }
       });
       /* hour meter / RPM counter not moving while the M/E ran (2+ running days in a row) */

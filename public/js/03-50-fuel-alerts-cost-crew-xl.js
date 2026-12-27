@@ -38,7 +38,7 @@
     if (!C) return [];
     var out = [], t = todayS();
     try {
-      if (fcCfg().on !== false) C.checks(DB.hsd || {}, vs(), { today: t, lookback: +fcCfg().days || 30, tolerance: +fcCfg().tol || 20 }).forEach(function (c) {
+      if (fcCfg().on !== false) C.checks(DB.hsd || {}, vs(), { today: t, lookback: +fcCfg().days || 30, tolerance: +fcCfg().tol || 20, hi: +fcCfg().hi || 1.6, lo: +fcCfg().lo || 0.5 }).forEach(function (c) {
         out.push({ key: c.key, kind: 'Fuel check', icon: '⛽', who: c.who, vid: c.vid, date: c.date, page: 'fuel', what: c.what, note: KIND[c.kind] || '', fc: { vid: c.vid, date: c.date } });
       });
       C.missing(DB.hsd || {}, vs(), flCfg(), t, nowHM()).forEach(function (m) {

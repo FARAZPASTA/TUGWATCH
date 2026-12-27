@@ -82,9 +82,10 @@
   }, { passive: true });
 
   /* ═════════════ A3 ✓ on save ═════════════ */
-  var OKRX = /✓|✅|saved|added|recorded|updated|created|received on board|merged|restored/i, BADRX = /fail|error|not |could not|copied|⚠/i, lastOk = 0;
+  var OKRX = /✓|✅|saved|added|recorded|updated|created|received on board|merged|restored/i, BADRX = /fail|error|not |could not|copied|⚠|welcome|signed in|logged in|log in|sign in/i, lastOk = 0;   /* 9.99.50: no tick for the sign-in welcome */
   function tick() {
     if (off() || Date.now() - lastOk < 900) return; lastOk = Date.now();
+    if (typeof window.twBtnTick === 'function' && window.twBtnTick()) { buzz(18); return; }   /* 9.99.50: small tick on the button you pressed */
     var d = document.createElement('div'); d.className = 'tw-okb'; d.innerHTML = '<svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="24"/><path d="M15 27l7 7 15-16"/></svg>';
     document.body.appendChild(d); buzz(18); setTimeout(function () { d.remove(); }, 950);
   }

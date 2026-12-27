@@ -472,6 +472,7 @@
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('.modal-footer .btn-primary, .modal .btn-primary');
     if (!b) return; var x = e.clientX, y = e.clientY;
+    if (typeof window.twBtnTick === 'function') return;   /* 9.99.50: the button tick replaces this one */
     setTimeout(function () { if (!b.isConnected || !b.offsetParent) { var t = document.querySelector('.toast, #toast'); if (!t || /✓|✅|saved|added|updated/i.test(t.textContent || '')) tickBurst(x, y); } }, 450);
   }, false);
 

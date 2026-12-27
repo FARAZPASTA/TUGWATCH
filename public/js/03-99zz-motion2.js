@@ -16,6 +16,7 @@
 
   /* ═════════ 1 🔢 count up ═════════ */
   var NUM = /^([^\d\-]{0,3})(-?[\d,]*\.?\d+)([^\d]{0,6})$/;
+  var LASTV = {};
   function countUp(p) {
     if (!on() || !p) return;
     var E = p.querySelectorAll('.kpi-val, .kpi .n, .tw-count, .tw-md-n');
@@ -23,19 +24,24 @@
     for (var i = 0; i < E.length && n < 12; i++) {
       var el = E[i]; if (el.children.length || el.__twCU) continue;
       var t = el.textContent.trim(), m = t.match(NUM); if (!m) continue;
-      var raw = m[2].replace(/,/g, ''), to = parseFloat(raw); if (!isFinite(to) || Math.abs(to) < 2) continue;
+      var raw = m[2].replace(/,/g, ''), to = parseFloat(raw); if (!isFinite(to)) continue;
+      /* 9.99.50: only when the number changed since this spot was last shown — counts from the old value to the new one */
+      var key = (p.id || '') + '|' + i + '|' + ((el.parentElement && el.parentElement.textContent || '').replace(/[\d,.\s]+/g, ' ').trim().slice(0, 40));
+      var prev = LASTV[key]; LASTV[key] = to; el.__twCU = 1;
+      if (prev == null || prev === to) continue;
       var r = el.getBoundingClientRect(); if (!r.width || r.top > innerHeight) continue;
-      n++; el.__twCU = 1; run(el, t, m[1], to, m[3], (raw.split('.')[1] || '').length, m[2].indexOf(',') >= 0);
+      n++; run(el, t, m[1], to, m[3], (raw.split('.')[1] || '').length, m[2].indexOf(',') >= 0, prev);
     }
   }
-  function run(el, final, pre, to, post, dec, commas) {
+  function run(el, final, pre, to, post, dec, commas, from) {
+    from = from || 0;
     var t0 = performance.now(), D = 650, w = el.getBoundingClientRect().width;
     el.style.minWidth = Math.ceil(w) + 'px'; el.style.display = el.style.display || '';
     function fmt(v) { var s = v.toFixed(dec); if (commas) { var a = s.split('.'); a[0] = Number(a[0]).toLocaleString('en-IN'); s = a.join('.'); } return pre + s + post; }
     (function step(now) {
       if (!el.isConnected || (el.__twCUv != null && el.textContent !== el.__twCUv)) { el.style.minWidth = ''; return; }   /* the page redrew: stop */
       var k = Math.min(1, (now - t0) / D), e = 1 - Math.pow(1 - k, 3);
-      el.__twCUv = k < 1 ? fmt(to * e) : final; el.textContent = el.__twCUv;
+      el.__twCUv = k < 1 ? fmt(from + (to - from) * e) : final; el.textContent = el.__twCUv;
       if (k < 1) raf(step); else el.style.minWidth = '';
     })(t0);
   }
