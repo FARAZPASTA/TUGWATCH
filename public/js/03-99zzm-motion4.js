@@ -54,6 +54,20 @@
     }, 250);
   }, false);
 
+  /* ── alert handled: the row slides away (9.99.52) ── */
+  document.addEventListener('click', function (e) {
+    if (reduce) return;
+    var row = e.target.closest && e.target.closest('.tal-row[data-k]'); if (!row || !e.target.closest('button, .btn, a')) return;
+    var k = row.getAttribute('data-k'), r = row.getBoundingClientRect(), html = row.outerHTML;
+    setTimeout(function () {
+      var still = [].some.call(document.querySelectorAll('.tal-row[data-k]'), function (x) { return x.getAttribute('data-k') === k && x.offsetParent; });
+      if (still) return;
+      var g = document.createElement('div'); g.className = 'tw-alg'; g.innerHTML = html;
+      g.style.cssText = 'position:fixed;left:' + r.left + 'px;top:' + r.top + 'px;width:' + r.width + 'px;height:' + r.height + 'px;z-index:60;pointer-events:none;overflow:hidden';
+      document.body.appendChild(g); requestAnimationFrame(function () { g.classList.add('go'); }); setTimeout(function () { g.remove(); }, 450);
+    }, 380);
+  }, true);
+
   /* ── sign-in: ticker light waits for the Dashboard ── */
   document.documentElement.classList.add('tw-boot');
   function ready() { if (window.CU && document.querySelector('.page.on')) setTimeout(function () { document.documentElement.classList.remove('tw-boot'); }, 1200); else setTimeout(ready, 300); }
@@ -69,6 +83,7 @@
     /* ticker light: fades instead of growing, and only once the app is on screen */
     + '.ticker-pulse{animation-name:twTkFade!important;transform:none!important}@keyframes twTkFade{0%,100%{opacity:.45}50%{opacity:1}}'
     + 'html.tw-boot .ticker-pulse{animation:none!important}'
+    + '.tw-alg{transition:transform .35s cubic-bezier(.4,0,.9,.5),opacity .35s;background:var(--s1,#fff);border-radius:12px;box-shadow:0 6px 18px rgba(15,23,42,.12)}.tw-alg.go{transform:translateX(110%);opacity:0}'
     + '@media (prefers-reduced-motion: reduce){.tw-btick,.tw-nudge,body.tw-dash-anim #p-dashboard>*{animation:none!important}}';
   document.head.appendChild(st);
 })();
