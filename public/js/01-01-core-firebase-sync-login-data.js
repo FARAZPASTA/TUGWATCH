@@ -526,6 +526,7 @@ function _xlsxOut(wb, fname) {
   toast('Report exported: ' + fname);
 }
 /* Vendor spend report */
+function twExportDrydockXL() { exportExcel('drydock'); }
 function reportVendorSpend() {
   var rows = [['Vendor','Category','Orders','Total Spend (₹)','Items Supplied','Avg Delivery (days)','Last Order']];
   (DB.vendors||[]).forEach(function(v){
@@ -583,7 +584,7 @@ function renderReports() {
     {t:'Daily Operations Report (DOR)', d:'Full day logs, engine hours, HSD soundings, voyages & crew on duty', fn:'exportDORExcel', icon:'📋'},
     {t:'Crew Sign-On / Roster Sheet', d:'IMO standard crew list with CDC, INDOS, Passport & Medical dates', fn:'exportCrewRegisterExcel', icon:'👥'},
     {t:'Monthly Bunker & Fuel Log', d:'Fuel received, supplier reconciliation, consumption & efficiency rates', fn:'exportBunkerMonthlyXLSX', icon:'⛽'},
-    {t:'Drydock & Statutory Maintenance', d:'Full timeline of dockings, special surveys, shipyard costs & overhauls', fn:'function(){exportExcel("drydock")}', icon:'⚓'},
+    {t:'Drydock & Statutory Maintenance', d:'Full timeline of dockings, special surveys, shipyard costs & overhauls', fn:'twExportDrydockXL', icon:'⚓'},
     {t:'Vendor Spend Report', d:'Spend, orders, delivery performance per vendor', fn:'reportVendorSpend', icon:'🏷'},
     {t:'Stock Valuation', d:'Every item, quantity × cost, fleet total', fn:'reportStockValuation', icon:'📦'},
     {t:'Inter-Company Settlement', d:'Material issued/received between group companies', fn:'reportInterCompany', icon:'🔄'},

@@ -160,9 +160,9 @@
 
   /* ═════════ 🩺 Data health ═════════ */
   window.twDataHealthItems = function () {
-    var T = td(), out = { fuel: [], pc: [], ndc: [], certs: [] }, used = {};
+    var T = td(), out = { fuel: [], fuelNotes: [], pc: [], ndc: [], certs: [] }, used = {};
     var A = []; try { A = window.__twAlLast || (typeof twAlertItems === 'function' ? twAlertItems() : []); } catch (e) {}
-    A.forEach(function (i) { if (i.ack || i.done) return; var s = (i.kind || '') + ' ' + (i.what || ''); if (/HSD|fuel log|daily log/i.test(s)) out.fuel.push(i); else if (/certif|licen|survey|class/i.test(i.kind || '') && i.days <= 30) out.certs.push(i); });
+    A.forEach(function (i) { if (i.ack || i.done) return; var s = (i.kind || '') + ' ' + (i.what || ''); if (/HSD|fuel log|daily log/i.test(s)) { if (/missing|not received|no fuel log|not sent|no log/i.test(s)) out.fuel.push(i); else out.fuelNotes.push(i); }   /* 9.99.53: only real missing logs count as missing; the rest are notes about a log */ else if (/certif|licen|survey|class/i.test(i.kind || '') && i.days <= 30) out.certs.push(i); });
     var d10 = function (x) { return String(x || '').slice(0, 10); };
     L('portCalls').forEach(function (c) { if (c.ndcOut) used[c.ndcOut] = 1; if (c.ndcIn) used[c.ndcIn] = 1; var a = d10(c.arrival || c.arrDate || c.date); if (a && a <= T && !d10(c.departure || c.depDate)) out.pc.push({ c: c, a: a, n: Math.round((new Date(T) - new Date(a)) / 864e5) }); });
     out.pc.sort(function (a, b) { return b.n - a.n; });
@@ -173,6 +173,7 @@
     var H = twDataHealthItems();
     function sec(t, list, row, page, ok) { return '<div class="tal-sec" style="margin-top:10px">' + t + ' (' + list.length + ')' + (list.length && page ? ' <button class="btn btn-ghost btn-sm" onclick="document.getElementById(\'tw-dh\').remove();go(\'' + page + '\')">Open</button>' : '') + '</div>' + (list.length ? list.slice(0, 40).map(function (x) { return '<div style="font-size:13px;padding:2px 0">' + row(x) + '</div>'; }).join('') : '<div style="font-size:13px;color:var(--ok)">✅ ' + ok + '</div>'); }
     var b = sec('⛽ Fuel logs missing', H.fuel, function (i) { return '<b>' + E(i.who || '') + '</b> — ' + E(i.what || ''); }, 'fuel', 'All boats sent their logs.')
+      + (H.fuelNotes.length ? sec('📝 Fuel log notes to check', H.fuelNotes, function (i) { return '<b>' + E(i.who || '') + '</b> — ' + E(i.what || ''); }, 'fuel', '') : '')
       + sec('⚓ Port calls still open', H.pc, function (x) { return '<b>' + E(vn(x.c.vessel)) + '</b> at ' + E(x.c.port || '?') + ' since ' + fd(x.a) + ' (' + x.n + ' d)'; }, 'vtms', 'No port call left open.')
       + sec('📄 NDCs not joined to a port call (30 days)', H.ndc, function (r) { return '<b>' + E(vn(r.vessel)) + '</b> ' + E(r.ndcNo || '') + ' ' + E((r.fromPort || '?') + ' → ' + (r.toPort || '?')) + ' · ' + fd(r.sailDate || r.issueDate || r.date); }, '', 'Every NDC belongs to a port call.')
       + sec('📜 Certificates expired or due in 30 days', H.certs, function (i) { return '<b>' + E(i.who || '') + '</b> — ' + E(i.what || '') + ' · ' + (i.days < 0 ? Math.abs(i.days) + ' d overdue' : 'in ' + i.days + ' d'); }, 'certificates', 'Nothing due in 30 days.')

@@ -59,12 +59,13 @@
       + '<td style="padding:5px 4px"><input class="fi twmf-qty" type="number" min="0" step="any" value="' + (it.qty === '' || it.qty == null ? '' : it.qty) + '" placeholder="Qty" style="width:80px"></td>'
       + '<td style="padding:5px 4px"><select class="fi twmf-unit" style="width:100px">' + (u && L().units.indexOf(u) < 0 ? '<option selected>' + E(u) + '</option>' : '') + L().units.map(function (x) { return '<option' + (x === u ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select></td>'
       + '<td style="padding:5px 4px"><select class="fi twmf-cat" style="width:140px"><option value="">—</option>' + (it.cat && L().cats.indexOf(it.cat) < 0 ? '<option selected>' + E(it.cat) + '</option>' : '') + L().cats.map(function (x) { return '<option' + (x === it.cat ? ' selected' : '') + '>' + E(x) + '</option>'; }).join('') + '</select></td>'
-      + '<td style="padding:5px 4px"><input class="fi twmf-cost" type="number" min="0" step="any" value="' + (n(it.cost) || '') + '" placeholder="₹" style="width:90px"></td>'
+      + '<td style="padding:5px 4px"><input class="fi twmf-rate" type="number" min="0" step="any" value="' + (n(it.rate) || (n(it.cost) && n(it.qty) ? Math.round(n(it.cost) / n(it.qty) * 100) / 100 : '')) + '" placeholder="₹ / unit" style="width:90px" oninput="twMF.calc(this)"><div class="twmf-pm" style="font-size:10.5px;color:var(--t3);max-width:110px">' + E(it.pm || '') + '</div></td>'
+      + '<td style="padding:5px 4px"><input class="fi twmf-cost" type="number" min="0" step="any" value="' + (n(it.cost) || '') + '" placeholder="₹" style="width:90px" oninput="this.dataset.mine=1"></td>'
       + '<td style="padding:5px 2px;white-space:nowrap"><button type="button" class="btn btn-ghost btn-sm" title="Move up" onclick="twMF.mv(' + i + ',-1)">↑</button><button type="button" class="btn btn-ghost btn-sm" title="Move down" onclick="twMF.mv(' + i + ',1)">↓</button><button type="button" class="btn btn-ghost btn-sm" title="Remove" style="color:var(--err)" onclick="twMF.del(' + i + ')">✕</button></td></tr>';
   }
   function read() {
     if (!$i('twmf')) return;
-    F.items = [].map.call(document.querySelectorAll('#twmf-rows tr'), function (tr) { return { item: tr.querySelector('.twmf-item').value.trim(), qty: tr.querySelector('.twmf-qty').value, unit: tr.querySelector('.twmf-unit').value, cost: tr.querySelector('.twmf-cost').value, cat: tr.querySelector('.twmf-cat').value }; });
+    F.items = [].map.call(document.querySelectorAll('#twmf-rows tr'), function (tr) { return { item: tr.querySelector('.twmf-item').value.trim(), qty: tr.querySelector('.twmf-qty').value, unit: tr.querySelector('.twmf-unit').value, cost: tr.querySelector('.twmf-cost').value, rate: tr.querySelector('.twmf-rate').value, pm: (tr.querySelector('.twmf-pm') || {}).textContent || '', cat: tr.querySelector('.twmf-cat').value }; });
     ['date', 'vessel', 'supplier', 'rcvby', 'rem'].forEach(function (k) { var e = $i('twmf-' + k); if (e) F[k] = e.value.trim(); });
     var r = $i('twmf-remember'); if (r) F.remember = r.checked;
   }
@@ -82,11 +83,11 @@
       + '<div class="fg" style="margin:0"><label class="fl">Supplier / from</label><input class="fi" id="twmf-supplier" value="' + E(F.supplier) + '"></div>'
       + '<div class="fg" style="margin:0"><label class="fl">Received by</label><input class="fi" id="twmf-rcvby" value="' + E(F.rcvby) + '"></div></div>'
       + '<div style="display:flex;align-items:center;gap:8px;margin:6px 0"><div style="font-size:11px;font-weight:800;color:var(--accent);text-transform:uppercase;letter-spacing:.6px">Items (' + F.items.length + ')</div><span style="font-size:11.5px;color:var(--t3)">' + (F.vessel ? '⭐ = in ' + E(vn(F.vessel)) + '\'s item list' : 'choose the vessel to see its usual items') + '</span></div>'
-      + '<div style="border:1px solid var(--b1);border-radius:10px;overflow:auto"><table style="width:100%;border-collapse:collapse;font-size:13px"><tr style="color:var(--t3);font-size:10.5px;text-transform:uppercase;letter-spacing:.5px;background:var(--s2,#f8fafc)"><th></th><th style="text-align:left;padding:6px 4px">Item</th><th style="text-align:left;padding:6px 4px">Qty</th><th style="text-align:left;padding:6px 4px">Unit</th><th style="text-align:left;padding:6px 4px">Category</th><th style="text-align:left;padding:6px 4px">Cost ₹</th><th></th></tr><tbody id="twmf-rows">' + F.items.map(row).join('') + '</tbody></table></div>'
+      + '<div style="border:1px solid var(--b1);border-radius:10px;overflow:auto"><table style="width:100%;border-collapse:collapse;font-size:13px"><tr style="color:var(--t3);font-size:10.5px;text-transform:uppercase;letter-spacing:.5px;background:var(--s2,#f8fafc)"><th></th><th style="text-align:left;padding:6px 4px">Item</th><th style="text-align:left;padding:6px 4px">Qty</th><th style="text-align:left;padding:6px 4px">Unit</th><th style="text-align:left;padding:6px 4px">Category</th><th style="text-align:left;padding:6px 4px">Rate ₹ *</th><th style="text-align:left;padding:6px 4px">Cost ₹</th><th></th></tr><tbody id="twmf-rows">' + F.items.map(row).join('') + '</tbody></table></div>'
       + '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0"><button type="button" class="btn btn-outline btn-sm" onclick="twMF.add()">＋ Add item</button><button type="button" class="btn btn-ghost btn-sm" onclick="twMF.paste()">📋 Paste a list</button>'
       + (boss() ? '<button type="button" class="btn btn-ghost btn-sm" onclick="twMatListsEdit()">⚙️ Categories & units</button>' : '') + '<label style="margin-left:auto;font-size:12.5px;display:flex;gap:6px;align-items:center"><input type="checkbox" id="twmf-remember" ' + (F.remember !== false ? 'checked' : '') + '>⭐ Remember these items for this vessel</label></div>'
       + '<div class="fg" style="margin:0"><label class="fl">Remarks</label><input class="fi" id="twmf-rem" value="' + E(F.rem) + '"></div>'
-      + '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:14px;flex-wrap:wrap"><div style="font-size:12.5px;color:var(--t3)">' + (tot ? 'Total cost ₹ ' + nf(tot) : '') + '</div><div style="display:flex;gap:8px">' + (F.edit && can('mat-provided', 'd') ? '<button class="btn btn-ghost" style="color:var(--err)" onclick="twMF.remove()">🗑 Delete</button>' : '') + '<button class="btn btn-ghost" onclick="twMF.close()">Cancel</button><button class="btn btn-primary" onclick="twMF.save()">💾 Save</button></div></div></div>';
+      + '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:14px;flex-wrap:wrap"><div style="font-size:12.5px;color:var(--t3)">' + (tot && boss() ? 'Total cost ₹ ' + nf(tot) : '<span style="font-size:11.5px">💡 Rates you enter are remembered and filled in next time.</span>') + '</div><div style="display:flex;gap:8px">' + (F.edit && can('mat-provided', 'd') ? '<button class="btn btn-ghost" style="color:var(--err)" onclick="twMF.remove()">🗑 Delete</button>' : '') + '<button class="btn btn-ghost" onclick="twMF.close()">Cancel</button><button class="btn btn-primary" onclick="twMF.save()">💾 Save</button></div></div></div>';
     document.body.appendChild(w);
   }
   var api = window.twMF = {
@@ -114,6 +115,10 @@
       var u = tr.querySelector('.twmf-unit'); if (s.unit) { if (![].some.call(u.options, function (o) { return o.text === s.unit; })) u.insertAdjacentHTML('afterbegin', '<option>' + E(s.unit) + '</option>'); u.value = s.unit; }
       var q = tr.querySelector('.twmf-qty'); if (!q.value && s.qty) q.placeholder = 'last ' + s.qty;
     },
+    calc: function (el) {
+      var tr = el.closest('tr'), r = n(tr.querySelector('.twmf-rate').value), q = n(tr.querySelector('.twmf-qty').value), c = tr.querySelector('.twmf-cost');
+      if (r && q && !c.dataset.mine) c.value = Math.round(r * q * 100) / 100;
+    },
     save: function () {
       read();
       if (!F.vessel) { uiAlert('Choose the vessel.'); return; }
@@ -121,11 +126,14 @@
       if (!items.length) { uiAlert('Add at least one item.'); return; }
       var noQ = items.filter(function (x) { return !(n(x.qty) > 0); });
       if (noQ.length) { uiAlert('Enter the quantity for:\n• ' + noQ.map(function (x) { return x.item; }).join('\n• ')); return; }
+      items.forEach(function (x) { if (!(n(x.rate) > 0) && n(x.cost) > 0 && n(x.qty) > 0) x.rate = Math.round(n(x.cost) / n(x.qty) * 100) / 100; if (!(n(x.cost) > 0) && n(x.rate) > 0) x.cost = Math.round(n(x.rate) * n(x.qty) * 100) / 100; });
+      var noP = items.filter(function (x) { return !(n(x.rate) > 0); });
+      if (noP.length && !(window.masterConfig && masterConfig.priceRequired === false)) { uiAlert('Enter the rate (price per unit) for:\n• ' + noP.map(function (x) { return x.item; }).join('\n• ') + '\n\nIt will be remembered and filled in next time.'); return; }
       var batch = (F.edit && F.edit.batch) || ('MPB' + Date.now().toString(36)), base = F.edit && F.edit.recs && F.edit.recs[0];
       if (F.edit) { var ids = F.edit.recs.map(function (r) { return r.id; }); for (var z = mats().length - 1; z >= 0; z--) { var mm = mats()[z]; if (mm && ((mm.id && ids.indexOf(mm.id) >= 0) || F.edit.recs.indexOf(mm) >= 0)) mats().splice(z, 1); } }
       items.forEach(function (x, k) {
         var keep = F.edit && F.edit.recs[k];
-        mats().push(meta({ id: keep && keep.id && F.edit.recs.length === items.length ? keep.id : uid(), batch: batch, line: k + 1, date: F.date, vessel: F.vessel, item: x.item, qty: n(x.qty), unit: x.unit, cat: x.cat || guessCat(x.item), cost: n(x.cost), supplier: F.supplier, rcvby: F.rcvby, rem: F.rem,
+        mats().push(meta({ id: keep && keep.id && F.edit.recs.length === items.length ? keep.id : uid(), batch: batch, line: k + 1, date: F.date, vessel: F.vessel, item: x.item, qty: n(x.qty), unit: x.unit, cat: x.cat || guessCat(x.item), cost: n(x.cost), rate: n(x.rate), supplier: F.supplier, rcvby: F.rcvby, rem: F.rem,
           photos: (base && base.photos) || [], po: (base && base.po) || null, reqId: keep ? keep.reqId || '' : '', reqRef: keep ? keep.reqRef || '' : '' }));
         if (F.remember) remember(F.vessel, { item: x.item, qty: x.qty, unit: x.unit, cat: x.cat || guessCat(x.item) });
       });

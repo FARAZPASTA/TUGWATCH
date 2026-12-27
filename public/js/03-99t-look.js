@@ -196,7 +196,7 @@
     var f = fuelToday(), mine = myTasks(), late = lateTasks();
     var tile = function (cls, onclick, icon, big, lab, sub) { return '<button class="tw-hero-t ' + cls + '" onclick="' + onclick + '"><span class="tw-hero-i">' + icon + '</span><b class="tw-count">' + big + '</b><span class="tw-hero-l">' + lab + '</span><small>' + sub + '</small></button>'; };
     var h = '<div class="tw-hero-hi"><div><div class="tw-hero-g">' + greet() + ', ' + E(((window.CU && CU.name) || '').split(' ')[0]) + '</div><div class="tw-hero-d">' + E(new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })) + '</div></div>'
-      + '<div class="tw-hero-q"><button onclick="go(\'quick\')">⚡ Quick entry</button><button onclick="go(\'fleet-map\')">🗺 Tug map</button>' + (typeof openWhatsAppFleetBriefingModal === 'function' ? '<button onclick="openWhatsAppFleetBriefingModal()">📲 Briefing</button>' : '') + (boss() && typeof openDisasterRecoveryModal === 'function' ? '<button onclick="openDisasterRecoveryModal()">☁️ Backup</button>' : '') + '</div></div>'
+      + '<div class="tw-hero-q"><button onclick="go(\'quick\')">⚡ Quick entry</button><button onclick="go(\'fleet-map\')">🚢 Fleet status</button>' + (typeof openWhatsAppFleetBriefingModal === 'function' ? '<button onclick="openWhatsAppFleetBriefingModal()">📲 Briefing</button>' : '') + (boss() && typeof openDisasterRecoveryModal === 'function' ? '<button onclick="openDisasterRecoveryModal()">☁️ Backup</button>' : '') + '</div></div>'
       + '<div class="tw-hero">'
       + tile('t-fleet', "go('vessels')", '🚢', c.work + c.port, 'Tugs available', '<span style="color:#16a34a">● ' + c.work + ' working</span> <span style="color:#2563eb">● ' + c.port + ' at port</span>' + (c.off ? ' <span style="color:#d97706">● ' + c.off + ' off hire</span>' : '') + (c.down ? ' <span style="color:#dc2626">● ' + c.down + ' breakdown</span>' : ''))
       + tile(urgent ? 't-red' : 't-ok', "go('due')", '🔔', urgent, 'Need action', urgent ? 'overdue or due this week' : 'nothing urgent ✓')
@@ -232,7 +232,7 @@
 
   /* ═════════════ E3 · numbers count up ═════════════ */
   function countUp(root) {
-    if (reduce) return;
+    if (reduce || true) return;   /* 9.99.53: off — numbers only count when they change (03-99zz-motion2) */
     [].forEach.call(root.querySelectorAll('.tw-count, .kpi-val'), function (el) {
       var t = el.textContent, m = t.match(/^(\D*?)(\d[\d,]*)(\D.*)?$/); if (!m || t.length > 18) return;
       var end = +m[2].replace(/,/g, ''), pre = m[1] || '', post = m[3] || '', comma = m[2].indexOf(',') >= 0; if (!end || end > 1e9) return;
