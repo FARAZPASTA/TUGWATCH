@@ -42,8 +42,8 @@
   }); } catch (e) {}
 
   var st = document.createElement('style');
-  st.textContent = '#login-screen.tw-scene-on{background:#02060d!important}#login-screen.tw-scene-on > [aria-hidden]:not(canvas){display:none!important}'
-    + '#login-screen.tw-scene-on > :not(canvas){position:relative;z-index:1}'
+  st.textContent = '#login-screen.tw-scene-on{background:#02060d!important}#login-screen.tw-scene-on > [aria-hidden]:not(#tw-scene){display:none!important}'
+    + '#login-screen.tw-scene-on > :not(#tw-scene){position:relative;z-index:1}'
     + 'html:not([data-theme=dark]) #login-screen.tw-scene-on{background:#0b3d4c!important}'
     + '@media (min-width:1200px){#login-screen.tw-scene-on{justify-content:flex-end!important;padding-right:6vw!important}}'
     + '#tw-keep-row{color:#334155}';

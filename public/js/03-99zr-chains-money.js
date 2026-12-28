@@ -229,6 +229,7 @@
 
   /* ═════════ 📰 what changed ═════════ */
   var NEWS = {
+    '9.99.64': ['🌊 Fixed: in Firefox the sign-in video was playing but hidden behind a page rule — it now shows.'],
     '9.99.63': ['🌊 Fixed: the sign-in scene video could not play in Firefox (the offline cache was in the way). If a video ever can not play, the scene now shows as a still picture instead of a blank background.'],
     '9.99.62': ['🌊 Firefox now plays a smooth video of the sign-in scene (Firefox on Mac cannot draw it live smoothly). Safari and Chrome keep the live scene.'],
     '9.99.61': ['🌊 Sign-in scene runs smoothly on Firefox too: lighter drawing there (normal resolution, simpler blades, fewer particles) — Safari and Chrome keep full detail.'],
