@@ -32,10 +32,14 @@
     var vis = function () { if (still) return; if (document.hidden) v.pause(); else { var pr = v.play(); if (pr && pr.catch) pr.catch(function () {}); } };
     document.addEventListener('visibilitychange', vis);
     var tick = setInterval(function () {
-      if (!shownV()) { clearInterval(tick); document.removeEventListener('visibilitychange', vis); v.pause(); v.innerHTML = ''; try { v.load(); } catch (e) {} if (v.parentNode) v.parentNode.removeChild(v); vh.classList.remove('tw-scene-on'); window.__twScene = 0; return; }
+      if (!shownV()) { clearInterval(tick); document.removeEventListener('visibilitychange', vis); v.pause(); v.innerHTML = ''; try { v.load(); } catch (e) {} if (v.parentNode) v.parentNode.removeChild(v); vh.classList.remove('tw-scene-on'); vh.style.removeProperty('background'); window.__twScene = 0; return; }
       pick();
     }, 700);
-    window.__twSceneStop = function () { clearInterval(tick); if (v.parentNode) v.parentNode.removeChild(v); vh.classList.remove('tw-scene-on'); window.__twScene = 0; };
+    /* safety net: if the video has not started within 4 s (blocked, or failed to load), show the scene as a still picture */
+    var still2 = function (why) { window.__twSceneErr = why; vh.style.setProperty('background', '#02060d url(media/signin-' + (dark() ? 'dark' : 'light') + '.jpg) left center / cover no-repeat', 'important'); v.style.display = 'none'; };
+    v.addEventListener('error', function () { still2('video error'); }, true);
+    setTimeout(function () { if (!still && (v.readyState < 2 || v.currentTime < 0.05)) { var pr = v.play(); if (pr && pr.catch) pr.catch(function (e) { still2('play blocked: ' + (e && e.name)); }); setTimeout(function () { if (v.currentTime < 0.05) still2('did not start'); }, 1500); } }, 4000);
+    window.__twSceneStop = function () { clearInterval(tick); if (v.parentNode) v.parentNode.removeChild(v); vh.classList.remove('tw-scene-on'); vh.style.removeProperty('background'); window.__twScene = 0; };
     return;
   }
 

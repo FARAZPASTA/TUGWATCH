@@ -6,10 +6,10 @@
    • Cloud files (PDFs/photos) you opened: kept for offline viewing (max 150, 90 days, and given up
      first if the phone runs short of space).
    • Database & sign-in traffic is never touched (Firebase handles its own offline layer). */
-var VERSION = 'tw-v9.99.62';
+var VERSION = 'tw-v9.99.63';
 var APP_CACHE = VERSION + '-app';
 var FILE_CACHE = 'tw-files-v2';
-var PRECACHE = ['./', './index.html', './manifest.json', './css/tugwatch.css', './js/app-core.min.js?v=9.99.62', './js/app-main.min.js?v=9.99.62', './vendor/minisearch.min.js', './vendor/nprogress.js', './vendor/confetti.browser.js', './js/app-main.min.js?v=9.99.62'];
+var PRECACHE = ['./', './index.html', './manifest.json', './css/tugwatch.css', './js/app-core.min.js?v=9.99.63', './js/app-main.min.js?v=9.99.63', './vendor/minisearch.min.js', './vendor/nprogress.js', './vendor/confetti.browser.js', './js/app-main.min.js?v=9.99.63'];
 
 importScripts('./workbox/workbox-sw.js');
 workbox.setConfig({ modulePathPrefix: './workbox/', debug: false });
@@ -34,7 +34,7 @@ var ok200 = new C.CacheableResponsePlugin({ statuses: [200] });
 var okOrOpaque = new C.CacheableResponsePlugin({ statuses: [0, 200] });
 
 /* never cache live data, sign-in or the version check */
-function skip(u) { return /firebaseio\.com|identitytoolkit|securetoken|googleapis\.com\/identity/.test(u.host + u.pathname) || u.pathname.endsWith('/version.json'); }
+function skip(u) { return /firebaseio\.com|identitytoolkit|securetoken|googleapis\.com\/identity/.test(u.host + u.pathname) || u.pathname.endsWith('/version.json') || u.pathname.indexOf('/media/') === 0; }   /* videos are fetched in pieces — Firefox won't play them through the cache */
 
 /* cloud files */
 R.registerRoute(function (o) { return o.url.host === 'firebasestorage.googleapis.com' && o.request.method === 'GET'; },
