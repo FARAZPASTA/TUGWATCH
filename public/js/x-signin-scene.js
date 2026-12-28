@@ -14,6 +14,30 @@
   /* Firefox draws canvas far slower than Safari/Chrome (no GPU help on Mac): lighter settings there */
   var FF = /firefox/i.test(navigator.userAgent) || window.__twSceneFF === 1;
   if (FF) window.__twSceneLite = 1;
+  /* Firefox on Mac can't draw this live smoothly (no graphics-chip help for canvas) —
+     it plays a 10-second recording of the same scene instead; video is decoded on the
+     graphics chip, so it is smooth and almost free. Dark / light follow the theme. */
+  if (FF && !window.__twSceneRecDt) {
+    var vh = document.getElementById('login-screen'); if (!vh) { window.__twScene = 0; return; }
+    var dark = function () { return document.documentElement.getAttribute('data-theme') === 'dark'; };
+    var still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var v = document.createElement('video'); v.id = 'tw-scene'; v.setAttribute('aria-hidden', 'true');
+    v.muted = true; v.loop = true; v.playsInline = true; v.autoplay = !still; v.preload = 'auto';
+    v.setAttribute('muted', ''); v.setAttribute('playsinline', '');
+    v.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:left center;display:block;z-index:0;pointer-events:none';
+    var cur = '';
+    var pick = function () { var t = dark() ? 'dark' : 'light'; if (t === cur) return; cur = t; v.poster = 'media/signin-' + t + '.jpg'; v.innerHTML = '<source src="media/signin-' + t + '.mp4" type="video/mp4"><source src="media/signin-' + t + '.webm" type="video/webm">'; v.load(); if (!still) { var pr = v.play(); if (pr && pr.catch) pr.catch(function () {}); } };
+    pick(); vh.insertBefore(v, vh.firstChild); vh.classList.add('tw-scene-on');
+    var shownV = function () { var cs = getComputedStyle(vh); return cs.display !== 'none' && cs.visibility !== 'hidden' && +cs.opacity > 0.05; };
+    var vis = function () { if (still) return; if (document.hidden) v.pause(); else { var pr = v.play(); if (pr && pr.catch) pr.catch(function () {}); } };
+    document.addEventListener('visibilitychange', vis);
+    var tick = setInterval(function () {
+      if (!shownV()) { clearInterval(tick); document.removeEventListener('visibilitychange', vis); v.pause(); v.innerHTML = ''; try { v.load(); } catch (e) {} if (v.parentNode) v.parentNode.removeChild(v); vh.classList.remove('tw-scene-on'); window.__twScene = 0; return; }
+      pick();
+    }, 700);
+    window.__twSceneStop = function () { clearInterval(tick); if (v.parentNode) v.parentNode.removeChild(v); vh.classList.remove('tw-scene-on'); window.__twScene = 0; };
+    return;
+  }
 
     // =========================================================================
     // COLOR INTERPOLATION & DUAL PALETTES (Dark Night Dock <-> Light Daylight)
@@ -1074,7 +1098,7 @@
     function render() {
       try {
         /* real time, not frames: same speed in Firefox, Safari and Chrome whatever the frame rate */
-        var nowT = performance.now(), dt = Math.min(0.25, Math.max(0.001, (nowT - (window.__twSceneLast || nowT - 33)) / 1000)); window.__twSceneLast = nowT;
+        var nowT = performance.now(), dt = window.__twSceneRecDt ? window.__twSceneRecDt : Math.min(0.25, Math.max(0.001, (nowT - (window.__twSceneLast || nowT - 33)) / 1000)); window.__twSceneLast = nowT;
         var k = dt * 60;   /* the original page assumed 60 frames a second */
         /* slow computer (under ~14 frames a second for 2 s)? drop half the particles once */
         if (time > 4) window.__twSceneAvg = (window.__twSceneAvg || dt) * 0.9 + dt * 0.1;   /* judge only after the app has finished starting */
@@ -1181,7 +1205,7 @@
 
         [-sep, sep].forEach((ox, idx) => {
           const hand = idx === 0 ? 1 : -1;
-          drawAzimuthKort19A(cx + ox, cy, rOuter, rimEdge, yawAng, hand * time * 6.6, idx, hand, s);   /* ~60 rpm look, was 4.2 */
+          drawAzimuthKort19A(cx + ox, cy, rOuter, rimEdge, yawAng, hand * time * 6.671, idx, hand, s);   /* ~60 rpm look (was 4.2); 6.671 makes a 10.125 s clip loop on whole quarter-turns */
         });
 
         // LAYER 5: Minimal subtle foreground micro-particulates & gentle bokeh
@@ -1246,11 +1270,12 @@
     }
     function schedule() {
       if (!alive) return;
+      if (window.__twSceneRecDt) return;   /* recording the Firefox video: frames are stepped by hand */
       if (!shown()) return stop();
       if (still) return;
       timer = setTimeout(function () { if (document.hidden) return schedule(); requestAnimationFrame(render); }, document.hidden ? 1000 : (FF ? 42 : 33));
     }
-    window.__twSceneStop = stop;
+    window.__twSceneStop = stop; window.__twSceneFrame = function () { render(); };
     host.classList.add('tw-scene-on');
     resize();
     requestAnimationFrame(render);

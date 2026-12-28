@@ -229,6 +229,7 @@
 
   /* ═════════ 📰 what changed ═════════ */
   var NEWS = {
+    '9.99.62': ['🌊 Firefox now plays a smooth video of the sign-in scene (Firefox on Mac cannot draw it live smoothly). Safari and Chrome keep the live scene.'],
     '9.99.61': ['🌊 Sign-in scene runs smoothly on Firefox too: lighter drawing there (normal resolution, simpler blades, fewer particles) — Safari and Chrome keep full detail.'],
     '9.99.60': ['🌊 Sign-in scene: runs at the right speed in every browser (it was in slow motion on Firefox), propellers turn a little faster, and slower computers automatically get a lighter version.'],
     '9.99.59': ['🌊 New sign-in scene on computers: twin azimuth thrusters turning under the stern — night dock with floodlights in dark theme, sunlit water in light theme. Phones keep the plain, fast sign-in. Master controls → 🌊 Sign-in scene: On / Off.', '✏️ "Keep me signed in" is readable again in dark theme.'],
