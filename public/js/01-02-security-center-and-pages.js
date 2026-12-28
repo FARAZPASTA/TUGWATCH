@@ -2125,7 +2125,7 @@ function renderVessels() {
       <div class="vacc-hdr" onclick="toggleVC('${v.id}')">
         <div class="vacc-hdr-l">
           <input type="checkbox" class="tw-chk-row" data-col="vessels" data-id="${v.id}" onclick="event.stopPropagation()" onchange="onRowSelectToggle(this,'vessels','${v.id}')" style="width:18px;height:18px;cursor:pointer;accent-color:var(--accent);margin-right:8px" title="Select vessel for batch deletion"/>
-          <div class="vacc-icon"><svg viewBox="0 0 24 24" fill="none"><path d="M3 17h18M3 17l2-6h14l2 6M3 17v3h18v-3M8 11V7a4 4 0 018 0v4"/></svg></div>
+          <div class="vacc-icon"><svg viewBox="0 0 64 64" style="stroke:none;color:var(--accent);width:24px;height:24px"><circle cx="32" cy="32" r="24" fill="none" stroke="currentColor" stroke-width="2.6"></circle><path d="M32 5V11M32 53V59M5 32H11M53 32H59" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"></path><g transform="rotate(45 32 32)"><path d="M32 13C38 19 39 24 39 29V47Q39 51 35 51H29Q25 51 25 47V29C25 24 26 19 32 13Z" fill="currentColor"></path><rect x="28.5" y="31" width="7" height="8" rx="1.5" fill="transparent"></rect></g></svg></div>
           <div><div class="vacc-name">${esc(v.name)}</div><div class="vacc-desc">${esc(v.desc)}</div></div>
         </div>
         <div class="vacc-hdr-r">

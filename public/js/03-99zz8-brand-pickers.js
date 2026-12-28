@@ -1,7 +1,7 @@
 /* ═══════════════════════════════════════════════════════════════════════
    TugWatch 9.99.36 — 🏢 Branding for the Master, + quicker pickers
    🏢 BRANDING (Master › 🎨 Customise › 🏢 Branding, or ⚙ next to the top-bar pins)
-      • logo: 4 TugWatch designs or upload your own (PNG / JPG / SVG, made 256 px)
+      • logo: 5 TugWatch designs ("On course" is the default since 9.99.55) or upload your own (PNG / JPG / SVG, made 256 px)
         → sidebar, sign-in screen and browser tab icon, for everyone
       • app name + line under it (sidebar, sign-in screen, browser tab)
       • sign-in screen welcome line
@@ -21,12 +21,13 @@
   function isM() { return window.CU && CU.role === 'master'; }
   /* four original TugWatch marks, 64×64 viewBox, white on a coloured tile */
   var LOGOS = {
+    course: { name: 'On course', bg: 'linear-gradient(135deg,#1680B0,#1680B0)', svg: '<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="24" fill="none" stroke="#fff" stroke-width="2.6"></circle><path d="M32 5V11M32 53V59M5 32H11M53 32H59" stroke="#fff" stroke-width="2.6" stroke-linecap="round"></path><g transform="rotate(45 32 32)"><path d="M32 13C38 19 39 24 39 29V47Q39 51 35 51H29Q25 51 25 47V29C25 24 26 19 32 13Z" fill="#fff"></path><rect x="28.5" y="31" width="7" height="8" rx="1.5" fill="#1680B0"></rect></g></svg>' },
     tug: { name: 'Tug', bg: 'linear-gradient(135deg,#0ea5e9,#1e3a8a)', svg: '<svg viewBox="0 0 64 64" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 40h48l-6 9H15z" fill="rgba(255,255,255,.18)"/><path d="M20 40V30h16v10"/><path d="M26 30v-7h8v7"/><path d="M30 23v-6"/><path d="M38 40v-5h8l3 5"/><path d="M6 54c4 0 5-2 9-2s5 2 9 2 5-2 9-2 5 2 9 2 5-2 9-2 5 2 9 2"/></svg>' },
     anchor: { name: 'Anchor & radar', bg: 'linear-gradient(135deg,#14b8a6,#0f3d56)', svg: '<svg viewBox="0 0 64 64" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="32" cy="15" r="5"/><path d="M32 20v32"/><path d="M22 28h20"/><path d="M14 40c2 8 9 12 18 12s16-4 18-12"/><path d="M14 40l-3 4M50 40l3 4"/><path d="M44 9a16 16 0 0 1 7 7" opacity=".7"/><path d="M47 4a22 22 0 0 1 10 10" opacity=".45"/></svg>' },
     wheel: { name: 'Helm', bg: 'linear-gradient(135deg,#6366f1,#1e1b4b)', svg: '<svg viewBox="0 0 64 64" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"><circle cx="32" cy="32" r="15"/><circle cx="32" cy="32" r="5" fill="rgba(255,255,255,.25)"/><path d="M32 6v12M32 46v12M6 32h12M46 32h12M13.6 13.6l8.5 8.5M41.9 41.9l8.5 8.5M50.4 13.6l-8.5 8.5M22.1 41.9l-8.5 8.5"/></svg>' },
     wave: { name: 'Bow wave', bg: 'linear-gradient(135deg,#f97316,#9a3412)', svg: '<svg viewBox="0 0 64 64" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M10 38L32 12l22 26" fill="rgba(255,255,255,.16)"/><path d="M32 12v26"/><path d="M6 46c5 0 7-4 13-4s8 4 13 4 8-4 13-4 8 4 13 4"/><path d="M12 54c4 0 6-3 10-3s6 3 10 3 6-3 10-3 6 3 10 3" opacity=".6"/></svg>' }
   };
-  function br() { var b = (window.DB && DB.masterConfig && DB.masterConfig.branding) || null; if (!b) { try { b = JSON.parse(localStorage.getItem('tw_brand') || 'null'); } catch (e) {} } return b || {}; }
+  function br() { var b = (window.DB && DB.masterConfig && DB.masterConfig.branding) || null; if (!b) { try { b = JSON.parse(localStorage.getItem('tw_brand') || 'null'); } catch (e) {} } b = b || {}; if (!b.logo && !b.logoImg) b = Object.assign({}, b, { logo: 'course' }); return b; }
   function saveBr(b) { DB.masterConfig = DB.masterConfig || {}; DB.masterConfig.branding = b; try { localStorage.setItem('tw_brand', JSON.stringify(b)); } catch (e) {} try { saveDB(); TWSync.syncNow(['masterConfig']); } catch (e) {} applied = ''; apply(); }
 
   /* ═════════ apply ═════════ */
