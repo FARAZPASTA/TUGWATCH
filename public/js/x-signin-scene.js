@@ -11,6 +11,9 @@
 (function () {
   'use strict';
   if (window.__twScene) return; window.__twScene = 1; window.__twSceneLast = 0;
+  /* Firefox draws canvas far slower than Safari/Chrome (no GPU help on Mac): lighter settings there */
+  var FF = /firefox/i.test(navigator.userAgent) || window.__twSceneFF === 1;
+  if (FF) window.__twSceneLite = 1;
 
     // =========================================================================
     // COLOR INTERPOLATION & DUAL PALETTES (Dark Night Dock <-> Light Daylight)
@@ -189,7 +192,7 @@
 
     let W = window.innerWidth;
     let H = window.innerHeight;
-    let DPR = Math.min(window.devicePixelRatio || 1, 2);
+    let DPR = FF ? 1 : Math.min(window.devicePixelRatio || 1, 2);
     let time = 0;
 
     let currentTheme = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
@@ -294,7 +297,7 @@
     function resize() {
       W = window.innerWidth;
       H = window.innerHeight;
-      DPR = Math.min(window.devicePixelRatio || 1, 2);
+      DPR = FF ? 1 : Math.min(window.devicePixelRatio || 1, 2);
       canvas.width = Math.floor(W * DPR);
       canvas.height = Math.floor(H * DPR);
       canvas.style.width = `${W}px`;
@@ -302,6 +305,7 @@
       ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
       if (!steelPattern) buildSteelMicroTexture();
       initParticles();
+      if (FF) { particulates = particulates.slice(0, 50); siltClouds = siltClouds.slice(0, 10); shearStreaks = shearStreaks.slice(0, 50); foamBubbles = foamBubbles.slice(0, 36); bokehSpecks = bokehSpecks.slice(0, 6); }
     }
 
     var onResize = function () { resize(); }; window.addEventListener('resize', onResize);
@@ -315,8 +319,8 @@
     // =========================================================================
     // TRUE 3D SOFTWARE-RASTERIZED 4-BLADE KAPLAN PROPELLER (14x10 Smooth Mesh)
     // =========================================================================
-    const RADIAL_SEGS = 14;
-    const CHORD_SEGS = 10;
+    const RADIAL_SEGS = FF ? 8 : 14;
+    const CHORD_SEGS = FF ? 6 : 10;
 
     function buildKaplanBladeGrid(hand) {
       const verts = [];
@@ -1244,7 +1248,7 @@
       if (!alive) return;
       if (!shown()) return stop();
       if (still) return;
-      timer = setTimeout(function () { if (document.hidden) return schedule(); requestAnimationFrame(render); }, document.hidden ? 1000 : 33);
+      timer = setTimeout(function () { if (document.hidden) return schedule(); requestAnimationFrame(render); }, document.hidden ? 1000 : (FF ? 42 : 33));
     }
     window.__twSceneStop = stop;
     host.classList.add('tw-scene-on');
