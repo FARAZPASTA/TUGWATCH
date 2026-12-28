@@ -110,6 +110,7 @@
     var h2 = document.createElement('div'); h2.className = 'tal-sec'; h2.innerHTML = 'Coming up — by vessel (' + (rows.length - today.length) + ') <a href="#" onclick="event.preventDefault();window.__twAlFlat=1;renderAlertsCentre()" style="font-weight:600;text-transform:none;letter-spacing:0;margin-left:8px">show as one list</a>';
     frag.appendChild(h2);
     order.sort(function (a, b) { var ma = Math.min.apply(null, groups[a].map(function (g) { return g.it.days == null ? 999 : g.it.days; })), mb = Math.min.apply(null, groups[b].map(function (g) { return g.it.days == null ? 999 : g.it.days; })); return ma - mb; });
+    try { var so = (window.__twAl || {}).sort; if (so === 'late') order.reverse(); else if (so === 'vessel' || so === 'name') order.sort(function (a, b) { return String(a).localeCompare(String(b)); }); } catch (e) {}
     order.forEach(function (g) {
       var L = groups[g], kinds = {}; L.forEach(function (e) { kinds[e.it.kind] = (kinds[e.it.kind] || 0) + 1; });
       var applied = L.filter(function (e) { return e.it.ren && e.it.ren.status === 'applied'; }).length;

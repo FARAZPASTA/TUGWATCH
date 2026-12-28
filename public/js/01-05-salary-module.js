@@ -1891,10 +1891,13 @@ function renderHiring(filter) {
   if (!all.length) { container.innerHTML = '<div class="empty">No hiring requests' + (filter&&filter!=='All'?' — '+filter:'') + '</div>'; return; }
 
   container.innerHTML = all.slice().reverse().map(function(h) {
-    var statusChip = h.status==='Approved'?'chip-ok':h.status==='Rejected'?'chip-err':'chip-warn';
+    var statusChip = h.status==='Approved'?'chip-ok':h.status==='Rejected'?'chip-err':h.status==='On file'?'chip-info':'chip-warn';
     var isAdmin = CU && (CU.role === 'admin' || CU.role === 'master' || (typeof twAccRights === 'function' && !!(twAccRights('hiring') || {}).e));
-    var reviewBtn = isAdmin && h.status === 'Pending'
-      ? '<button class="btn btn-primary btn-sm" data-hire-review="' + h.id + '">Review &amp; Decide</button>'
+    var reviewBtn = isAdmin && (h.status === 'Pending' || h.status === 'On file' || h.status === 'Rejected')
+      ? '<button class="btn btn-primary btn-sm" data-hire-review="' + h.id + '">' + (h.status === 'Pending' ? 'Review &amp; Decide' : '↩ Review again / hire now') + '</button>'
+      : '';
+    var onfileBadge = h.status === 'On file'
+      ? '<div style="font-size:9px;color:var(--accent);margin-top:6px">📁 Kept on file by ' + (h.decidedBy||'Admin') + ' on ' + fmtDate(h.decidedAt) + (h.adminNotes ? ': ' + h.adminNotes : '') + ' — not hired now, saved for future openings</div>'
       : '';
     var approvedBadge = h.status === 'Approved'
       ? '<div style="font-size:9px;color:var(--ok);margin-top:6px">Approved by ' + (h.decidedBy||'Admin') + ' on ' + fmtDate(h.decidedAt) + (h.finalSal?' · Salary: ₹'+fmt(h.finalSal)+'/mo':'') + (h.joining?' · Joining: '+fmtDate(h.joining):'') + '</div>'
@@ -1920,7 +1923,7 @@ function renderHiring(filter) {
       '</div>' +
       (h.notes ? '<div style="font-size:10px;color:var(--t2);padding:8px;background:var(--s3);border-radius:var(--r-sm);margin-bottom:8px"><strong>Assessment:</strong> ' + h.notes + '</div>' : '') +
       '<div style="font-size:9px;color:var(--t3);margin-bottom:8px">Submitted by: <strong>' + h.submittedBy + '</strong> on ' + fmtDate(h.submittedOn) + '</div>' +
-      approvedBadge + rejectedBadge +
+      approvedBadge + rejectedBadge + onfileBadge +
       '<div style="display:flex;gap:6px;margin-top:8px">' + reviewBtn + '</div>' +
     '</div>';
   }).join('');
@@ -1991,7 +1994,8 @@ function decideHire(decision) {
   var reqId = val('hr-req-id');
   var h = (DB.hireRequests||[]).find(function(x){ return x.id === reqId; });
   if (!h) return;
-  h.status = decision === 'approved' ? 'Approved' : 'Rejected';
+  h.status = decision === 'approved' ? 'Approved' : decision === 'onfile' ? 'On file' : 'Rejected';
+  (h.decisions = h.decisions || []).push({ status: h.status, by: CU ? CU.name : 'Admin', on: today(), notes: val('hr-notes') });
   h.decidedBy = CU ? CU.name : 'Admin';
   h.decidedAt = today();
   h.adminNotes = val('hr-notes');
@@ -2010,6 +2014,9 @@ function decideHire(decision) {
     pushNotification('Hiring APPROVED: ' + h.name + ' (' + h.role + ') — Added to crew by ' + (CU?CU.name:'Admin'), 'success', 'staff');
     toast(h.name + ' approved and added to crew!', 'var(--ok)');
     audit('HIRE APPROVED: ' + h.name + ' — ₹' + fmt(h.finalSal||h.askingSal) + '/mo, joining ' + fmtDate(h.joining), 'var(--ok)');
+  } else if (decision === 'onfile') {
+    toast('📁 ' + h.name + ' kept on file for future openings', 'var(--ok)');
+    audit('HIRE — kept on file: ' + h.name + ' (' + h.role + ')' + (val('hr-notes') ? ' — ' + val('hr-notes') : ''), 'var(--accent)');
   } else {
     pushNotification('Hiring rejected: ' + h.name + ' (' + h.role + ') — ' + (h.adminNotes||'See hiring page'), 'error', 'staff');
     toast('Candidate rejected', 'var(--err)');

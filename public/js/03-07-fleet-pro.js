@@ -124,7 +124,7 @@ function twDueItems(days) {
     out.push({ date: String(date).slice(0, 10), days: n, what: what, who: who, kind: kind, page: page });
   };
   (DB.certs || []).forEach(function (c) {
-    if (!c) return;
+    if (!c || (c.replaced && c.replaced.by)) return;   /* 9.99.56: replaced → previous version, no alerts */
     if (c.expiry && !(typeof twCertRule === 'function' && twCertRule(c.name).noExpiry)) add(c.expiry, c.name + ' expires', vname(c.vessel), 'Certificate', 'certificates');
     var nx = typeof twNextEndorsement === 'function' ? twNextEndorsement(c) : null; if (nx) add(nx.due, c.name + ' — annual endorsement ' + nx.year, vname(c.vessel), 'Endorsement', 'certificates');
   });

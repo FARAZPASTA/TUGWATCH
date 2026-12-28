@@ -27,7 +27,7 @@
   window.twRenewItems = function (days) {
     days = days == null ? win() : days;
     var out = [], latest = {};
-    L('certs').forEach(function (c) { if (!c.expiry || c.noexp) return; var k = c.vessel + '|' + String(c.name || '').toUpperCase().trim(); if (!latest[k] || String(c.expiry) > String(latest[k].expiry)) latest[k] = c; });
+    L('certs').forEach(function (c) { if (!c.expiry || c.noexp || (c.replaced && c.replaced.by)) return; var k = c.vessel + '|' + String(c.name || '').toUpperCase().trim(); if (!latest[k] || String(c.expiry) > String(latest[k].expiry)) latest[k] = c; });
     Object.keys(latest).forEach(function (k) {
       var c = latest[k], d = dd(c.expiry), st = (c.renewal && c.renewal.status) || '';
       if (!st && (d == null || d > days)) return;
