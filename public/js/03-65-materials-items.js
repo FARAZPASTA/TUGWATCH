@@ -66,7 +66,7 @@
   function read() {
     if (!$i('twmf')) return;
     F.items = [].map.call(document.querySelectorAll('#twmf-rows tr'), function (tr) { return { item: tr.querySelector('.twmf-item').value.trim(), qty: tr.querySelector('.twmf-qty').value, unit: tr.querySelector('.twmf-unit').value, cost: tr.querySelector('.twmf-cost').value, rate: tr.querySelector('.twmf-rate').value, pm: (tr.querySelector('.twmf-pm') || {}).textContent || '', cat: tr.querySelector('.twmf-cat').value }; });
-    ['date', 'vessel', 'supplier', 'rcvby', 'rem'].forEach(function (k) { var e = $i('twmf-' + k); if (e) F[k] = e.value.trim(); });
+    ['date', 'vessel', 'supplier', 'rcvby', 'rem', 'via', 'at', 'dn'].forEach(function (k) { var e = $i('twmf-' + k); if (e) F[k] = e.value.trim(); });
     var r = $i('twmf-remember'); if (r) F.remember = r.checked;
   }
   function draw() {
@@ -80,8 +80,11 @@
       + '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin:10px 0">'
       + '<div class="fg" style="margin:0"><label class="fl">Date *</label><input class="fi" type="date" id="twmf-date" value="' + E(F.date) + '"></div>'
       + '<div class="fg" style="margin:0"><label class="fl">Vessel *</label><select class="fi" id="twmf-vessel" onchange="twMF.vessel()"><option value="">— choose —</option>' + vs.map(function (v) { return '<option value="' + E(v.id) + '"' + (v.id === F.vessel ? ' selected' : '') + '>' + E(v.name) + '</option>'; }).join('') + '</select></div>'
-      + '<div class="fg" style="margin:0"><label class="fl">Supplier / from</label><input class="fi" id="twmf-supplier" value="' + E(F.supplier) + '"></div>'
-      + '<div class="fg" style="margin:0"><label class="fl">Received by</label><input class="fi" id="twmf-rcvby" value="' + E(F.rcvby) + '"></div></div>'
+      + '<div class="fg" style="margin:0"><label class="fl">How it reached the tug</label><select class="fi" id="twmf-via" onchange="twMF.via(this.value)">' + [['office', '🏢 From office / store'], ['direct', '🚚 Vendor delivered direct to the tug'], ['local', '🛒 Bought locally by the crew']].map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === (F.via || 'office') ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div>'
+      + '<div class="fg" style="margin:0"><label class="fl">' + (F.via === 'direct' ? 'Vendor *' : F.via === 'local' ? 'Shop / bought from' : 'Supplier / from') + '</label><input class="fi" id="twmf-supplier" value="' + E(F.supplier) + '"></div>'
+      + '<div class="fg" style="margin:0"><label class="fl">' + (F.via === 'office' || !F.via ? 'Received by' : 'Received on board by') + '</label><input class="fi" id="twmf-rcvby" value="' + E(F.rcvby) + '"></div>'
+      + (F.via === 'direct' ? '<div class="fg" style="margin:0"><label class="fl">Delivered at</label><input class="fi" id="twmf-at" placeholder="berth / jetty / anchorage" value="' + E(F.at) + '"></div><div class="fg" style="margin:0"><label class="fl">Vendor challan / bill no.</label><input class="fi" id="twmf-dn" value="' + E(F.dn) + '"></div>' : '')
+      + '</div>'
       + '<div style="display:flex;align-items:center;gap:8px;margin:6px 0"><div style="font-size:11px;font-weight:800;color:var(--accent);text-transform:uppercase;letter-spacing:.6px">Items (' + F.items.length + ')</div><span style="font-size:11.5px;color:var(--t3)">' + (F.vessel ? '⭐ = in ' + E(vn(F.vessel)) + '\'s item list' : 'choose the vessel to see its usual items') + '</span></div>'
       + '<div style="border:1px solid var(--b1);border-radius:10px;overflow:auto"><table style="width:100%;border-collapse:collapse;font-size:13px"><tr style="color:var(--t3);font-size:10.5px;text-transform:uppercase;letter-spacing:.5px;background:var(--s2,#f8fafc)"><th></th><th style="text-align:left;padding:6px 4px">Item</th><th style="text-align:left;padding:6px 4px">Qty</th><th style="text-align:left;padding:6px 4px">Unit</th><th style="text-align:left;padding:6px 4px">Category</th><th style="text-align:left;padding:6px 4px">Rate ₹ *</th><th style="text-align:left;padding:6px 4px">Cost ₹</th><th></th></tr><tbody id="twmf-rows">' + F.items.map(row).join('') + '</tbody></table></div>'
       + '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0"><button type="button" class="btn btn-outline btn-sm" onclick="twMF.add()">＋ Add item</button><button type="button" class="btn btn-ghost btn-sm" onclick="twMF.paste()">📋 Paste a list</button>'
@@ -93,7 +96,7 @@
   var api = window.twMF = {
     open: function (opts) {
       opts = opts || {};
-      F = { date: opts.date || todayS(), vessel: opts.vessel || '', supplier: opts.supplier || '', rcvby: opts.rcvby || '', rem: opts.rem || '', items: opts.items && opts.items.length ? opts.items : [{ item: '', qty: '', unit: 'Nos' }], edit: opts.edit || null, split: !!opts.split, remember: true };
+      F = { date: opts.date || todayS(), vessel: opts.vessel || '', supplier: opts.supplier || '', rcvby: opts.rcvby || '', rem: opts.rem || '', via: opts.via || 'office', at: opts.at || '', dn: opts.dn || '', items: opts.items && opts.items.length ? opts.items : [{ item: '', qty: '', unit: 'Nos' }], edit: opts.edit || null, split: !!opts.split, remember: true };
       draw();
     },
     close: function () { var w = $i('twmf'); if (w) w.remove(); F = null; },
@@ -115,6 +118,7 @@
       var u = tr.querySelector('.twmf-unit'); if (s.unit) { if (![].some.call(u.options, function (o) { return o.text === s.unit; })) u.insertAdjacentHTML('afterbegin', '<option>' + E(s.unit) + '</option>'); u.value = s.unit; }
       var q = tr.querySelector('.twmf-qty'); if (!q.value && s.qty) q.placeholder = 'last ' + s.qty;
     },
+    via: function (v) { read(); F.via = v; draw(); },
     calc: function (el) {
       var tr = el.closest('tr'), r = n(tr.querySelector('.twmf-rate').value), q = n(tr.querySelector('.twmf-qty').value), c = tr.querySelector('.twmf-cost');
       if (r && q && !c.dataset.mine) c.value = Math.round(r * q * 100) / 100;
@@ -124,6 +128,7 @@
       if (!F.vessel) { uiAlert('Choose the vessel.'); return; }
       var items = F.items.filter(function (x) { return x.item; });
       if (!items.length) { uiAlert('Add at least one item.'); return; }
+      if (F.via === 'direct' && !F.supplier) { uiAlert('Enter the vendor who delivered it to the tug.'); return; }
       var noQ = items.filter(function (x) { return !(n(x.qty) > 0); });
       if (noQ.length) { uiAlert('Enter the quantity for:\n• ' + noQ.map(function (x) { return x.item; }).join('\n• ')); return; }
       items.forEach(function (x) { if (!(n(x.rate) > 0) && n(x.cost) > 0 && n(x.qty) > 0) x.rate = Math.round(n(x.cost) / n(x.qty) * 100) / 100; if (!(n(x.cost) > 0) && n(x.rate) > 0) x.cost = Math.round(n(x.rate) * n(x.qty) * 100) / 100; });
@@ -133,7 +138,7 @@
       if (F.edit) { var ids = F.edit.recs.map(function (r) { return r.id; }); for (var z = mats().length - 1; z >= 0; z--) { var mm = mats()[z]; if (mm && ((mm.id && ids.indexOf(mm.id) >= 0) || F.edit.recs.indexOf(mm) >= 0)) mats().splice(z, 1); } }
       items.forEach(function (x, k) {
         var keep = F.edit && F.edit.recs[k];
-        mats().push(meta({ id: keep && keep.id && F.edit.recs.length === items.length ? keep.id : uid(), batch: batch, line: k + 1, date: F.date, vessel: F.vessel, item: x.item, qty: n(x.qty), unit: x.unit, cat: x.cat || guessCat(x.item), cost: n(x.cost), rate: n(x.rate), supplier: F.supplier, rcvby: F.rcvby, rem: F.rem,
+        mats().push(meta({ id: keep && keep.id && F.edit.recs.length === items.length ? keep.id : uid(), batch: batch, line: k + 1, date: F.date, vessel: F.vessel, item: x.item, qty: n(x.qty), unit: x.unit, cat: x.cat || guessCat(x.item), cost: n(x.cost), rate: n(x.rate), supplier: F.supplier, rcvby: F.rcvby, rem: F.rem, via: F.via || 'office', at: F.via === 'direct' ? F.at : '', dn: F.via === 'direct' ? F.dn : '',
           photos: (base && base.photos) || [], po: (base && base.po) || null, reqId: keep ? keep.reqId || '' : '', reqRef: keep ? keep.reqRef || '' : '' }));
         if (F.remember) remember(F.vessel, { item: x.item, qty: x.qty, unit: x.unit, cat: x.cat || guessCat(x.item) });
       });
@@ -157,7 +162,7 @@
     var m = mats().filter(function (x) { return x && (x.id === id || String(mats().indexOf(x)) === String(id)); })[0]; if (!m) return;
     var recs = groupOf(m), split = recs.length === 1 && splitItems(m.item).length > 1 && !m.reqId;
     var items = split ? splitItems(m.item).map(function (s) { return { item: s, qty: '', unit: m.unit || 'Nos', cat: guessCat(s) }; }) : recs.map(function (r) { return { item: r.item, qty: r.qty, unit: r.unit, cost: r.cost, cat: r.cat || '' }; });
-    api.open({ date: m.date, vessel: m.vessel, supplier: m.supplier, rcvby: m.rcvby, rem: m.rem, items: items, edit: { recs: recs, batch: m.batch }, split: split });
+    api.open({ date: m.date, vessel: m.vessel, supplier: m.supplier, rcvby: m.rcvby, rem: m.rem, via: m.via || '', at: m.at || '', dn: m.dn || '', items: items, edit: { recs: recs, batch: m.batch }, split: split });
   };
   /* take over Add Material and Edit */
   if (typeof openModal === 'function') {
@@ -199,7 +204,7 @@
       w.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;z-index:9500;padding:12px';
       var cost = g.reduce(function (s, x) { return s + n(x.cost); }, 0);
       w.innerHTML = '<div class="modal" style="max-width:760px;width:100%;max-height:92vh;overflow:auto;background:var(--s1,#fff);border-radius:16px;padding:20px"><div style="display:flex;justify-content:space-between;align-items:center"><div style="font-size:18px;font-weight:800">📦 Material provided — ' + E(vn(m.vessel)) + '</div><button class="btn btn-ghost btn-sm" onclick="document.getElementById(\'tw-matv\').remove()">✕</button></div>'
-        + '<div style="font-size:12.5px;color:var(--t3);margin:4px 0 10px">' + fd(m.date) + (m.supplier ? ' · from <b>' + E(m.supplier) + '</b>' : '') + (m.rcvby ? ' · received by <b>' + E(m.rcvby) + '</b>' : '') + ' · added by ' + E(m._by || '—') + '</div>'
+        + '<div style="font-size:12.5px;color:var(--t3);margin:4px 0 10px">' + fd(m.date) + (m.via === 'direct' ? ' · 🚚 <b>' + E(m.supplier || 'vendor') + '</b> delivered direct to the tug' + (m.at ? ' at ' + E(m.at) : '') + (m.dn ? ' · challan ' + E(m.dn) : '') : m.via === 'local' ? ' · 🛒 bought locally' + (m.supplier ? ' from <b>' + E(m.supplier) + '</b>' : '') : (m.supplier ? ' · from <b>' + E(m.supplier) + '</b>' : '')) + (m.rcvby ? ' · received by <b>' + E(m.rcvby) + '</b>' : '') + ' · added by ' + E(m._by || '—') + '</div>'
         + '<table style="width:100%;border-collapse:collapse;font-size:13px"><tr style="background:var(--s2,#f8fafc);color:var(--t3);font-size:11px"><th style="padding:6px;text-align:right">#</th><th style="padding:6px;text-align:left">Item</th><th style="padding:6px;text-align:left">Category</th><th style="padding:6px;text-align:right">Qty</th><th style="padding:6px;text-align:left">Unit</th><th style="padding:6px;text-align:right">Cost</th><th style="padding:6px;text-align:left">Request</th></tr>'
         + g.map(function (x, i) { return '<tr style="border-top:1px solid var(--b1)"><td style="padding:6px;text-align:right;color:var(--t3)">' + (i + 1) + '</td><td style="padding:6px"><b>' + E(x.item) + '</b></td><td style="padding:6px;font-size:12px;color:var(--t3)">' + E(x.cat || '—') + '</td><td style="padding:6px;text-align:right">' + nf(x.qty) + '</td><td style="padding:6px">' + E(x.unit || '') + '</td><td style="padding:6px;text-align:right">' + (n(x.cost) ? '₹' + nf(x.cost) : '—') + '</td><td style="padding:6px">' + E(x.reqRef || '—') + '</td></tr>'; }).join('')
         + (cost ? '<tr style="border-top:2px solid var(--b1)"><td></td><td style="padding:6px"><b>Total</b></td><td></td><td></td><td></td><td style="padding:6px;text-align:right"><b>₹' + nf(cost) + '</b></td><td></td></tr>' : '') + '</table>'

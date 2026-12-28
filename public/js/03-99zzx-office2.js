@@ -213,6 +213,21 @@
     });
   }); } catch (e) {}
 
+  /* ═══════════════ 🗑 one Recycle-bin entry per delete ═══════════════
+     Some delete paths sent the same record to the bin twice → "2 items deleted"
+     and a duplicate in the bin. A second copy of the same record within 8 s is ignored. */
+  var tB = setInterval(function () {
+    var f = window.recordToRecentDeletes; if (typeof f !== 'function' || !f.__tw || f.__tw57) return; clearInterval(tB);
+    var recent = {};
+    var w = function (col, item) {
+      if (item) { var k = col + '|' + (item.id != null ? item.id : JSON.stringify(item).slice(0, 200)), now = Date.now();
+        if (recent[k] && now - recent[k] < 8000) return; recent[k] = now; }
+      return f.apply(this, arguments);
+    };
+    Object.keys(f).forEach(function (k) { w[k] = f[k]; }); w.__tw57 = 1; window.recordToRecentDeletes = w; try { recordToRecentDeletes = w; } catch (e) {}
+  }, 500);
+  setTimeout(function () { clearInterval(tB); }, 60000);
+
   /* ═══════════════ ✨ sign-in ═══════════════ */
   var typed = false;   /* only after a real sign-in on this screen — not on every refresh */
   function loginVisible() { var l = $i('login-screen'); if (!l) return false; var cs = getComputedStyle(l); return cs.display !== 'none' && cs.visibility !== 'hidden' && +cs.opacity > 0.05; }
@@ -220,12 +235,20 @@
   function play() {
     if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     window.__twHelloAt = Date.now(); var o = document.createElement('div'); o.id = 'tw-hello';
-    o.innerHTML = '<div class="tw-hello-in"><img src="/icons/favicon.svg" alt=""><div class="tw-hello-n">' + E(window.CU && CU.name ? 'Welcome, ' + String(CU.name).charAt(0) + String(CU.name).slice(1).toLowerCase() : 'Welcome') + '</div></div>';
+    o.innerHTML = '<div class="tw-hello-in"><div class="tw-hello-lg"><i></i><img src="/icons/favicon.svg" alt=""></div><div class="tw-hello-n">' + E(window.CU && CU.name ? 'Welcome, ' + String(CU.name).charAt(0) + String(CU.name).slice(1).toLowerCase() : 'Welcome') + '</div></div>';
     document.body.appendChild(o);
     setTimeout(function () { o.classList.add('out'); }, 950);
     setTimeout(function () { o.remove(); }, 1400);
   }
-  setInterval(function () { if (typed && !loginVisible() && window.CU) { typed = false; play(); } }, 150);
+  /* once per opening of TugWatch in a tab (sign-in, PIN, fingerprint or saved session) — and again after a fresh sign-in; never on a plain refresh */
+  function seen() { try { return sessionStorage.getItem('tw_hello') === '1'; } catch (e) { return false; } }
+  function mark() { try { sessionStorage.setItem('tw_hello', '1'); } catch (e) {} }
+  setInterval(function () {
+    if (!typed && seen()) return;   /* nothing to do: no work while the app is in use */
+    var ready = window.CU && !loginVisible() && document.querySelector('.page.on');
+    if (!ready) return;
+    typed = false; mark(); play();
+  }, 150);
 
   var st = document.createElement('style');
   st.textContent = '.tw-dl-add{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px;border:1px solid var(--b1);border-radius:12px;background:var(--bg2,#f8fafc)}.tw-dl-add .fi{width:auto;height:38px}'
@@ -234,6 +257,8 @@
     + '.tw-dl-by{font-size:11px;color:var(--t3);margin-top:2px}.tw-dl-a{display:flex;gap:4px;align-items:center}.tw-dl-ok{color:var(--ok)!important}.tw-dl-ph{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.tw-dl-ph img{width:72px;height:56px;object-fit:cover;border-radius:6px;border:1px solid var(--b1)}'
     + '#tw-hello{position:fixed;inset:0;z-index:100000;display:flex;align-items:center;justify-content:center;background:rgba(10,31,61,.55);animation:twHiBg .35s ease-out;pointer-events:none}#tw-hello.out{opacity:0;transition:opacity .4s ease}'
     + '.tw-hello-in{display:flex;flex-direction:column;align-items:center;gap:14px}.tw-hello-in img{width:96px;height:96px;border-radius:24px;box-shadow:0 18px 40px -12px rgba(0,0,0,.45);animation:twHiLogo .75s cubic-bezier(.2,.9,.25,1.15)}'
+    + '.tw-hello-lg{position:relative;width:96px;height:96px}.tw-hello-lg img{position:relative}.tw-hello-lg i{position:absolute;inset:0;border-radius:28px;border:2px solid rgba(255,255,255,.7);animation:twHiRing .9s .35s ease-out backwards;opacity:0}'
+    + '@keyframes twHiRing{from{opacity:.9;transform:scale(1)}to{opacity:0;transform:scale(1.7)}}'
     + '.tw-hello-n{color:#fff;font:700 20px/1.2 Inter,system-ui,sans-serif;animation:twHiTxt .5s .25s ease-out backwards}'
     + '@keyframes twHiBg{from{opacity:0}to{opacity:1}}@keyframes twHiLogo{from{opacity:0;transform:scale(.6) rotate(-90deg)}to{opacity:1;transform:none}}@keyframes twHiTxt{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}'
     + '@media (prefers-reduced-motion: reduce){#tw-hello{display:none}}';

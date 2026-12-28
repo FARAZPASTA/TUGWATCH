@@ -382,8 +382,9 @@
         var r = o.apply(this, arguments);
         try {
           if (!boss() || /copy merged|duplicate merged|old copy/i.test(String(title || ''))) return r;
-          var tr = (DB.recentDeletions || []).filter(function (x) { return x && x.col === col && x.item && item && x.item.id === item.id; }).pop(); if (!tr) return r;
-          undoBuf.push({ id: tr.trashId, title: tr.title }); clearTimeout(undoT);
+          var tr = (DB.recentDeletions || []).filter(function (x) { return x && x.col === col && x.item && item && x.item.id === item.id; })[0]; if (!tr) return r;   /* newest entry (list is newest-first) */
+          if (undoBuf.some(function (u) { return u.id === tr.trashId || (u.key && u.key === col + '|' + item.id); })) return r;
+          undoBuf.push({ id: tr.trashId, title: tr.title, key: col + '|' + item.id }); clearTimeout(undoT);
           undoT = setTimeout(function () { var B = undoBuf.slice(); undoBuf = []; undoBar('🗑 ' + (B.length === 1 ? 'Deleted “' + E(String(B[0].title).slice(0, 50)) + '”' : B.length + ' items deleted'), function () { B.forEach(function (x) { try { restoreFromTrash(x.id); } catch (e) {} }); try { saveDB(); TWSync.syncNow(); } catch (e) {} rerender(); toast('↶ Brought back', 'var(--ok)'); }); }, 700);
         } catch (e) {}
         return r;
