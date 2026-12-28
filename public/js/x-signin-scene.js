@@ -10,7 +10,7 @@
 ═══════════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
-  if (window.__twScene) return; window.__twScene = 1;
+  if (window.__twScene) return; window.__twScene = 1; window.__twSceneLast = 0;
 
     // =========================================================================
     // COLOR INTERPOLATION & DUAL PALETTES (Dark Night Dock <-> Light Daylight)
@@ -1069,13 +1069,23 @@
     // =========================================================================
     function render() {
       try {
-        time += 0.033;
+        /* real time, not frames: same speed in Firefox, Safari and Chrome whatever the frame rate */
+        var nowT = performance.now(), dt = Math.min(0.25, Math.max(0.001, (nowT - (window.__twSceneLast || nowT - 33)) / 1000)); window.__twSceneLast = nowT;
+        var k = dt * 60;   /* the original page assumed 60 frames a second */
+        /* slow computer (under ~14 frames a second for 2 s)? drop half the particles once */
+        if (time > 4) window.__twSceneAvg = (window.__twSceneAvg || dt) * 0.9 + dt * 0.1;   /* judge only after the app has finished starting */
+        if (!window.__twSceneLite && time > 7 && window.__twSceneAvg > 0.07) {
+          window.__twSceneLite = 1;
+          particulates = particulates.slice(0, 50); siltClouds = siltClouds.slice(0, 10); shearStreaks = shearStreaks.slice(0, 50); foamBubbles = foamBubbles.slice(0, 36); bokehSpecks = bokehSpecks.slice(0, 6);
+        }
+        time += dt; window.__twSceneT = time;
         currentTheme = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
-        pointer.snx += (pointer.nx - pointer.snx) * 0.1;
-        pointer.sny += (pointer.ny - pointer.sny) * 0.1;
+        var ease = 1 - Math.pow(0.95, k);
+        pointer.snx += (pointer.nx - pointer.snx) * ease;
+        pointer.sny += (pointer.ny - pointer.sny) * ease;
 
         const targetFloodlight = currentTheme === 'dark' ? 1.0 : 0.0;
-        floodlightPower += (targetFloodlight - floodlightPower) * 0.22;
+        floodlightPower += (targetFloodlight - floodlightPower) * (1 - Math.pow(0.88, k));
         if (Math.abs(targetFloodlight - floodlightPower) < 0.005) {
           floodlightPower = targetFloodlight;
         }
@@ -1083,14 +1093,14 @@
         C = getDynamicPalette(lightMix);
 
         for (let i = 0; i < shearStreaks.length; i++) {
-          shearStreaks[i].t += shearStreaks[i].speed * 0.026;
+          shearStreaks[i].t += shearStreaks[i].speed * 0.013 * k * 1.4;
           if (shearStreaks[i].t > 1) {
             shearStreaks[i].t = 0;
             shearStreaks[i].lane = (Math.random() - 0.5) * 2;
           }
         }
         for (let i = 0; i < foamBubbles.length; i++) {
-          foamBubbles[i].t += foamBubbles[i].speed * 0.028;
+          foamBubbles[i].t += foamBubbles[i].speed * 0.014 * k * 1.4;
           if (foamBubbles[i].t > 1) {
             foamBubbles[i].t = 0;
             foamBubbles[i].lane = (Math.random() - 0.5) * 1.85;
@@ -1167,14 +1177,14 @@
 
         [-sep, sep].forEach((ox, idx) => {
           const hand = idx === 0 ? 1 : -1;
-          drawAzimuthKort19A(cx + ox, cy, rOuter, rimEdge, yawAng, hand * time * 4.2, idx, hand, s);
+          drawAzimuthKort19A(cx + ox, cy, rOuter, rimEdge, yawAng, hand * time * 6.6, idx, hand, s);   /* ~60 rpm look, was 4.2 */
         });
 
         // LAYER 5: Minimal subtle foreground micro-particulates & gentle bokeh
         for (let i = 0; i < particulates.length; i++) {
           const p = particulates[i];
-          p.x += (p.vx + pointer.snx * 0.12) * 2;
-          p.y += p.vy * 2;
+          p.x += (p.vx + pointer.snx * 0.12) * k;
+          p.y += p.vy * k;
           if (p.x < -6) p.x = W + 6;
           if (p.x > W + 6) p.x = -6;
           if (p.y > H + 6) { p.y = -6; p.x = Math.random() * W; }
@@ -1194,8 +1204,8 @@
 
         for (let i = 0; i < bokehSpecks.length; i++) {
           const bk = bokehSpecks[i];
-          bk.x += (bk.vx + pointer.snx * 0.24) * 2;
-          bk.y += bk.vy * 2;
+          bk.x += (bk.vx + pointer.snx * 0.24) * k;
+          bk.y += bk.vy * k;
           if (bk.x < -20) bk.x = W + 20;
           if (bk.x > W + 20) bk.x = -20;
           if (bk.y < -20) bk.y = H + 20;
