@@ -229,6 +229,7 @@
 
   /* ═════════ 📰 what changed ═════════ */
   var NEWS = {
+    '9.99.65': ['🌊 New compact sign-in bar on computers — the whole tug and both thrusters now show; the theme button sits top-right. Turn it off with Master controls → 🌊 Sign-in scene (the old card comes back).', '🎬 Firefox gets a high-quality version of the scene: Retina-sharp, 30 frames a second, propellers a little faster.'],
     '9.99.64': ['🌊 Fixed: in Firefox the sign-in video was playing but hidden behind a page rule — it now shows.'],
     '9.99.63': ['🌊 Fixed: the sign-in scene video could not play in Firefox (the offline cache was in the way). If a video ever can not play, the scene now shows as a still picture instead of a blank background.'],
     '9.99.62': ['🌊 Firefox now plays a smooth video of the sign-in scene (Firefox on Mac cannot draw it live smoothly). Safari and Chrome keep the live scene.'],

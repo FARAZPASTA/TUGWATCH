@@ -24,9 +24,9 @@
     var v = document.createElement('video'); v.id = 'tw-scene'; v.setAttribute('aria-hidden', 'true');
     v.muted = true; v.loop = true; v.playsInline = true; v.autoplay = !still; v.preload = 'auto';
     v.setAttribute('muted', ''); v.setAttribute('playsinline', '');
-    v.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:left center;display:block;z-index:0;pointer-events:none';
+    v.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;display:block;z-index:0;pointer-events:none';
     var cur = '';
-    var pick = function () { var t = dark() ? 'dark' : 'light'; if (t === cur) return; cur = t; v.poster = 'media/signin-' + t + '.jpg'; v.innerHTML = '<source src="media/signin-' + t + '.mp4" type="video/mp4"><source src="media/signin-' + t + '.webm" type="video/webm">'; v.load(); if (!still) { var pr = v.play(); if (pr && pr.catch) pr.catch(function () {}); } };
+    var pick = function () { var t = dark() ? 'dark' : 'light'; if (t === cur) return; cur = t; v.poster = 'media/signin-' + t + '.jpg?v=2'; v.innerHTML = '<source src="media/signin-' + t + '.mp4?v=2" type="video/mp4">'; v.load(); if (!still) { var pr = v.play(); if (pr && pr.catch) pr.catch(function () {}); } };
     pick(); vh.insertBefore(v, vh.firstChild); vh.classList.add('tw-scene-on');
     var shownV = function () { var cs = getComputedStyle(vh); return cs.display !== 'none' && cs.visibility !== 'hidden' && +cs.opacity > 0.05; };
     var vis = function () { if (still) return; if (document.hidden) v.pause(); else { var pr = v.play(); if (pr && pr.catch) pr.catch(function () {}); } };
@@ -36,7 +36,7 @@
       pick();
     }, 700);
     /* safety net: if the video has not started within 4 s (blocked, or failed to load), show the scene as a still picture */
-    var still2 = function (why) { window.__twSceneErr = why; vh.style.setProperty('background', '#02060d url(media/signin-' + (dark() ? 'dark' : 'light') + '.jpg) left center / cover no-repeat', 'important'); v.style.display = 'none'; };
+    var still2 = function (why) { window.__twSceneErr = why; vh.style.setProperty('background', '#02060d url(media/signin-' + (dark() ? 'dark' : 'light') + '.jpg?v=2) center / cover no-repeat', 'important'); v.style.display = 'none'; };
     v.addEventListener('error', function () { still2('video error'); }, true);
     setTimeout(function () { if (!still && (v.readyState < 2 || v.currentTime < 0.05)) { var pr = v.play(); if (pr && pr.catch) pr.catch(function (e) { still2('play blocked: ' + (e && e.name)); }); setTimeout(function () { if (v.currentTime < 0.05) still2('did not start'); }, 1500); } }, 4000);
     window.__twSceneStop = function () { clearInterval(tick); if (v.parentNode) v.parentNode.removeChild(v); vh.classList.remove('tw-scene-on'); vh.style.removeProperty('background'); window.__twScene = 0; };
@@ -1173,7 +1173,7 @@
           ctx.restore();
         }
 
-        const wide = W >= 1200;   /* card sits on the right → tug shifts left so both thrusters show */
+        const wide = false;   /* 9.99.65: slim pill bar at the bottom → the tug stays centred */
         const s = Math.min(W / 820, (H - 120) / 490) * (wide ? 0.9 : 1);
         const cx = W * (wide ? 0.37 : 0.5) + pointer.snx * -14 * s;
         const cy = H * 0.44 + pointer.sny * -8 * s;
@@ -1209,7 +1209,7 @@
 
         [-sep, sep].forEach((ox, idx) => {
           const hand = idx === 0 ? 1 : -1;
-          drawAzimuthKort19A(cx + ox, cy, rOuter, rimEdge, yawAng, hand * time * 6.671, idx, hand, s);   /* ~60 rpm look (was 4.2); 6.671 makes a 10.125 s clip loop on whole quarter-turns */
+          drawAzimuthKort19A(cx + ox, cy, rOuter, rimEdge, yawAng, hand * time * 8.681, idx, hand, s);   /* ~80 rpm look; 8.681 makes the 10.133 s Firefox clip (304 frames at 30) loop on whole quarter-turns */
         });
 
         // LAYER 5: Minimal subtle foreground micro-particulates & gentle bokeh
