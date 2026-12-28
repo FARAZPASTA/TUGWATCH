@@ -1924,7 +1924,8 @@ function renderHiring(filter) {
       (h.notes ? '<div style="font-size:10px;color:var(--t2);padding:8px;background:var(--s3);border-radius:var(--r-sm);margin-bottom:8px"><strong>Assessment:</strong> ' + h.notes + '</div>' : '') +
       '<div style="font-size:9px;color:var(--t3);margin-bottom:8px">Submitted by: <strong>' + h.submittedBy + '</strong> on ' + fmtDate(h.submittedOn) + '</div>' +
       approvedBadge + rejectedBadge + onfileBadge +
-      '<div style="display:flex;gap:6px;margin-top:8px">' + reviewBtn + '</div>' +
+      ((h.files||[]).length ? '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">' + h.files.map(function(f){ return '<a href="' + esc(f.url) + '" target="_blank" rel="noopener" class="chip chip-muted" style="font-size:10px">📎 ' + esc(f.label ? f.label + ': ' : '') + esc(f.name||'file') + '</a>'; }).join('') + '</div>' : ((h.cvFile||h.certFile) ? '<div style="font-size:9px;color:var(--t3);margin-top:6px">📎 ' + esc([h.cvFile,h.certFile].filter(Boolean).join(', ')) + ' (name only — file was not uploaded before 9.99.57; use ✏️ Edit to attach it)</div>' : '')) +
+      '<div style="display:flex;gap:6px;margin-top:8px">' + reviewBtn + ((isAdmin || (h.status === 'Pending' && CU && h.submittedBy === CU.name)) ? '<button class="btn btn-outline btn-sm" onclick="twHireEdit(\'' + h.id + '\')">✏️ Edit / 📎 attach</button>' : '') + '</div>' +
     '</div>';
   }).join('');
 }
