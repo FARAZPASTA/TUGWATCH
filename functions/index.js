@@ -5,9 +5,10 @@
    mailCompose  — "✉️ Prepare email" in the app: sends a message with attachments to registered addresses only
    digestNow    — "Send … now" buttons in Master Control (Master / Admin only)
    nightlyBackup — every night at 02:30: full data copy to file storage, last 30 kept (read back and counted)
+   chatMediaCleanup — every night at 03:15: Team chat photos/files older than 30 days are removed (messages stay)
    restorePoints — every 6 hours: a restore point for 🔎 Data check; e-mails the Master if a list loses records
    mfa           — two-step login codes for Master / Admin (the secret stays in the cloud)
-   Nothing here changes your data; it only reads it and writes a small "last sent" note. */
+   Apart from chatMediaCleanup (which only removes old chat files), nothing here changes your data. */
 const { onSchedule } = require('firebase-functions/v2/scheduler');
 const { onCall, HttpsError } = require('firebase-functions/v2/https');
 const { defineSecret } = require('firebase-functions/params');
@@ -16,7 +17,9 @@ const nodemailer = require('nodemailer');
 const XLSX = require('xlsx');
 const TWPack = require('./pack-core');
 const FuelCore = require('./fuel-core');
-admin.initializeApp();
+/* db.json (written by SG_MOVE.command) points the cloud jobs at the Singapore database; without it, the original one is used */
+let DB_URL = ''; try { DB_URL = String(require('./db.json').url || ''); } catch (e) {}
+if (DB_URL) admin.initializeApp({ ...JSON.parse(process.env.FIREBASE_CONFIG || '{}'), databaseURL: DB_URL }); else admin.initializeApp();
 const GMAIL_PASS = defineSecret('DIGEST_GMAIL_PASS');
 const OPTS = { region: 'asia-south1', secrets: [GMAIL_PASS], timeoutSeconds: 120, memory: '512MiB' };
 
@@ -41,7 +44,7 @@ function fmt(d) { const x = new Date(String(d).slice(0, 10) + 'T00:00:00Z'); ret
 const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
 
 async function load() {
-  const db = admin.database(), keys = ['vessels', 'certs', 'crew', 'vehicles', 'masterConfig', 'masterName', 'ndcRecords', 'portClearances', 'voyagePermissions', 'mobilisations', 'surveyApplications', 'defs', 'maint', 'certCatalog', 'alertAcks', 'voyages', 'hsd', 'bunkerReceipts', 'rhManualEntries', 'crewMovements', 'expenses', 'invoices', 'salaries', 'drydocks', 'companies', 'swachhSagar', 'safetyItems'];
+  const db = admin.database(), keys = ['vessels', 'certs', 'crew', 'vehicles', 'masterConfig', 'masterName', 'ndcRecords', 'portClearances', 'voyagePermissions', 'mobilisations', 'surveyApplications', 'defs', 'maint', 'certCatalog', 'alertAcks', 'voyages', 'hsd', 'bunkerReceipts', 'rhManualEntries', 'crewMovements', 'expenses', 'invoices', 'salaries', 'drydocks', 'companies', 'swachhSagar', 'safetyItems', 'incidents'];
   const snaps = await Promise.all(keys.map((k) => db.ref('tugwatch/' + k).once('value')));
   const D = {}; keys.forEach((k, i) => (D[k] = snaps[i].val())); return D;
 }
@@ -337,8 +340,9 @@ exports.digestNow = onCall(BIG, async (req) => {
 async function runBackup(force, onlyTo) {
   const zlib = require('zlib'), crypto = require('crypto');
   const db = admin.database(), day = todayIST();
-  const data = (await db.ref('tugwatch').once('value')).val() || {};
-  const json = JSON.stringify({ app: 'TugWatch', kind: 'nightly-backup', at: new Date().toISOString(), data });
+  const data = await withAdminLists(db, (await db.ref('tugwatch').once('value')).val() || {});
+  const adminAll = (await db.ref('tugwatch_admin').once('value')).val() || {};   /* charter details and other admin-only data */
+  const json = JSON.stringify({ app: 'TugWatch', kind: 'nightly-backup', at: new Date().toISOString(), data, admin: adminAll });
   const gz = zlib.gzipSync(Buffer.from(json, 'utf8'));
   const bucket = admin.storage().bucket(JSON.parse(process.env.FIREBASE_CONFIG || '{}').storageBucket || 'tugwatch.firebasestorage.app'), path = 'backups/auto/' + day + '.json.gz', token = crypto.randomUUID();
   await bucket.file(path).save(gz, { contentType: 'application/gzip', resumable: false, metadata: { metadata: { firebaseStorageDownloadTokens: token } } });
@@ -379,11 +383,13 @@ exports.nightlyBackup = onSchedule({ region: 'asia-south1', schedule: '30 2 * * 
                    the cloud. While it is on, the database refuses Master / Admin changes
                    (logins, roles, settings) until the code has been entered (12 h).
    ═══════════════════════════════════════════════════════════════════════ */
+/* 9.99.68: admin-only lists (tugwatch_admin/data, e.g. bank statements) count and back up with the rest */
+async function withAdminLists(db, data) { try { const adm = (await db.ref('tugwatch_admin/data').once('value')).val() || {}; for (const k of Object.keys(adm)) if (k[0] !== '_' && data[k] == null) data[k] = adm[k]; } catch (e) {} return data; }
 const RP_SKIP = ['log', 'activityLog', 'changeLog', 'loginHistory', 'signOnLog', 'notifications', 'threads', 'masterPass', 'savedPasswords', 'backups'];
 function countsOf(data) { const c = {}; for (const k of Object.keys(data || {})) { const v = data[k]; c[k] = Array.isArray(v) ? v.filter(Boolean).length : v && typeof v === 'object' ? Object.keys(v).length : 0; } return c; }
 async function serverRestorePoint(reason) {
   const db = admin.database();
-  const data = (await db.ref('tugwatch').once('value')).val() || {};
+  const data = await withAdminLists(db, (await db.ref('tugwatch').once('value')).val() || {});
   for (const k of RP_SKIP) delete data[k];
   const size = JSON.stringify(data).length;
   if (size > 60e6) { await db.ref('tugwatch_backups_meta/cloudLast').update({ skipped: 'data is ' + Math.round(size / 1e6) + ' MB — move files to Storage first', at: Date.now() }); return { skipped: true }; }
@@ -476,4 +482,43 @@ exports.mfa = onCall(MFA_OPTS, async (req) => {
   throw new HttpsError('invalid-argument', 'Unknown');
 });
 
+/* chatMediaCleanup — every night at 03:15 India time: photos and files sent in Team chat more than 30 days ago are
+   deleted from file storage; the message itself stays, with "file removed after 30 days" in place of the file.
+   Master can change the days (Master Control › chat media) or turn it off with masterConfig.chatMedia.on === false. */
+function storagePath(url) { const m = String(url || '').match(/\/o\/([^?#]+)/); return m ? decodeURIComponent(m[1]) : ''; }
+async function cleanChatMedia(dry) {
+  const db = admin.database(), mc = (await db.ref('tugwatch/masterConfig/chatMedia').once('value')).val() || {};
+  if (mc.on === false && !dry) return { off: true };
+  const days = Math.max(7, Math.min(365, +mc.days || 30)), cut = Date.now() - days * 864e5;
+  const ref = db.ref('tugwatch/chatMessages'), raw = (await ref.once('value')).val();
+  if (!raw) return { checked: 0, removed: 0 };
+  const bucket = admin.storage().bucket(JSON.parse(process.env.FIREBASE_CONFIG || '{}').storageBucket || 'tugwatch.firebasestorage.app');
+  const when = (m) => { const t = Date.parse(m.at || m.ts || m.time || m.date || ''); return isNaN(t) ? +m.ts || +m.at || 0 : t; };
+  const upd = {}; let removed = 0, checked = 0, bytes = 0;
+  for (const k of Object.keys(raw)) {
+    const m = raw[k]; if (!m || typeof m !== 'object') continue;
+    const at = when(m); if (!at || at > cut) continue;
+    const list = Array.isArray(m.att) ? m.att.map((a, i) => ['att/' + i, a]) : m.att && typeof m.att === 'object' ? [['att', m.att]] : [];
+    if (m.file && typeof m.file === 'object') list.push(['file', m.file]);
+    if (Array.isArray(m.images)) m.images.forEach((im, i) => list.push(['images/' + i, im]));
+    else if (m.images && typeof m.images === 'object') Object.keys(m.images).forEach((i) => list.push(['images/' + i, m.images[i]]));
+    for (const [key, a] of list) {
+      checked++; if (!a || !a.url || a.expired) continue;
+      const path = storagePath(a.url); if (!/^tugwatch\/attachments\/chat\//.test(path)) continue; /* only Team chat uploads, never anything else */
+      const paths = [path]; const tp = storagePath(a.thumb); if (/^tugwatch\/attachments\/chat\//.test(tp)) paths.push(tp);
+      if (!dry) { let ok = true; for (const pth of paths) { try { const f = bucket.file(pth); const [md] = await f.getMetadata().catch(() => [{}]); bytes += +md.size || 0; await f.delete({ ignoreNotFound: true }); } catch (e) { ok = false; } } if (!ok) continue; }
+      upd[k + '/' + key + '/url'] = null; if (a.thumb) upd[k + '/' + key + '/thumb'] = null; upd[k + '/' + key + '/expired'] = new Date().toISOString().slice(0, 10); removed++;
+    }
+  }
+  if (!dry && removed) await ref.update(upd);
+  await db.ref('tugwatch_meta/chatMedia').set({ at: Date.now(), days, checked, removed, mb: +(bytes / 1048576).toFixed(1), dry: !!dry });
+  return { checked, removed, days };
+}
+exports.chatMediaCleanup = onSchedule({ region: 'asia-south1', schedule: '15 3 * * *', timeZone: 'Asia/Kolkata', timeoutSeconds: 300, memory: '512MiB' }, async () => {
+  try { await cleanChatMedia(false); } catch (e) { await admin.database().ref('tugwatch_meta/chatMedia').update({ error: String(e.message || e), at: Date.now() }); throw e; }
+});
+exports._cleanChat = cleanChatMedia;
 exports._build = build; exports._html = html; exports._pack = TWPack; /* used by the local test only */
+
+/* 9.99.52 — WhatsApp alerts: only after WHATSAPP_SETUP.command (creates whatsapp-on.txt and the WA_TOKEN secret) */
+try { if (require('fs').existsSync(__dirname + '/whatsapp-on.txt')) require('./whatsapp')(exports, { admin, load, build, onSchedule, onCall, HttpsError, defineSecret }); } catch (e) { console.error('whatsapp setup', e); }

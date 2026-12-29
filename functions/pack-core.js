@@ -185,6 +185,14 @@
       if (openAtEnd) { why.push('open at month end'); if (s) s.dOpen++; }
       if (why.length) dfRows.push([V(d.vessel), d.desc || '', d.sev || '', fmt(d.date), d.status || '', fmt(cl), isDate(d.date) ? days(d.date, cl && cl <= R.to ? cl : R.to) : '', why.join(', ')]);
     });
+    /* incidents */
+    var icRows = [['Date', 'Vessel', 'Type', 'Severity', 'Where', 'What happened', 'Injuries', 'Damage', 'Status', 'Root cause', 'Open actions']];
+    arr(D.incidents).filter(C.mine).forEach(function (x) {
+      var dt = d10(x.date), cl = d10(x.closedOn), openEnd = isDate(dt) && dt <= R.to && (x.status !== 'Closed' || (cl && cl > R.to));
+      if (!(inR(dt, R.from, R.to) || inR(cl, R.from, R.to) || openEnd)) return;
+      var sv2 = { nm: 'Near miss', minor: 'Minor', moderate: 'Moderate', serious: 'Serious', major: 'Major' }[x.sev] || x.severity || '';
+      icRows.push([fmt(dt), V(x.vessel), x.type || '', sv2, x.where || x.location || '', x.what || x.desc || '', x.injuries || '', x.damage || '', x.status || 'Open', x.cause || '', arr(x.actions).filter(function (a) { return !a.done; }).length]);
+    });
     /* crew */
     var crew = arr(D.crew).filter(C.mine).filter(function (m) { return !opt.vessel || m.vessel === opt.vessel; });
     var crRows = [['Vessel', 'Name', 'Rank', 'COC expiry', 'Medical expiry', 'Passport expiry', 'Attention']];
@@ -218,7 +226,7 @@
     sheets.push({ name: 'Missing documents', rows: mRows });
     appSheets.forEach(function (s) { sheets.push(s); });
     sheets.push({ name: 'Voyages', rows: vRows }, { name: 'Running hours & fuel', rows: hRows }, { name: 'Bunker received', rows: bRows });
-    sheets.push({ name: 'Maintenance & drydock', rows: mtRows }, { name: 'Deficiencies', rows: dfRows });
+    sheets.push({ name: 'Maintenance & drydock', rows: mtRows }, { name: 'Deficiencies', rows: dfRows }, { name: 'Incidents', rows: icRows });
     sheets.push({ name: 'Crew & documents', rows: crRows }, { name: 'Crew movements', rows: mvRows });
     sheets.push({ name: 'Expenses', rows: exRows }, { name: 'Invoices', rows: inRows }, { name: 'Salaries', rows: saRows });
     return { range: R, month: month, perVessel: S, totals: tot, head: head, keys: keys, sheets: sheets, due: due, missing: miss, defsOpen: tot.dOpen, voyages: voy.length };
