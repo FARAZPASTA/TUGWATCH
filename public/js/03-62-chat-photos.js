@@ -127,8 +127,8 @@
 
   /* ───────────── show pictures in messages + viewer ───────────── */
   function imgsOf(m) {
-    if (Array.isArray(m.images) && m.images.length) return m.images.filter(Boolean);
-    if (m.file && (/^image\//i.test(m.file.type || '') || /\.(jpe?g|png|webp|gif)(\?|$)/i.test(m.file.name || ''))) return [{ url: m.file.url, thumb: '', name: m.file.name }];
+    if (Array.isArray(m.images) && m.images.length) return m.images.filter(function (p) { return p && p.url; });   /* removed after 30 days → no picture */
+    if (m.file && m.file.url && (/^image\//i.test(m.file.type || '') || /\.(jpe?g|png|webp|gif)(\?|$)/i.test(m.file.name || ''))) return [{ url: m.file.url, thumb: '', name: m.file.name }];
     return [];
   }
   function decorate() {

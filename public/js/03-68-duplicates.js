@@ -38,7 +38,7 @@
     maint: [['vessel', 'date', 'title|task|desc']], defs: [['vessel', 'date', 'title|desc|deficiency']], voyages: [['vessel', 'date', 'from', 'to']],
     spares: [['partno|partNo', 'vessel'], ['name', 'vessel']], workOrders: [['woNo|no|number']], accounts: [['username']]
   };
-  var SKIP = { log: 1, activityLog: 1, auditLog: 1, recentDeletions: 1, chatMessages: 1, corrections: 1, accessRequests: 1, deleteRequests: 1, recycleRequests: 1, alertLog: 1, alertAcks: 1, presence: 1, fileHashes: 1, backups: 1, stockMoves: 1, vesselHistory: 1, dupIgnore: 1 };
+  var SKIP = { log: 1, activityLog: 1, auditLog: 1, recentDeletions: 1, chatMessages: 1, corrections: 1, accessRequests: 1, deleteRequests: 1, recycleRequests: 1, alertLog: 1, alertAcks: 1, presence: 1, fileHashes: 1, backups: 1, stockMoves: 1, vesselHistory: 1, dupIgnore: 1, problemReports: 1, notifications: 1, loginHistory: 1, signOnLog: 1, changeLog: 1, tombstones: 1 };
   var META = /^(id|_.*|at|ts|by|byName|upd.*|created.*|modified.*|line|batch|history|thread|photos|documents|files)$/;
   function pick(r, f) { var ks = f.split('|'); for (var i = 0; i < ks.length; i++) { var v = r[ks[i]]; if (v !== undefined && v !== null && String(v).trim() !== '') return v; } return ''; }
   function keyOf(col, r, rule) { var parts = rule.map(function (f) { return N(pick(r, f)); }); if (parts.some(function (p) { return !p; })) return ''; return col + '|' + rule.join('+') + '|' + parts.join('~'); }

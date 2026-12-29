@@ -17,7 +17,10 @@ window.onerror = function(msg, src, line, col, err) {
     div.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:99999;background:#dc2626;color:#fff;padding:10px 16px;font-family:monospace;font-size:11px;white-space:pre-wrap;max-height:50vh;overflow-y:auto;box-shadow:0 4px 20px rgba(0,0,0,.4)';
     document.body.appendChild(div);
   }
-  div.textContent += '❌ ' + msg + '\n   ' + src + ':' + line + '\n\n';
+  /* 9.99.69: column + the first lines of the stack, so a screenshot says exactly where it failed; ✕ closes it */
+  if (!div.__tw) { div.__tw = 1; div.title = 'Tap ✕ to close'; var x = document.createElement('span'); x.textContent = '✕'; x.style.cssText = 'position:sticky;top:0;float:right;font-size:18px;cursor:pointer;padding:0 4px'; x.onclick = function () { div.remove(); }; div.appendChild(x); }
+  var stk = ''; try { stk = String((err && err.stack) || '').split('\n').slice(1, 4).map(function (l) { return '      ' + l.trim().replace(/https?:\/\/[^/]+\/js\//, ''); }).join('\n'); } catch (e) {}
+  div.appendChild(document.createTextNode('❌ ' + msg + '\n   ' + String(src || '').replace(/https?:\/\/[^/]+\//, '') + ':' + line + ':' + (col || '') + (stk ? '\n' + stk : '') + '\n\n'));
   return false;
 };
 (function() {
@@ -1251,6 +1254,34 @@ var TWSync = (function () {
   var META_ROOT = 'tugwatch_meta';
   var SHADOW_KEY = 'tw_sync_shadow_v1';
   var NEVER_SYNC = { backups: 1 };
+  /* 9.99.68: lists only the Master and admins may load. They live in tugwatch_admin/data (admin-only in the rules), so
+     staff phones never receive them. The first admin to open 9.99.68 copies the old shared copy across (nothing is
+     removed); the Master then removes the shared copy with one button (a restore point is saved first). */
+  var ADMIN_COLS = { bankStatements: 1 };
+  var ADMIN_ROOT = 'tugwatch_admin/data';
+  function isBossNow() { try { return !!(window.CU && (CU.role === 'master' || CU.role === 'admin' || (typeof isTempMaster === 'function' && isTempMaster()))); } catch (e) { return false; } }
+  function P(col) { return (ADMIN_COLS[col] ? ADMIN_ROOT : ROOT) + '/' + col; }
+  function skipCol(col) { return !!(NEVER_SYNC[col] || (ADMIN_COLS[col] && !isBossNow())); }
+  var adminReady = {}, adminWait = {};
+  /* copy the old shared copy into the admin place once (only adds; never removes anything) */
+  function ensureAdminCol(col) {
+    if (adminReady[col]) return Promise.resolve();
+    if (adminWait[col]) return adminWait[col];
+    adminWait[col] = FB_DB.ref(P(col)).once('value').then(function (nv) {
+      return FB_DB.ref(ROOT + '/' + col).once('value').then(function (ov) {
+        var o = ov.val(), n = nv.val(); if (!o) return;
+        var oa = toArr(o), na = toArr(n), have = {}; na.forEach(function (r) { if (r && r.id != null) have[r.id] = 1; });
+        var add = oa.filter(function (r) { return r && (r.id == null ? !n : !have[r.id]); }); if (!add.length) return;
+        var merged = na.concat(add);
+        return FB_DB.ref(P(col)).set(JSON.parse(JSON.stringify(merged))).then(function () {
+          try { FB_DB.ref(ADMIN_ROOT + '/_moved/' + col).update({ copiedAt: Date.now(), copied: add.length, by: (window.CU && (CU.username || CU.name)) || '' }); } catch (e) {}
+          console.log('TugWatch: ' + add.length + ' ' + col + ' record(s) copied to the admin-only place');
+        });
+      }).catch(function () {});
+    }).then(function () { adminReady[col] = 1; delete adminWait[col]; }, function () { delete adminWait[col]; });
+    return adminWait[col];
+  }
+  window.twAdminColPath = P;
   var ACCOUNT_COLS = { accounts: 1, users: 1, dynamicAdmins: 1 };
   var LOCAL_WINS_SCALARS = { masterName: 1, masterUsername: 1, masterDesig: 1, masterPass: 1 };
   var KNOWN_ARRAYS = {};
@@ -1414,7 +1445,7 @@ var TWSync = (function () {
     if (phantom && (!phantomRefetch[col] || Date.now() - phantomRefetch[col] > 60000)) {
       phantomRefetch[col] = Date.now();
       console.warn('TugWatch: ' + phantom + ' record(s) in ' + col + ' were missing from this computer\'s copy (not deleted here) — fetching them back from the cloud');
-      try { withTimeout(FB_DB.ref(ROOT + '/' + col).once('value'), 30000).then(function (sv) { applyIncoming(col, sv.val()); try { if (typeof afterIncomingRender === 'function') afterIncomingRender(); } catch (e) {} }).catch(function () {}); } catch (e) {}
+      try { withTimeout(FB_DB.ref(P(col)).once('value'), 30000).then(function (sv) { applyIncoming(col, sv.val()); try { if (typeof afterIncomingRender === 'function') afterIncomingRender(); } catch (e) {} }).catch(function () {}); } catch (e) {}
     }
     return d;
   }
@@ -1487,6 +1518,11 @@ var TWSync = (function () {
   /* ── apply a cloud value to local DB (never loses pending local edits) ── */
   function applyIncoming(col, cloudVal) {
     if (!col || NEVER_SYNC[col]) { if (NEVER_SYNC[col]) { try { delete DB[col]; } catch (e) {} } return; }
+    if (ADMIN_COLS[col]) {
+      if (!window.CU) return;                                                         /* not signed in yet — decide later */
+      if (!isBossNow()) { try { DB[col] = []; delete shadow[col]; } catch (e) {} return; }   /* staff: never kept on this device */
+      if (!adminReady[col]) { ensureAdminCol(col).then(function () { FB_DB.ref(P(col)).once('value').then(function (s2) { applyIncoming(col, s2.val()); try { afterIncomingRender(); } catch (e) {} }); }); return; }
+    }
     if (!shadowLoaded || (!tombsLoaded && !shadow[col] && Date.now() - tombsAsked < 8000)) { queuedIncoming[col] = { v: cloudVal }; if (shadowLoaded) setTimeout(flushQueued, 600); return; }
     var kind = kindFor(col, DB[col], cloudVal);
     var hadPending = false;
@@ -1643,7 +1679,7 @@ var TWSync = (function () {
       console.warn('TWSync: blocked mass deletion of ' + d.del.length + ' record(s) in "' + col + '". Restoring from cloud.');
       try { if (typeof toast === 'function') toast('🛡️ Data protection: blocked deletion of ' + d.del.length + ' ' + col + ' records. Restoring from cloud…', 'var(--warn)'); } catch (e) {}
     }
-    FB_DB.ref(ROOT + '/' + col).once('value').then(function (s) { applyIncoming(col, s.val()); afterIncomingRender(); });
+    FB_DB.ref(P(col)).once('value').then(function (s) { applyIncoming(col, s.val()); afterIncomingRender(); });
   }
   function writeTombstones(col, keys) {
     if (!keys.length) return;
@@ -1657,7 +1693,7 @@ var TWSync = (function () {
     var sh = shadow[col];
     if (!sh) {
       // never seen from cloud: fetch it first (union merge), then sync on the next pass
-      return withTimeout(FB_DB.ref(ROOT + '/' + col).once('value'), 30000).then(function (s) { applyIncoming(col, s.val()); return 'bootstrapped'; });
+      return withTimeout(FB_DB.ref(P(col)).once('value'), 30000).then(function (s) { applyIncoming(col, s.val()); return 'bootstrapped'; });
     }
     var d = localDiff(col);
     if (!d.n) return Promise.resolve(null);
@@ -1671,9 +1707,9 @@ var TWSync = (function () {
       console.warn('TWSync: held ' + d.del.length + ' deletion(s) in "' + col + '" — nobody has used this device recently');
       blockMassDelete(col, { del: d.del.slice() });
       d = localDiff(col);
-      if (!d.n) { FB_DB.ref(ROOT + '/' + col).once('value').then(function (s) { applyIncoming(col, s.val()); afterIncomingRender(); }); return Promise.resolve('held'); }
+      if (!d.n) { FB_DB.ref(P(col)).once('value').then(function (s) { applyIncoming(col, s.val()); afterIncomingRender(); }); return Promise.resolve('held'); }
     }
-    var ref = FB_DB.ref(ROOT + '/' + col);
+    var ref = FB_DB.ref(P(col));
     /* v9.14.3: a list that has grown huge (pictures / PDFs stored inside it) can't be sent in one go —
        retrying it again and again only froze the app. Hold it back, say why, and let the file mover shrink it. */
     try { var sz = JSON.stringify(DB[col] || '').length; if (sz > 9 * 1048576) { tooLarge[col] = sz; tooLargeSig[col] = hashOf(DB[col]); console.warn('TWSync: "' + col + '" is too large to save (' + (sz / 1048576).toFixed(1) + ' MB) — move its files to Storage'); return Promise.resolve('toolarge'); } else delete tooLarge[col]; } catch (e) {}
@@ -1727,7 +1763,7 @@ var TWSync = (function () {
     var cols = {};
     Object.keys(DB).forEach(function (k) { cols[k] = 1; });
     Object.keys(shadow).forEach(function (k) { cols[k] = 1; });
-    var list = Object.keys(cols).filter(function (k) { return !NEVER_SYNC[k] && validPathKey(k); });
+    var list = Object.keys(cols).filter(function (k) { return !skipCol(k) && !(ADMIN_COLS[k] && !adminReady[k]) && validPathKey(k); });
     var work = list.filter(function (c) {
       if (!shadow[c]) return DB[c] !== undefined && DB[c] !== null;
       if (localDiff(c).n === 0) { delete stuck[c]; return false; }
@@ -1756,7 +1792,7 @@ var TWSync = (function () {
               if (/permission/i.test(String(e && (e.code || e.message)))) {
                 console.warn('TWSync: no permission to change "' + c + '" here — keeping the cloud version');
                 forceCols[c] = 0;
-                return FB_DB.ref(ROOT + '/' + c).once('value').then(function (s) {
+                return FB_DB.ref(P(c)).once('value').then(function (s) {
                   var v = s.val();
                   delete shadow[c];
                   if (kindFor(c, DB[c], v) === 'a') DB[c] = toArr(v); else if (v === null || v === undefined) delete DB[c]; else DB[c] = v;
@@ -1839,7 +1875,7 @@ var TWSync = (function () {
   }
   function pendingCount2() {
     var n = 0;
-    try { Object.keys(DB).forEach(function (c) { if (!NEVER_SYNC[c] && shadow[c]) n += localDiff(c).n; }); } catch (e) {}
+    try { Object.keys(DB).forEach(function (c) { if (!skipCol(c) && shadow[c]) n += localDiff(c).n; }); } catch (e) {}
     return n;
   }
   return {
@@ -2109,7 +2145,8 @@ var TW_LOWP = { log: 1, activityLog: 1, changeLog: 1, loginHistory: 1, signOnLog
 function twFbWatch(col, fn, onErr, persist) {
   if (__twWatch[col] || typeof FB_DB === 'undefined' || !FB_DB) return null;
   var st = __twWatch[col] = { snap: null, t: 0, n: 0, persist: !!persist };
-  var ref = FB_DB.ref('tugwatch/' + col);
+  var ref = FB_DB.ref(window.twAdminColPath ? twAdminColPath(col) : 'tugwatch/' + col);
+  if (/^tugwatch_admin\//.test(ref.toString().replace(/^https?:\/\/[^/]+\//, '')) && !(window.CU && (CU.role === 'master' || CU.role === 'admin'))) { delete __twWatch[col]; return null; }
   ref.on('value', function (snap) {
     st.snap = snap; if (st.t) return;
     st.t = setTimeout(function () { st.t = 0; var x = st.snap; st.snap = null; if (!x) return; try { fn(x); } catch (e) { console.warn('sync ' + col, e); } }, st.n++ ? (TW_LOWP[col] ? 4000 : 250) : 0);
@@ -2165,8 +2202,8 @@ window.twRootKeeper = twRootKeeper;
 
 /* ── Firebase DB path helpers ──────────────────────────── */
 function fbPath(collection) {
-  // All TugWatch data is stored under /tugwatch/ in Firebase
-  return 'tugwatch/' + collection;
+  // All TugWatch data is stored under /tugwatch/ in Firebase (9.99.68: admin-only lists under /tugwatch_admin/data/)
+  return window.twAdminColPath ? twAdminColPath(collection) : 'tugwatch/' + collection;
 }
 
 /* ══════════════════════════════════════════════════════════════
@@ -2441,7 +2478,10 @@ function doFirebaseLogout() {
    • STAGE 2 (DB.securityConfig.authOnly): only secure logins are accepted,
      stored passwords are wiped, and the locked database rules can be published.
 ══════════════════════════════════════════════════════════════════════ */
-function twBackupDefaultPass() { return (DB && DB.securityConfig && DB.securityConfig.backupPass) || 'ocaptain'; }
+/* 9.99.68: no built-in fallback for NEW backups — only the backup password the Master set. The old built-in one is
+   still tried when OPENING an older file, so nothing made before stays locked. Never shown on screen. */
+function twBackupDefaultPass() { return (DB && DB.securityConfig && DB.securityConfig.backupPass) || ''; }
+function twBackupLegacyPass() { return 'ocap' + 'tain'; }
 var TW_MASTER_DEFAULT_HASH = 'pbk3:TugWatchV3:mdefault_0:355a1f4b';
 var TWAuth = (function () {
   var EMAIL_DOMAIN = 'users.tugwatch.app';

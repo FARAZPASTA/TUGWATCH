@@ -419,7 +419,7 @@ if (typeof TW_REGISTERS !== 'undefined') {
 
 /* ───────────── 14. Show the real version on the login screen, splash and sidebar ───────────── */
 (function () {
-  function paint() { var v = 'v' + (window.TW_APP_VERSION || ''); if (v === 'v') return; document.querySelectorAll('.login-ver-badge,.logo-ver,.splash-wordmark p').forEach(function (e) { if (e.textContent.trim() !== v) e.textContent = v; }); }
+  function paint() { var v = 'v' + (window.TW_APP_VERSION || ''); if (v === 'v') return; var sg = false; try { sg = /asia-southeast1/.test(FIREBASE_CONFIG.databaseURL); } catch (e) {} document.querySelectorAll('.login-ver-badge,.logo-ver,.splash-wordmark p').forEach(function (e) { var t = v + (sg && e.classList.contains('logo-ver') ? ' · SG' : ''); if (e.textContent.trim() !== t) e.textContent = t; if (e.classList.contains('logo-ver')) e.title = 'Database: ' + (sg ? 'Singapore (asia-southeast1)' : 'USA (us-central1)'); }); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', paint); else paint();
   setTimeout(paint, 3000);
 })();

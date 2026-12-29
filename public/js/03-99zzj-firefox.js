@@ -29,6 +29,20 @@
   try { TWUI.ensure('ovl-mark', mark); } catch (e) {}
   document.addEventListener('click', function () { setTimeout(mark, 0); setTimeout(mark, 350); }, true);
   var q = 0; function soon() { if (!q) q = requestAnimationFrame(function () { q = 0; mark(); }); }
-  function obs() { if (!document.body) return setTimeout(obs, 200); try { new MutationObserver(soon).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] }); } catch (e) {} mark(); }
+  /* 9.99.68: only look again when the change is a form window opening or closing — before, every class change anywhere
+     (clocks, tickers, hover effects) re-checked the whole page, about 60 times a second (≈6 % of the processor at rest) */
+  var IDS = /^(twmf|tw-trip|tw-crx|tw-matv|tw-reqv|tw-dupf|tw-dupc|tw-matl|tw-mati)$/;
+  function hit(n) { return n && n.nodeType === 1 && ((n.classList && n.classList.contains('overlay')) || IDS.test(n.id || '')); }
+  function relevant(list) {
+    for (var i = 0; i < list.length; i++) {
+      var m = list[i];
+      if (m.type === 'attributes') { if (hit(m.target)) return true; continue; }
+      var a = m.addedNodes, r = m.removedNodes, j;
+      for (j = 0; j < a.length; j++) if (hit(a[j])) return true;
+      for (j = 0; j < r.length; j++) if (hit(r[j])) return true;
+    }
+    return false;
+  }
+  function obs() { if (!document.body) return setTimeout(obs, 200); try { new MutationObserver(function (l) { if (relevant(l)) soon(); }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] }); } catch (e) {} mark(); }
   obs(); setInterval(mark, 3000);
 })();

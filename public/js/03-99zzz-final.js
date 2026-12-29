@@ -222,6 +222,40 @@
   else { try { PAGE_HOOKS[IP] = 'renderIncidents'; PAGE_TITLES[IP] = 'Incidents & accidents'; } catch (e) {} }
   setTimeout(badge, 3000);
 
+  /* ═══════════════ 🔒 bank statements: Master & admins only (9.99.68) ═══════════════ */
+  /* staff devices: never keep a copy (it may still be in their saved data from before) */
+  setInterval(function () { try { if (window.CU && !boss() && Array.isArray(DB.bankStatements) && DB.bankStatements.length) { DB.bankStatements = []; if (typeof saveToIDB === 'function') saveToIDB(DB); } } catch (e) {} }, 3000);
+  try { var _sp = window.showPage; if (typeof _sp === 'function') window.showPage = showPage = function (pg) { if (pg === 'bank-statements' && window.CU && !boss()) { try { uiAlert('Bank statements are for the Master and admins only.'); } catch (e) {} return; } return _sp.apply(this, arguments); }; } catch (e) {}
+  function shared() { return FB_DB.ref('tugwatch/bankStatements').once('value').then(function (s) { return s.val(); }); }
+  function bsBtn() {
+    var pg = $i('p-bank-statements'); if (!pg || !window.CU || CU.role !== 'master' || typeof FB_DB === 'undefined' || !FB_DB) return;
+    var hdr = pg.querySelector('.page-hdr'); if (!hdr || $i('tw-bs-move')) return;
+    var b = document.createElement('div'); b.id = 'tw-bs-move'; b.style.cssText = 'display:none;width:100%;margin-top:8px;padding:9px 12px;border-radius:10px;background:#eff6ff;color:#1e3a8a;font-size:12.5px';
+    b.innerHTML = '🔒 Bank statements now load only for the Master and admins. A shared copy from before is still in the database (staff phones can download it). <button class="btn btn-primary btn-sm" style="margin-left:6px" onclick="twBsFinish()">Remove the shared copy</button>';
+    hdr.style.flexWrap = 'wrap'; hdr.appendChild(b);
+    shared().then(function (v) { if (v) b.style.display = 'block'; }).catch(function () {});
+  }
+  setInterval(bsBtn, 2500);
+  window.twBsFinish = function () {
+    if (!window.CU || CU.role !== 'master') return;
+    if (!confirm('Remove the shared copy of bank statements?\n\nA restore point is saved first, and nothing is removed unless every statement is already in the admin-only place.')) return;
+    toast('💾 Saving a restore point…');
+    Promise.resolve(typeof twCreateCloudRestorePoint === 'function' ? twCreateCloudRestorePoint('Before removing the shared copy of bank statements') : false).then(function (ok) {
+      if (!ok) throw new Error('The restore point could not be saved — nothing was removed.');
+      return Promise.all([shared(), FB_DB.ref(twAdminColPath('bankStatements')).once('value').then(function (s) { return s.val(); })]);
+    }).then(function (r) {
+      var arr = function (v) { return (Array.isArray(v) ? v : v && typeof v === 'object' ? Object.keys(v).map(function (k) { return v[k]; }) : []).filter(Boolean); };
+      var o = arr(r[0]), n = arr(r[1]), have = {}; n.forEach(function (x) { if (x.id != null) have[x.id] = 1; });
+      var missing = o.filter(function (x) { return x.id == null ? n.length < o.length : !have[x.id]; });
+      if (missing.length) throw new Error(missing.length + ' statement(s) are not in the admin-only place yet — nothing was removed. Reload TugWatch and try again.');
+      return FB_DB.ref('tugwatch/bankStatements').remove().then(function () {
+        try { FB_DB.ref('tugwatch_admin/data/_moved/bankStatements').update({ sharedRemovedAt: Date.now(), by: CU.username || CU.name, n: o.length }); } catch (e) {}
+        try { audit('🔒 Bank statements: shared copy removed (' + o.length + ' kept in the admin-only place)', 'var(--accent)'); } catch (e) {}
+        var b = $i('tw-bs-move'); if (b) b.style.display = 'none'; toast('✅ Done — staff phones no longer receive bank statements');
+      });
+    }).catch(function (e) { uiAlert(String(e && e.message || e)); });
+  };
+
   var st = document.createElement('style');
   st.textContent = '.tw-inc-ks{display:flex;flex-wrap:wrap;gap:10px;margin:6px 0 12px}.tw-inc-k{border:1px solid var(--b1);border-radius:12px;padding:9px 14px;background:var(--s1,#fff);color:var(--t3);font-size:12px;min-width:120px}.tw-inc-k b{display:block;font-size:22px;color:var(--t1)}'
     + '.tw-inc-f{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}.tw-inc-f .fi{width:auto;min-width:130px}'

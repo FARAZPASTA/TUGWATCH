@@ -2162,6 +2162,8 @@ function createFirebaseUser() {
     try {
       var cfg = JSON.parse(saved);
       if (cfg.apiKey && cfg.apiKey !== 'YOUR_API_KEY') {
+        /* the database address always comes from the app itself (it moves with updates, e.g. to Singapore) — never from an old saved copy */
+        if (cfg.projectId === FIREBASE_CONFIG.projectId) delete cfg.databaseURL;
         Object.assign(FIREBASE_CONFIG, cfg);
         console.log('TugWatch: Loaded saved Firebase config');
       }

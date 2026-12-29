@@ -46,8 +46,8 @@
 
   /* ═════════════ R2 · error collector ═════════════ */
   var ERR = window.__twErrs = window.__twErrs || [];
-  function keep(msg, src) { ERR.push({ at: new Date().toISOString(), msg: String(msg || '').slice(0, 300), src: String(src || '').slice(0, 120), page: (document.querySelector('.page.on') || {}).id || '' }); if (ERR.length > 40) ERR.shift(); }
-  window.addEventListener('error', function (e) { if (e.target && e.target !== window && e.target.tagName) { if (e.target.tagName === 'IMG') keep('Picture could not load', String(e.target.getAttribute('src') || '').slice(0, 60)); return; } keep(e.message, (e.filename || '').split('/').pop() + ':' + (e.lineno || '')); }, true);
+  function keep(msg, src, stack) { ERR.push({ at: new Date().toISOString(), msg: String(msg || '').slice(0, 300), src: String(src || '').slice(0, 120), stack: String(stack || '').split('\n').slice(1, 6).map(function (l) { return l.trim().replace(/https?:\/\/[^/]+\/js\//, ''); }).join(' | ').slice(0, 600), page: (document.querySelector('.page.on') || {}).id || '' }); if (ERR.length > 40) ERR.shift(); }
+  window.addEventListener('error', function (e) { if (e.target && e.target !== window && e.target.tagName) { if (e.target.tagName === 'IMG') keep('Picture could not load', String(e.target.getAttribute('src') || '').slice(0, 60)); return; } keep(e.message, (e.filename || '').split('/').pop() + ':' + (e.lineno || '') + ':' + (e.colno || ''), e.error && e.error.stack); }, true);
   window.addEventListener('unhandledrejection', function (e) { keep('Promise: ' + ((e.reason && (e.reason.message || e.reason)) || ''), ''); });
 
   /* ═════════════ R2 · report a problem ═════════════ */

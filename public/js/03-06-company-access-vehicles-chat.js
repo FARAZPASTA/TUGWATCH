@@ -185,7 +185,7 @@ function twApplyLimits() {
 })();
 function twHideLimitedNav() {
   var hide = CU && CU.role !== 'master' ? (twLimits().hide || []) : [];
-  document.querySelectorAll('.nav-item[data-page]').forEach(function (n) { var h = hide.indexOf(n.getAttribute('data-page')) >= 0; if (h) n.style.display = 'none'; else if (n.dataset.twHidden) n.style.display = ''; n.dataset.twHidden = h ? 1 : ''; });
+  document.querySelectorAll('.nav-item[data-page]').forEach(function (n) { var h = hide.indexOf(n.getAttribute('data-page')) >= 0, was = n.dataset.twHidden === '1'; if (h === was) return; /* 9.99.68: only touch the items that change */ if (h) n.style.display = 'none'; else n.style.display = ''; n.dataset.twHidden = h ? '1' : ''; });
 }
 function twOpenUserLimits() {
   if (!CU || CU.role !== 'master') { uiAlert('Only the Master Admin can set user limits.'); return; }
@@ -310,7 +310,8 @@ function renderChatPage() {
     + '<div class="tw-chat-msgs" id="tw-chat-msgs">' + (msgs.length ? msgs.map(function (m) {
         var me = m.from === twMe();
         return '<div class="tw-msg' + (me ? ' me' : '') + '"><small>' + twEsc(me ? 'You' : (m.fromName || m.from)) + ' · ' + twEsc(new Date(m.ts).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })) + '</small>' + twEsc(m.text)
-          + (m.file ? '<div><a href="#" style="color:inherit" onclick="event.preventDefault();twViewFile(\'' + String(m.file.url).replace(/'/g, '') + '\',\'' + twEsc(m.file.name).replace(/'/g, '') + '\')">📎 ' + twEsc(m.file.name) + '</a></div>' : '') + '</div>';
+          + (m.file && m.file.expired && !m.file.url ? '<div style="opacity:.7;font-size:12px">📎 ' + twEsc(m.file.name || 'file') + ' — removed after 30 days</div>' : '')
+          + (m.file && m.file.url ? '<div><a href="#" style="color:inherit" onclick="event.preventDefault();twViewFile(\'' + String(m.file.url).replace(/'/g, '') + '\',\'' + twEsc(m.file.name).replace(/'/g, '') + '\')">📎 ' + twEsc(m.file.name) + '</a></div>' : '') + '</div>';
       }).join('') : '<div class="empty">No messages yet — say hello.</div>') + '</div>'
     + '<div style="display:flex;gap:6px;padding:8px;border-top:1px solid var(--b1)"><label class="btn btn-ghost btn-sm" title="Attach a file" style="cursor:pointer">📎<input type="file" id="tw-chat-file" style="display:none" onchange="twChatSend()"></label>'
     + '<textarea class="fi" id="tw-chat-input" rows="1" style="flex:1;resize:none" placeholder="Type a message… (Enter to send, Shift+Enter for a new line)" onkeydown="if(event.key===\'Enter\'&&!event.shiftKey){event.preventDefault();event.stopPropagation();twChatSend()}">' + twEsc(draft) + '</textarea>'

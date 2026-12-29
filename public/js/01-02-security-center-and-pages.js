@@ -1431,7 +1431,7 @@ function resolveAdminRequest(reqId, action) {
 
 
 /* ── ROCK-SOLID DIRECT CLOUD & MULTI-DEVICE AUTH ENGINE ────────── */
-var CLOUD_RTDB_URL = "https://tugwatch-default-rtdb.firebaseio.com/tugwatch.json";
+var CLOUD_RTDB_URL = String((typeof FIREBASE_CONFIG !== "undefined" && FIREBASE_CONFIG.databaseURL) || "https://tugwatch-default-rtdb.firebaseio.com").replace(/\/$/, "") + "/tugwatch.json";
 
 function findUserInDataset(dataset, u, p) {
   if (!dataset) return null;

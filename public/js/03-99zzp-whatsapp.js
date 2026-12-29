@@ -23,7 +23,9 @@
     ['fuelmiss', '📭 Fuel logs missing', false],
     ['fuelchk', '⛽ Fuel watch warnings', false],
     ['defs', '⚠️ Open deficiencies', false],
-    ['apps', '📄 Applications waiting (NDC, clearance, permission, survey)', false]
+    ['apps', '📄 Applications waiting (NDC, clearance, permission, survey)', false],
+    ['incidents', '🚨 Open incidents', false],
+    ['monthly', '📊 Monthly owner summary (1st of the month)', false]
   ];
   var DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   function digits(p) { return String(p || '').replace(/[^\d]/g, ''); }
@@ -40,6 +42,8 @@
     if (cat === 'fuelchk') return A.filter(function (i) { return /fuel check/i.test(i.kind || ''); });
     if (cat === 'defs') return A.filter(function (i) { return /deficien/i.test(i.kind || ''); });
     if (cat === 'apps') return A.filter(function (i) { return /^(NDC|Port clearance|Voyage permission|Survey)$/i.test(i.kind || '') && /applied|waiting/i.test(i.what || i.note || ''); });
+    if (cat === 'incidents') return (DB.incidents || []).filter(function (x) { return x && x.status !== 'Closed'; }).map(function (x) { var v = (DB.vessels || []).filter(function (t) { return t && t.id === x.vessel; })[0]; var o = (x.actions || []).filter(function (q) { return !q.done; }).length; return { who: v ? v.name : '', what: (x.type || 'Incident') + ' on ' + (x.date || '') + (o ? ' — ' + o + ' action(s) open' : '') }; });
+    if (cat === 'monthly') return [{ what: '(sent on the 1st) last month: voyages · incidents and near misses · items expired and due soon · open deficiencies — full report with Excel by email' }];
     return [];
   }
   function line(i) { var d = i.days; return (i.who ? i.who + ': ' : '') + String(i.what || '').replace(/\s+/g, ' ') + (d == null ? '' : d < 0 ? ' (expired ' + (-d) + 'd ago)' : ' (in ' + d + 'd)'); }

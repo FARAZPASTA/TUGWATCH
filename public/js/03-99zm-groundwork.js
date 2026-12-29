@@ -89,7 +89,7 @@
       var k = e.msg.slice(0, 120); if (sent[k] || nSent >= 5) return; sent[k] = 1; nSent++;
       var R = DB.problemReports = Array.isArray(DB.problemReports) ? DB.problemReports : [];
       if (R.some(function (r) { return r && r.auto && r.what === k && r.status !== 'Fixed' && String(r.at || '') > new Date(Date.now() - 864e5).toISOString(); })) return;
-      R.push({ id: nid(), at: new Date().toISOString(), by: (CU.name || CU.username || ''), what: k, expect: '', auto: 1, status: 'Open', files: [], tech: ['Version: ' + (window.TW_APP_VERSION || '?'), 'Page: ' + String(e.page || '').replace('p-', ''), 'Where: ' + (e.src || ''), 'Device: ' + navigator.userAgent.slice(0, 160)] });
+      R.push({ id: nid(), at: new Date().toISOString(), by: (CU.name || CU.username || ''), what: k, expect: '', auto: 1, status: 'Open', files: [], tech: ['Version: ' + (window.TW_APP_VERSION || '?'), 'Page: ' + String(e.page || '').replace('p-', ''), 'Where: ' + (e.src || ''), 'Stack: ' + (e.stack || '—'), 'Device: ' + navigator.userAgent.slice(0, 160)] });
       push(['problemReports']);
     });
   }, 20000);

@@ -615,10 +615,12 @@ async function decryptDataAES(encryptedContainer, password) {
 async function exportEncryptedBackup(customPassword) {
   var pass = customPassword;
   if (!pass) {
+    if (!(window.CU && (CU.role === 'master' || CU.role === 'admin'))) { try { uiAlert('Backups are for the Master and admins only.'); } catch (e) {} return; }
     var defaultPass = twBackupDefaultPass();
-    var inputPass = prompt('Enter a password to encrypt this backup (Leave blank to use Master Admin Password):', defaultPass);
+    var inputPass = prompt(defaultPass ? 'Password to lock this backup (leave blank to use the saved backup password):' : 'Choose a password to lock this backup (you will need it to open the file):', '');
     if (inputPass === null) return; // Cancelled
     pass = inputPass.trim() || defaultPass;
+    if (!pass) { try { uiAlert('A password is needed to lock the backup.'); } catch (e) {} return; }
   }
 
   toast('Encrypting database with AES-256... ⏳', 'var(--accent)');
@@ -711,7 +713,8 @@ function check8PMBackupTrigger() {
       localStorage.setItem('tw_last_8pm_auto_date', todayStr);
       console.log('⏰ TugWatch: Triggering 8:00 PM Daily Auto-Backup...');
       var defaultPass = twBackupDefaultPass();
-      exportEncryptedBackup(defaultPass);
+      /* 9.99.68: only on the Master's / an admin's computer, and only once a backup password has been set */
+      if (defaultPass && window.CU && (CU.role === 'master' || CU.role === 'admin')) exportEncryptedBackup(defaultPass);
     }
   }
 }
@@ -751,13 +754,15 @@ function handleUniversalRestoreFile(inputEl) {
       // Check if this is an AES encrypted .twbackup container
       if (parsed && parsed.format === 'TUGWATCH_ENCRYPTED_BACKUP_V2' && parsed.cipher && parsed.salt) {
         var defaultPass = twBackupDefaultPass();
-        var pass = prompt('🔐 Encrypted TugWatch Backup Detected!\n\nEnter Decryption Password (Default is Master Admin Password):', defaultPass);
+        var pass = prompt('🔐 Locked TugWatch backup\n\nEnter its password (leave blank to try the saved backup password):', '');
         if (pass === null) return; // Cancelled
-        pass = pass.trim() || defaultPass;
+        pass = pass.trim() || defaultPass || twBackupLegacyPass();
 
         toast('Decrypting backup with AES-256... ⏳', 'var(--accent)');
         try {
-          var decryptedText = await decryptDataAES(parsed, pass);
+          var decryptedText;
+          try { decryptedText = await decryptDataAES(parsed, pass); }
+          catch (e1) { if (pass === twBackupLegacyPass()) throw e1; decryptedText = await decryptDataAES(parsed, twBackupLegacyPass()); }   /* files made before 9.99.68 */
           var decryptedPayload = JSON.parse(decryptedText);
           toast('Backup decrypted successfully ✓', 'var(--ok)');
           promptRestoreConfirmation(decryptedPayload, file.name + ' (Decrypted)');
@@ -824,7 +829,7 @@ window.openManualJSONInputModal = openManualJSONInputModal;
    Web: tells PCs left open for days that a new version is live (reload).
    Android/iOS app: tells the phone a newer app build is available.
 ══════════════════════════════════════════════════════════════ */
-var TW_APP_VERSION = '9.99.66';
+var TW_APP_VERSION = '9.99.69';
 window.TW_APP_VERSION = TW_APP_VERSION;
 function twIsNativeApp() { try { return !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()); } catch(e) { return false; } }
 function twVerNum(v) { return String(v || '0').split('.').map(function(x){ return parseInt(x, 10) || 0; }).reduce(function(a, n){ return a * 1000 + n; }, 0); }

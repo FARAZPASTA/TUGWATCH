@@ -272,9 +272,11 @@
   function tkStart() {
     var s = $i('ticker-content-stream'); if (!s) return;
     if (TK.raf) { cancelAnimationFrame(TK.raf); TK.raf = 0; }
-    s.classList.remove('tw-tick', 'tw-tick-paused');
+    if (s.classList.contains('tw-tick') || s.classList.contains('tw-tick-paused')) s.classList.remove('tw-tick', 'tw-tick-paused');
     tkFill(s); try { window._tickerAnimId = -1; } catch (e) {}
-    if (!TK.w) { setTimeout(function () { if ($i('ticker-content-stream')) tkStart(); }, 800); return; }
+    /* 9.99.68: one waiting retry at most — every call used to start its own endless retry chain (≈50 restarts a second when the ticker is hidden) */
+    clearTimeout(TK.retry); TK.retry = 0;
+    if (!TK.w) { TK.retry = setTimeout(function () { TK.retry = 0; if ($i('ticker-content-stream')) tkStart(); }, s.offsetParent ? 800 : 3000); return; }
     var C = tkCfg(), dur = Math.max(4, TK.w / Math.max(1, C.px)), key = TK.w + '|' + dur.toFixed(2) + '|' + C.ltr;
     if (!tkSt) { tkSt = document.createElement('style'); tkSt.id = 'tw-tk2-kf'; document.head.appendChild(tkSt); }
     if (key !== tkKey) {

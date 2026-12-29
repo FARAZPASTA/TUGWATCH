@@ -11,7 +11,7 @@
     + 'body.tw-loading .page.on .empty:after{content:"⏳ Loading your data…";font-size:14px;color:var(--t3);font-weight:600}'
     + '#tw-loadbar{position:fixed;top:0;left:0;right:0;height:3px;z-index:200000;overflow:hidden;pointer-events:none;display:none}'
     + 'body.tw-loading #tw-loadbar{display:block}'
-    + '#tw-loadbar:before{content:"";position:absolute;top:0;bottom:0;width:35%;background:#1877f2;animation:twLoadbar 1.1s ease-in-out infinite}'
+    + '#tw-loadbar:before{content:"";position:absolute;top:0;bottom:0;width:35%;background:#1680B0;animation:twLoadbar 1.1s ease-in-out infinite}'
     + '@keyframes twLoadbar{0%{left:-35%}100%{left:100%}}';
   document.head.appendChild(st);
   var hydrated = function () { try { return typeof _cloudHydrated !== 'undefined' && !!_cloudHydrated; } catch (e) { return false; } };

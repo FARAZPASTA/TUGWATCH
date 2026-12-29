@@ -144,7 +144,7 @@
     if (mo || !document.body) return;
     mo = new MutationObserver(function (recs) {
       if (ensRunning) return;
-      for (var i = 0; i < recs.length; i++) { var t = recs[i].target; if (t && t.closest && t.closest('#fleet-live-ticker-bar,.tw-toast,#toast,#tw-clock,.tw-clock')) continue; ensSoon(); return; }
+      for (var i = 0; i < recs.length; i++) { var t = recs[i].target; if (t && t.closest && t.closest('#fleet-live-ticker-bar,.tw-toast,#toast,#tw-clock,.tw-clock,#clock-time,#clock-date,#live-clock,#tw-mob-alert')) continue; ensSoon(); return; }
     });
     mo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
   }
