@@ -229,6 +229,7 @@
 
   /* ═════════ 📰 what changed ═════════ */
   var NEWS = {
+    '9.99.66': ['🚨 New Incidents page — report any incident or near miss with photos, add follow-up actions with who and by when, close it with the root cause, and print a report or send it on WhatsApp.', '🩺 Problem reports are grouped — the same problem shows once with a count, with 📋 Copy for Claude and ✅ Mark all fixed.', '🔒 Full backup and the monthly bunker log are now for the Master and Admins only.', '🏷️ The version number is no longer on the sign-in page — you can see it inside, under the logo.', '🧹 Error hunt — every page and button checked on computer and phone; small layout fixes on the vessel forms.'],
     '9.99.65': ['🌊 New compact sign-in bar on computers — the whole tug and both thrusters now show; the theme button sits top-right. Turn it off with Master controls → 🌊 Sign-in scene (the old card comes back).', '🎬 Firefox gets a high-quality version of the scene: Retina-sharp, 30 frames a second, propellers a little faster.'],
     '9.99.64': ['🌊 Fixed: in Firefox the sign-in video was playing but hidden behind a page rule — it now shows.'],
     '9.99.63': ['🌊 Fixed: the sign-in scene video could not play in Firefox (the offline cache was in the way). If a video ever can not play, the scene now shows as a still picture instead of a blank background.'],

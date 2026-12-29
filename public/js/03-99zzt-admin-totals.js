@@ -6,14 +6,16 @@
    • "Total" rows in ₹ at the bottom of tables
    • money reports: Vendor spend, Stock valuation, Financial P&L,
      Inter-company settlement, Drydock costs (Excel)
+   • 9.99.66: Master Database Backup (all data, salaries included) and the
+     Monthly Bunker & Fuel Log (diesel rates)
    Already admin-only before: 💰 Fuel cost, 📊 Cost per day, charter details.
 ═══════════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
   function A() { return !!(window.CU && (CU.role === 'master' || CU.role === 'admin' || (typeof isTempMaster === 'function' && isTempMaster()))); }
   window.twSeesMoney = A;
-  function no() { try { uiAlert('Money totals and cost reports are for the Master and Admins only.'); } catch (e) { alert('Admins only'); } }
-  ['reportVendorSpend', 'reportStockValuation', 'reportFinancials', 'reportInterCompany', 'twExportDrydockXL', 'twDayCost', 'twFuelCost'].forEach(function (f) {
+  function no() { try { uiAlert('Money totals, cost reports and full backups are for the Master and Admins only.'); } catch (e) { alert('Admins only'); } }
+  ['reportVendorSpend', 'reportStockValuation', 'reportFinancials', 'reportInterCompany', 'twExportDrydockXL', 'twDayCost', 'twFuelCost', 'exportFullDatabaseBackup', 'exportBunkerMonthlyXLSX'].forEach(function (f) {
     var t = setInterval(function () {
       var o = window[f]; if (typeof o !== 'function') return; clearInterval(t); if (o.__twA) return;
       window[f] = function () { if (!A()) return no(); return o.apply(this, arguments); }; window[f].__twA = 1;
@@ -34,7 +36,7 @@
     });
     pg.querySelectorAll('button[onclick]:not([data-twm])').forEach(function (b) {
       b.setAttribute('data-twm', '1');
-      if (/reportVendorSpend|reportStockValuation|reportFinancials|reportInterCompany|twExportDrydockXL/.test(b.getAttribute('onclick') || '')) (b.closest('.data-card') || b).classList.add('tw-money');
+      if (/reportVendorSpend|reportStockValuation|reportFinancials|reportInterCompany|twExportDrydockXL|exportFullDatabaseBackup|exportBunkerMonthlyXLSX/.test(b.getAttribute('onclick') || '')) (b.closest('.data-card') || b).classList.add('tw-money');
     });
   }
   try { TWUI.ensure('admin-money', sweep); } catch (e) { setInterval(sweep, 2000); }

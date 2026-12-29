@@ -1,0 +1,234 @@
+/* ═══════════════════════════════════════════════════════════════════════
+   9.99.66 — final batch before the demo
+   🐞 Problem reports, grouped: the same problem reported many times is one
+      line with a count, who / which pages / which versions; reports from
+      older versions are hidden by default (likely already fixed);
+      "📋 Copy all for Claude" puts every open group in one paste;
+      "✅ Fixed" closes a whole group.
+   🚨 Incident & accident log (page "incidents"): tug, date & time, type,
+      severity, where, what happened, people involved, injuries, damage,
+      immediate action, photos, follow-up actions with owners and due dates,
+      close-out; report to print / PDF; WhatsApp summary.
+═══════════════════════════════════════════════════════════════════════ */
+(function () {
+  'use strict';
+  function $i(id) { return document.getElementById(id); }
+  function E(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
+  function L(k) { return (window.DB && Array.isArray(DB[k]) ? DB[k] : []).filter(Boolean); }
+  function td() { try { return today(); } catch (e) { return new Date().toISOString().slice(0, 10); } }
+  function fd(d) { try { return d ? fmtDate(d) : '—'; } catch (e) { return d || '—'; } }
+  function vn(id) { try { return vname(id); } catch (e) { return id; } }
+  function boss() { return !!(window.CU && /master|admin/.test(CU.role || '')); }
+  function me() { return window.CU ? (CU.name || CU.username || '') : ''; }
+  function nid() { try { return uid(); } catch (e) { return 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); } }
+  function save(cols, msg) { try { saveDB(); } catch (e) {} try { TWSync.syncNow(cols || []); } catch (e) {} try { if (msg) audit(msg, 'var(--accent)'); } catch (e) {} }
+
+  /* ═══════════════ 🐞 grouped problem reports ═══════════════ */
+  function key(r) { return String(r.what || '').toLowerCase().replace(/[0-9a-f]{8,}|\d+/g, '#').replace(/\s+/g, ' ').trim().slice(0, 140); }
+  function techOf(r, k) { var t = (r.tech || []).filter(function (x) { return String(x).indexOf(k + ':') === 0; })[0]; return t ? String(t).slice(k.length + 1).trim() : ''; }
+  var SHOW_OLD = false;
+  function groups() {
+    var cur = window.TW_APP_VERSION || '', G = {};
+    L('problemReports').forEach(function (r) {
+      var v = techOf(r, 'Version');
+      if (!SHOW_OLD && r.auto && v && cur && v !== cur) return;
+      var k = (r.status === 'Fixed' ? 'F|' : 'O|') + key(r), g = G[k] || (G[k] = { k: k, what: r.what, fixed: r.status === 'Fixed', n: 0, by: {}, pages: {}, vers: {}, first: r.at, last: r.at, ids: [], auto: !!r.auto, expect: r.expect, tech: r.tech || [], files: [] });
+      g.n++; g.ids.push(r.id); if (r.by) g.by[r.by] = 1; var pg = techOf(r, 'Page'); if (pg) g.pages[pg] = 1; if (v) g.vers[v] = 1;
+      if (String(r.at) < String(g.first)) g.first = r.at; if (String(r.at) > String(g.last)) { g.last = r.at; g.tech = r.tech || g.tech; }
+      (r.files || []).forEach(function (f) { g.files.push(f); });
+    });
+    return Object.keys(G).map(function (k) { return G[k]; }).sort(function (a, b) { return (a.fixed - b.fixed) || (b.n - a.n) || String(b.last).localeCompare(String(a.last)); });
+  }
+  function hidden() { var cur = window.TW_APP_VERSION || ''; return L('problemReports').filter(function (r) { var v = techOf(r, 'Version'); return r.auto && v && cur && v !== cur; }).length; }
+  function render(host) {
+    var G = groups(), open = G.filter(function (g) { return !g.fixed; }), h = hidden();
+    host.innerHTML = '<div class="tal-sec" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">🐞 Problem reports — ' + open.length + ' open problem' + (open.length === 1 ? '' : 's')
+      + '<span style="display:flex;gap:6px;flex-wrap:wrap">' + (open.length ? '<button class="btn btn-primary btn-sm" onclick="twRpCopyAll()">📋 Copy all for Claude</button>' : '')
+      + (h || SHOW_OLD ? '<button class="btn btn-outline btn-sm" onclick="twRpOld()">' + (SHOW_OLD ? 'Hide older versions' : 'Show ' + h + ' from older versions') + '</button>' : '') + '</span></div>'
+      + (G.length ? G.map(function (g, i) {
+        var by = Object.keys(g.by), pg = Object.keys(g.pages), vs = Object.keys(g.vers);
+        return '<div class="tw-hc-rep' + (g.fixed ? ' fixed' : '') + '"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:flex-start"><div style="min-width:0"><b>' + (g.n > 1 ? '<span class="tw-rpg-n">×' + g.n + '</span> ' : '') + E(g.what) + '</b>'
+          + '<div style="font-size:11.5px;color:var(--t3);margin-top:3px">' + (g.auto ? '🤖 automatic' : '🙋 reported') + ' · ' + E(by.slice(0, 4).join(', ')) + (by.length > 4 ? ' +' + (by.length - 4) : '') + (pg.length ? ' · page: ' + E(pg.slice(0, 3).join(', ')) : '') + (vs.length ? ' · v' + E(vs.join(', v')) : '') + ' · last ' + E(String(g.last).slice(0, 16).replace('T', ' ')) + '</div>'
+          + (g.expect ? '<div style="font-size:12px;margin-top:3px">Expected: ' + E(g.expect) + '</div>' : '')
+          + (g.files.length ? '<div style="margin-top:4px">' + g.files.slice(0, 4).map(function (f) { return '<a href="' + E(f.url) + '" target="_blank" rel="noopener" style="font-size:12px;margin-right:8px">📎 ' + E(f.name || 'screenshot') + '</a>'; }).join('') + '</div>' : '')
+          + '</div><div style="display:flex;gap:6px;flex:none">' + (g.fixed ? '<span style="font-size:12px;color:var(--ok)">✅ fixed</span>' : '<button class="btn btn-outline btn-sm" onclick="twRpCopyG(' + i + ')">📋 Copy</button><button class="btn btn-outline btn-sm" onclick="twRpFixG(' + i + ')">✅ Fixed</button>') + '</div></div></div>';
+      }).join('') : '<div class="empty" style="padding:14px">✅ No problem reports' + (h ? ' from this version' : '') + '.</div>');
+    window.__twRpG = G;
+  }
+  function text(gs) {
+    return 'TugWatch problem reports — version ' + (window.TW_APP_VERSION || '?') + ' — ' + td() + '\n\n' + gs.map(function (g, i) {
+      return (i + 1) + '. ' + g.what + (g.n > 1 ? '  (×' + g.n + ')' : '') + '\n   ' + (g.auto ? 'automatic' : 'reported by a person') + ' · by ' + Object.keys(g.by).join(', ') + ' · pages: ' + (Object.keys(g.pages).join(', ') || '—') + ' · versions: ' + (Object.keys(g.vers).join(', ') || '—') + ' · last ' + String(g.last).slice(0, 16)
+        + (g.expect ? '\n   Expected: ' + g.expect : '') + ((g.tech || []).length ? '\n   ' + g.tech.join('\n   ') : '');
+    }).join('\n\n');
+  }
+  function copy(t) { try { navigator.clipboard.writeText(t); toast('📋 Copied — paste it to Claude', 'var(--ok)'); } catch (e) { prompt('Copy this:', t); } }
+  window.twRpCopyAll = function () { copy(text((window.__twRpG || []).filter(function (g) { return !g.fixed; }))); };
+  window.twRpCopyG = function (i) { var g = (window.__twRpG || [])[i]; if (g) copy(text([g])); };
+  window.twRpFixG = function (i) {
+    var g = (window.__twRpG || [])[i]; if (!g) return;
+    L('problemReports').forEach(function (r) { if (g.ids.indexOf(r.id) >= 0) { r.status = 'Fixed'; r.fixedOn = td(); r.fixedBy = me(); } });
+    save(['problemReports'], 'Problem marked fixed (×' + g.n + '): ' + String(g.what).slice(0, 60)); if (typeof twRenderHealth === 'function') twRenderHealth();
+  };
+  window.twRpOld = function () { SHOW_OLD = !SHOW_OLD; if (typeof twRenderHealth === 'function') twRenderHealth(); };
+  var tH = setInterval(function () {
+    if (typeof window.twRenderHealth !== 'function' || window.twRenderHealth.__tw66) return; clearInterval(tH);
+    var oH = window.twRenderHealth;
+    window.twRenderHealth = function () {
+      var r = oH.apply(this, arguments);
+      try {
+        var p = document.querySelector('.page.on') || document; var secs = [].filter.call(p.querySelectorAll('.tal-sec'), function (s) { return /^Problem reports/.test(s.textContent.trim()); });
+        if (secs.length) {
+          var s = secs[0], host = document.createElement('div'); host.id = 'tw-rpg';
+          var n = s.nextElementSibling; while (n && n.classList.contains('tw-hc-rep')) { var x = n.nextElementSibling; n.remove(); n = x; }
+          if (n && n.classList.contains('empty')) n.remove();
+          s.parentNode.replaceChild(host, s); render(host);
+        }
+      } catch (e) { console.warn('rp groups', e); }
+      return r;
+    };
+    window.twRenderHealth.__tw66 = 1; try { twRenderHealth = window.twRenderHealth; } catch (e) {}
+  }, 400);
+  setTimeout(function () { clearInterval(tH); }, 30000);
+
+  /* ═══════════════ 🚨 incident & accident log ═══════════════ */
+  var IP = 'incidents';
+  var TYPES = ['Near miss', 'Collision', 'Contact / allision (jetty, ship)', 'Grounding', 'Fire', 'Flooding', 'Man overboard', 'Injury', 'Pollution / oil spill', 'Machinery failure', 'Towline / towing incident', 'Mooring incident', 'Security', 'Other'];
+  var SEV = [['nm', 'Near miss', '#0ea5e9'], ['minor', 'Minor', '#16a34a'], ['moderate', 'Moderate', '#d97706'], ['serious', 'Serious', '#dc2626'], ['major', 'Major', '#7f1d1d']];
+  function sev(k) { return SEV.filter(function (x) { return x[0] === k; })[0] || SEV[1]; }
+  var OLDSEV = { 'Near-Miss': 'nm', 'Near miss': 'nm', Minor: 'minor', Moderate: 'moderate', Serious: 'serious', Critical: 'major', Major: 'major' };
+  /* older records (the first incident form) used other field names — read them, and keep writing both so Excel and the monthly report still work */
+  function norm(x) {
+    if (!x || x.__n) return x;
+    try { Object.defineProperty(x, '__n', { value: 1, enumerable: false }); } catch (e) {}
+    if (!x.sev) x.sev = OLDSEV[x.severity] || (/near/i.test(x.type || '') ? 'nm' : 'minor');
+    if (x.what == null && x.desc != null) x.what = x.desc;
+    if (x.where == null && x.location != null) x.where = x.location;
+    if (!x.people && x.persons) x.people = String(x.persons).split(',').map(function (s2) { return s2.trim(); }).filter(Boolean);
+    if (x.immediate == null && x.action != null) x.immediate = x.action;
+    if (!x.by && x.reporter) x.by = x.reporter;
+    if (!x.actions) x.actions = x.corrective ? [{ text: x.corrective, owner: '', due: '', done: x.status === 'Closed' }] : [];
+    if (x.status !== 'Closed') x.status = x.status || 'Open';
+    return x;
+  }
+  function legacy(d) { d.severity = sev(d.sev)[1].replace('Near miss', 'Near-Miss').replace('Major', 'Critical'); d.desc = d.what; d.location = d.where; d.persons = (d.people || []).join(', '); d.action = d.immediate; d.reporter = d.reporter || d.by; d.corrective = (d.actions || []).map(function (a) { return a.text; }).join('; '); d.reportable = d.reportable || 'No'; }
+  function IL() { DB.incidents = Array.isArray(DB.incidents) ? DB.incidents : []; return DB.incidents.filter(Boolean).map(norm); }
+  function saveI(d, msg) { if (d) legacy(d); save(['incidents'], msg); badge(); }
+  function badge() { var nb = $i('nb-incidents'); if (!nb) return; var n = IL().filter(function (x) { return x.status !== 'Closed'; }).length; nb.textContent = n ? n + ' open' : String(IL().length); nb.style.background = n ? 'var(--err)' : ''; }
+  function inc(id) { return IL().filter(function (x) { return x.id === id; })[0]; }
+  function addPage(id, label, after, hook) {
+    var t = setInterval(function () {
+      var dash = $i('p-dashboard'), anchor = document.querySelector('.nav-item[data-page="' + after + '"]') || document.querySelector('.nav-item[data-page="vessels"]'); if (!dash || !anchor) return;
+      if (!$i('p-' + id)) { var d = document.createElement('div'); d.className = 'page'; d.id = 'p-' + id; dash.parentNode.appendChild(d); }
+      if (!document.querySelector('.nav-item[data-page="' + id + '"]')) { var n = document.createElement('div'); n.className = 'nav-item'; n.setAttribute('data-page', id); n.textContent = label; anchor.parentNode.insertBefore(n, anchor.nextSibling); }
+      try { PAGE_HOOKS[id] = hook; PAGE_TITLES[id] = label; } catch (e) {}
+      try { if (typeof SYSTEM_SEARCH_PAGES !== 'undefined') SYSTEM_SEARCH_PAGES.push({ name: label, keywords: 'incident accident near miss collision injury fire grounding spill', icon: '🚨', page: id, sub: label }); } catch (e) {}
+      try { if (typeof TW_PAGE_COLLECTIONS !== 'undefined') TW_PAGE_COLLECTIONS[id] = ['incidents']; } catch (e) {}
+      clearInterval(t);
+    }, 800);
+  }
+  var F = { st: 'open', v: '', y: '' };
+  window.twIncRender = function () {
+    var p = $i('p-' + IP); if (!p) return;
+    var all = IL().slice().sort(function (a, b) { return String(b.date + (b.time || '')).localeCompare(String(a.date + (a.time || ''))); });
+    var yr = td().slice(0, 4), real = all.filter(function (x) { return x.sev !== 'nm'; });
+    var last = real[0], since = last ? Math.max(0, Math.round((Date.parse(td()) - Date.parse(last.date)) / 864e5)) : null;
+    var L2 = all.filter(function (x) { return (F.st === 'all' || (F.st === 'open' ? x.status !== 'Closed' : x.status === 'Closed')) && (!F.v || x.vessel === F.v) && (!F.y || String(x.date).slice(0, 4) === F.y); });
+    var years = {}; all.forEach(function (x) { years[String(x.date).slice(0, 4)] = 1; });
+    var k = function (big, lab, col) { return '<div class="tw-inc-k"><b' + (col ? ' style="color:' + col + '"' : '') + '>' + big + '</b>' + lab + '</div>'; };
+    p.innerHTML = '<div class="page-hdr" style="flex-wrap:wrap;gap:8px"><div><div class="page-hdr-title">🚨 Incidents & accidents</div><div style="font-size:12px;color:var(--t3)">Every incident and near miss — what happened, who, damage, actions until closed.</div></div><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn btn-ghost btn-sm" onclick="exportExcel(\'incidents\')">⬇ Excel</button><button class="btn btn-primary" onclick="twIncEdit()">➕ Report an incident</button></div></div>'
+      + '<div style="background:#fef2f2;border-radius:10px;padding:8px 13px;margin-bottom:10px;font-size:11.5px;color:#991b1b"><b>ISM Code:</b> log every incident, accident, near miss and hazardous situation, and close it only once the follow-up is done.</div>'
+      + '<div class="tw-inc-ks">' + k(since == null ? '—' : since, 'days since the last incident', since != null && since >= 30 ? '#16a34a' : null) + k(all.filter(function (x) { return x.status !== 'Closed'; }).length, 'open', null) + k(all.filter(function (x) { return String(x.date).slice(0, 4) === yr && x.sev !== 'nm'; }).length, 'incidents in ' + yr, null) + k(all.filter(function (x) { return String(x.date).slice(0, 4) === yr && x.sev === 'nm'; }).length, 'near misses in ' + yr, '#0ea5e9') + '</div>'
+      + '<div class="tw-inc-f"><select class="fi" onchange="twIncF(\'st\',this.value)">' + [['open', 'Open'], ['closed', 'Closed'], ['all', 'All']].map(function (o) { return '<option value="' + o[0] + '"' + (F.st === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>'
+      + '<select class="fi" onchange="twIncF(\'v\',this.value)"><option value="">All tugs</option>' + (DB.vessels || []).filter(Boolean).map(function (v) { return '<option value="' + E(v.id) + '"' + (F.v === v.id ? ' selected' : '') + '>' + E(v.name) + '</option>'; }).join('') + '</select>'
+      + '<select class="fi" onchange="twIncF(\'y\',this.value)"><option value="">All years</option>' + Object.keys(years).sort().reverse().map(function (y) { return '<option' + (F.y === y ? ' selected' : '') + '>' + y + '</option>'; }).join('') + '</select></div>'
+      + (L2.length ? '<div class="tw-inc-l">' + L2.map(function (x) {
+        var sv = sev(x.sev), acts = x.actions || [], openA = acts.filter(function (a) { return !a.done; }).length;
+        return '<div class="tw-inc-r" onclick="twIncView(\'' + E(x.id) + '\')"><span class="tw-inc-sev" style="background:' + sv[2] + '">' + sv[1] + '</span><div style="flex:1;min-width:0"><b>' + E(x.type) + ' — ' + E(vn(x.vessel)) + '</b><div class="tw-inc-s">' + fd(x.date) + (x.time ? ' ' + E(x.time) : '') + (x.where ? ' · ' + E(x.where) : '') + ' · ' + E(String(x.what || '').slice(0, 110)) + '</div></div><div style="text-align:right;flex:none;font-size:12px">' + (x.status === 'Closed' ? '<span style="color:var(--ok)">✅ closed</span>' : '<span style="color:#b45309">● open</span>' + (openA ? '<div>' + openA + ' action' + (openA === 1 ? '' : 's') + ' open</div>' : '')) + '</div></div>';
+      }).join('') + '</div>' : '<div class="empty" style="padding:30px">' + (all.length ? 'Nothing matches the filters.' : '✅ No incidents logged yet. Use ➕ Report an incident — near misses too, they show where the next accident could come from.') + '</div>');
+  };
+  window.twIncF = function (k, v) { F[k] = v; twIncRender(); };
+  function ov(id, w, html) { var o = $i(id); if (o) o.remove(); o = document.createElement('div'); o.id = id; o.className = 'overlay on'; o.innerHTML = '<div class="modal" style="max-width:' + w + 'px">' + html + '</div>'; o.onclick = function (e) { if (e.target === o) o.remove(); }; document.body.appendChild(o); return o; }
+  window.twIncEdit = function (id) {
+    var x = id ? inc(id) : null, v = x || { date: td(), time: new Date().toTimeString().slice(0, 5), sev: 'minor', type: 'Near miss', status: 'Open' };
+    var f = function (lab, inner, full) { return '<div class="fg"' + (full ? ' style="grid-column:1/-1"' : '') + '><label class="fl">' + lab + '</label>' + inner + '</div>'; };
+    var o = ov('tw-ince', 720, '<div class="modal-title">' + (x ? '✏️ Edit incident' : '🚨 Report an incident') + '</div><div class="modal-sub">Write what you know now — it can be added to later.</div>'
+      + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:0 12px">'
+      + f('Tug *', '<select class="fi" data-k="vessel"><option value="">—</option>' + (DB.vessels || []).filter(Boolean).map(function (t) { return '<option value="' + E(t.id) + '"' + (t.id === v.vessel ? ' selected' : '') + '>' + E(t.name) + '</option>'; }).join('') + '</select>')
+      + f('Type *', '<select class="fi" data-k="type">' + TYPES.map(function (t) { return '<option' + (t === v.type ? ' selected' : '') + '>' + t + '</option>'; }).join('') + '</select>')
+      + f('Date *', '<input class="fi" type="date" data-k="date" value="' + E(v.date) + '">') + f('Time', '<input class="fi" type="time" data-k="time" value="' + E(v.time || '') + '">')
+      + f('Severity', '<select class="fi" data-k="sev">' + SEV.map(function (s2) { return '<option value="' + s2[0] + '"' + (s2[0] === v.sev ? ' selected' : '') + '>' + s2[1] + '</option>'; }).join('') + '</select>')
+      + f('Where', '<input class="fi" data-k="where" placeholder="berth, anchorage, channel…" value="' + E(v.where || '') + '">')
+      + f('What happened *', '<textarea class="fi" rows="3" data-k="what">' + E(v.what || '') + '</textarea>', 1)
+      + f('People involved', '<input class="fi" data-k="people" placeholder="names, separated by commas" value="' + E((v.people || []).join(', ')) + '">', 1)
+      + f('Injuries', '<input class="fi" data-k="injuries" placeholder="none / who and what" value="' + E(v.injuries || '') + '">') + f('Damage', '<input class="fi" data-k="damage" placeholder="none / what was damaged" value="' + E(v.damage || '') + '">')
+      + f('Immediate action taken', '<textarea class="fi" rows="2" data-k="immediate">' + E(v.immediate || '') + '</textarea>', 1)
+      + f('Photos', '<input class="fi fi-file" type="file" id="ince-ph" accept="image/*" multiple capture="environment">', 1) + '</div>'
+      + '<div class="modal-footer"><button class="btn btn-outline" onclick="document.getElementById(\'tw-ince\').remove()">Cancel</button><button class="btn btn-primary" id="ince-save">💾 Save</button></div>');
+    $i('ince-save').onclick = function () {
+      var d = x || { id: nid(), status: 'Open', actions: [], photos: [], by: me(), at: new Date().toISOString() };
+      o.querySelectorAll('[data-k]').forEach(function (el) { var k2 = el.getAttribute('data-k'), val = el.value.trim(); d[k2] = k2 === 'people' ? val.split(',').map(function (s2) { return s2.trim(); }).filter(Boolean) : val; });
+      if (!d.vessel || !d.date || !d.what) return uiAlert('Tug, date and what happened are needed.');
+      var fs = [].slice.call(($i('ince-ph') || {}).files || []);
+      var fin = function (ph) {
+        d.photos = (d.photos || []).concat(ph || []); d.editedBy = me(); d.editedAt = new Date().toISOString();
+        if (!x) { DB.incidents = Array.isArray(DB.incidents) ? DB.incidents : []; DB.incidents.push(d); }
+        saveI(d, (x ? 'Incident edited: ' : '🚨 Incident reported: ') + d.type + ' — ' + vn(d.vessel));
+        o.remove(); if ($i('p-' + IP) && $i('p-' + IP).classList.contains('on')) twIncRender(); twIncView(d.id);
+      };
+      if (fs.length && typeof twUploadMany === 'function') { try { toast('Uploading photos…'); } catch (e) {} twUploadMany(fs.map(function (f2) { return { file: f2, key: 'photo', label: f2.name }; }), 'incidents/' + d.id, function (u) { fin((u || []).map(function (y) { return { name: y.name, url: y.url }; })); if ((u || []).length < fs.length) uiAlert('Some photos did not upload — the incident was saved.'); }); }
+      else fin([]);
+    };
+  };
+  window.twIncView = function (id) {
+    var x = inc(id); if (!x) return; var sv = sev(x.sev), acts = x.actions || [];
+    var row = function (l, v) { return v ? '<div class="tw-inc-dr"><span>' + l + '</span><div>' + v + '</div></div>' : ''; };
+    ov('tw-incv', 760, '<div class="modal-title"><span class="tw-inc-sev" style="background:' + sv[2] + '">' + sv[1] + '</span> ' + E(x.type) + ' — ' + E(vn(x.vessel)) + '</div><div class="modal-sub">' + fd(x.date) + (x.time ? ' ' + E(x.time) : '') + (x.where ? ' · ' + E(x.where) : '') + ' · reported by ' + E(x.by || '') + ' · ' + (x.status === 'Closed' ? '✅ closed ' + fd(x.closedOn) + (x.closedBy ? ' by ' + E(x.closedBy) : '') : '● open') + '</div>'
+      + row('What happened', E(x.what)) + row('People', E((x.people || []).join(', '))) + row('Injuries', E(x.injuries)) + row('Damage', E(x.damage)) + row('Immediate action', E(x.immediate)) + row('Root cause', E(x.cause))
+      + ((x.photos || []).length ? '<div class="tw-dl-ph" style="margin:8px 0">' + x.photos.map(function (ph) { return '<a href="' + E(ph.url) + '" target="_blank" rel="noopener"><img src="' + E(ph.url) + '" alt="" loading="lazy" style="width:92px;height:70px;object-fit:cover;border-radius:8px;border:1px solid var(--b1)"></a>'; }).join('') + '</div>' : '')
+      + '<div style="font-weight:800;margin:12px 0 6px">Follow-up actions</div>' + (acts.length ? acts.map(function (a, i) { return '<label class="tw-inc-a' + (a.done ? ' done' : '') + '"><input type="checkbox"' + (a.done ? ' checked' : '') + ' onchange="twIncAct(\'' + E(id) + '\',' + i + ',this.checked)"> <span>' + E(a.text) + '</span><small>' + E(a.owner || '') + (a.due ? ' · due ' + fd(a.due) : '') + (a.done ? ' · done ' + fd(a.doneOn) : '') + '</small></label>'; }).join('') : '<div style="font-size:12.5px;color:var(--t3)">None yet.</div>')
+      + (x.status !== 'Closed' ? '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><input class="fi" id="inca-t" placeholder="Action — e.g. replace towing hook pin" style="flex:2 1 220px"><input class="fi" id="inca-o" placeholder="Who" style="flex:1 1 110px"><input class="fi" id="inca-d" type="date" style="flex:0 1 150px"><button class="btn btn-outline btn-sm" onclick="twIncAddAct(\'' + E(id) + '\')">➕ Add</button></div>' : '')
+      + '<div class="modal-footer" style="flex-wrap:wrap"><button class="btn btn-outline" onclick="twIncReport(\'' + E(id) + '\')">📄 Report</button><button class="btn btn-outline" onclick="twIncWa(\'' + E(id) + '\')">📲 WhatsApp</button><button class="btn btn-outline" onclick="document.getElementById(\'tw-incv\').remove();twIncEdit(\'' + E(id) + '\')">✏️ Edit</button>'
+      + (typeof raiseDeficiencyFromIncident === 'function' ? '<button class="btn btn-outline" onclick="raiseDeficiencyFromIncident(\'' + E(id) + '\')">↪ Raise deficiency</button>' : '')
+      + (x.status !== 'Closed' ? '<button class="btn btn-primary" onclick="twIncClose(\'' + E(id) + '\')">✅ Close incident</button>' : (boss() ? '<button class="btn btn-outline" onclick="twIncReopen(\'' + E(id) + '\')">↺ Reopen</button>' : '')) + '</div>');
+  };
+  window.twIncAddAct = function (id) { var x = inc(id); if (!x) return; var t = ($i('inca-t') || {}).value || ''; if (!t.trim()) return; (x.actions = x.actions || []).push({ text: t.trim(), owner: ($i('inca-o') || {}).value || '', due: ($i('inca-d') || {}).value || '', done: false }); saveI(x); twIncView(id); };
+  window.twIncAct = function (id, i, on) { var x = inc(id); if (!x || !x.actions || !x.actions[i]) return; x.actions[i].done = on; x.actions[i].doneOn = on ? td() : ''; x.actions[i].doneBy = on ? me() : ''; saveI(x); twIncView(id); if ($i('p-' + IP) && $i('p-' + IP).classList.contains('on')) twIncRender(); };
+  window.twIncClose = function (id) {
+    var x = inc(id); if (!x) return; var open = (x.actions || []).filter(function (a) { return !a.done; }).length;
+    var c = prompt((open ? open + ' action(s) are still open. ' : '') + 'Root cause / lesson learned (one line) — then the incident is closed:', x.cause || ''); if (c === null) return;
+    x.cause = c.trim(); x.status = 'Closed'; x.closedOn = td(); x.closedBy = me(); saveI(x, 'Incident closed: ' + x.type + ' — ' + vn(x.vessel)); twIncView(id); if ($i('p-' + IP) && $i('p-' + IP).classList.contains('on')) twIncRender();
+  };
+  window.twIncReopen = function (id) { var x = inc(id); if (!x) return; x.status = 'Open'; x.closedOn = ''; saveI(x, 'Incident reopened: ' + x.type); twIncView(id); };
+  window.twIncWa = function (id) {
+    var x = inc(id); if (!x) return; var t = '*🚨 ' + x.type + ' — ' + vn(x.vessel) + '*\n' + fd(x.date) + (x.time ? ' ' + x.time : '') + (x.where ? ' · ' + x.where : '') + ' · ' + sev(x.sev)[1] + '\n\n' + x.what + (x.injuries ? '\nInjuries: ' + x.injuries : '') + (x.damage ? '\nDamage: ' + x.damage : '') + (x.immediate ? '\nAction taken: ' + x.immediate : '') + '\n\nStatus: ' + (x.status === 'Closed' ? 'closed' : 'open');
+    try { navigator.clipboard.writeText(t); } catch (e) {} window.open('https://api.whatsapp.com/send?text=' + encodeURIComponent(t), '_blank');
+  };
+  window.twIncReport = function (id) {
+    var x = inc(id); if (!x) return; var sv = sev(x.sev);
+    var row = function (l, v) { return v ? '<tr><th>' + l + '</th><td>' + v + '</td></tr>' : ''; };
+    var h = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Incident report — ' + E(vn(x.vessel)) + ' — ' + E(x.date) + '</title><style>body{font-family:Arial,Helvetica,sans-serif;color:#0f172a;margin:26px;font-size:12.5px}h1{font-size:20px;margin:0;color:#0b2545}h2{font-size:14px;margin:18px 0 6px;color:#0b2545;border-bottom:2px solid #e2e8f0;padding-bottom:3px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #cbd5e1;padding:5px 7px;text-align:left;vertical-align:top}th{background:#f1f5f9;width:170px}.sev{display:inline-block;color:#fff;border-radius:6px;padding:2px 8px;font-size:12px;background:' + sv[2] + '}.ph img{width:180px;height:130px;object-fit:cover;border-radius:6px;margin:4px;border:1px solid #e2e8f0}@media print{.np{display:none}body{margin:12mm}}</style></head><body>'
+      + '<div class="np" style="margin-bottom:10px"><button onclick="print()" style="padding:8px 14px;font-size:14px">🖨 Print / Save as PDF</button></div>'
+      + '<div style="display:flex;align-items:center;gap:12px"><img src="' + location.origin + '/icons/favicon.svg" width="44" height="44" alt=""><div><h1>Incident report — ' + E(x.type) + '</h1><div style="color:#64748b">' + E(vn(x.vessel)) + ' · ' + fd(x.date) + (x.time ? ' ' + E(x.time) : '') + ' · <span class="sev">' + sv[1] + '</span> · ' + (x.status === 'Closed' ? 'closed ' + fd(x.closedOn) : 'open') + '</div></div></div>'
+      + '<h2>Details</h2><table>' + row('Where', E(x.where)) + row('What happened', E(x.what)) + row('People involved', E((x.people || []).join(', '))) + row('Injuries', E(x.injuries)) + row('Damage', E(x.damage)) + row('Immediate action', E(x.immediate)) + row('Root cause / lesson', E(x.cause)) + row('Reported by', E(x.by) + ' · ' + E(String(x.at || '').slice(0, 16).replace('T', ' '))) + '</table>'
+      + '<h2>Follow-up actions</h2>' + ((x.actions || []).length ? '<table><tr><th style="width:auto">Action</th><th style="width:auto">Who</th><th style="width:auto">Due</th><th style="width:auto">Done</th></tr>' + x.actions.map(function (a) { return '<tr><td>' + E(a.text) + '</td><td>' + E(a.owner || '') + '</td><td>' + fd(a.due) + '</td><td>' + (a.done ? '✅ ' + fd(a.doneOn) : '—') + '</td></tr>'; }).join('') + '</table>' : '<p>None.</p>')
+      + ((x.photos || []).length ? '<h2>Photos</h2><div class="ph">' + x.photos.map(function (ph) { return '<img src="' + E(ph.url) + '" alt="">'; }).join('') + '</div>' : '') + '</body></html>';
+    var w = window.open('', '_blank'); if (!w) return uiAlert('Allow pop-ups to open the report.'); w.document.write(h); w.document.close();
+  };
+  /* the app already has an Incident page (nav + page) — take it over; make one only if it is missing */
+  window.renderIncidents = function () { if ($i('p-' + IP)) twIncRender(); badge(); };
+  try { var _om = window.openModal; if (typeof _om === 'function') window.openModal = function (id) { if (id === 'm-incident') return twIncEdit(); return _om.apply(this, arguments); }; } catch (e) {}
+  try { var _vi = window.viewIncident; window.viewIncident = function (id) { return twIncView(id); }; } catch (e) {}
+  if (!document.querySelector('.nav-item[data-page="' + IP + '"]')) addPage(IP, '🚨 Incidents', 'drydock', 'renderIncidents');
+  else { try { PAGE_HOOKS[IP] = 'renderIncidents'; PAGE_TITLES[IP] = 'Incidents & accidents'; } catch (e) {} }
+  setTimeout(badge, 3000);
+
+  var st = document.createElement('style');
+  st.textContent = '.tw-inc-ks{display:flex;flex-wrap:wrap;gap:10px;margin:6px 0 12px}.tw-inc-k{border:1px solid var(--b1);border-radius:12px;padding:9px 14px;background:var(--s1,#fff);color:var(--t3);font-size:12px;min-width:120px}.tw-inc-k b{display:block;font-size:22px;color:var(--t1)}'
+    + '.tw-inc-f{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}.tw-inc-f .fi{width:auto;min-width:130px}'
+    + '.tw-inc-r{display:flex;gap:12px;align-items:center;padding:11px 13px;border:1px solid var(--b1);border-radius:12px;margin-bottom:8px;background:var(--s1,#fff);cursor:pointer}.tw-inc-r:hover{border-color:#93c5fd}.tw-inc-s{font-size:12px;color:var(--t3);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
+    + '.tw-inc-sev{display:inline-block;color:#fff;border-radius:8px;padding:3px 9px;font-size:11.5px;font-weight:700;flex:none}'
+    + '.tw-inc-dr{display:flex;gap:12px;padding:6px 0;border-bottom:1px solid var(--b1);font-size:13px}.tw-inc-dr span{flex:0 0 140px;color:var(--t3)}'
+    + '.tw-inc-a{display:flex;gap:8px;align-items:baseline;padding:5px 0;font-size:13px}.tw-inc-a small{color:var(--t3);margin-left:auto;font-size:11.5px}.tw-inc-a.done span{text-decoration:line-through;color:var(--t3)}'
+    + '.tw-rpg-n{display:inline-block;background:#fee2e2;color:#b91c1c;border-radius:999px;padding:0 7px;font-size:11.5px;margin-right:4px}[data-theme=dark] .tw-rpg-n{background:#7f1d1d;color:#fecaca}';
+  document.head.appendChild(st);
+})();

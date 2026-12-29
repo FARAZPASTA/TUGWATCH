@@ -150,7 +150,9 @@ window.twZipVessel = twZipVessel;
     + '.tw-na{display:inline-flex;align-items:center;gap:4px;font-size:10.5px;font-weight:600;color:var(--t3);margin-left:8px;cursor:pointer;text-transform:none;letter-spacing:0;white-space:nowrap}'
     + '.tw-na input{accent-color:#dc2626;margin:0}.tw-na-on .tw-na{color:#dc2626}'
     + '.tw-na-off input.fi,.tw-na-off select.fi{opacity:.35;pointer-events:none}'
-    + '.tw-na-off .fl:after{content:" — not on this vessel";color:#dc2626;font-weight:700}';
+    + '.tw-na-off .fl:after{content:" — not on this vessel";color:#dc2626;font-weight:700}'
+    + '.tw-na-fg > .tw-na{display:flex;width:fit-content;margin:0 0 6px}'
+    + '@media (max-width:600px){.tw-na-off .fl:after{content:""}}';
   document.head.appendChild(st);
 })();
 
@@ -299,7 +301,8 @@ function twNAWire(root, r) {
     var lbl = fgs[0].querySelector('.fl, label'), w = document.createElement('label');
     w.className = 'tw-na'; w.innerHTML = '<input type="checkbox" data-na="' + E[0] + '"' + (nf[E[0]] ? ' checked' : '') + '> Not on this vessel';
     w.addEventListener('click', function (e) { e.stopPropagation(); });
-    lbl.appendChild(w);
+    /* 9.99.66: beside the label, not inside it — on phones the label no longer wraps to 3–4 lines */
+    fgs[0].classList.add('tw-na-fg'); lbl.parentNode.insertBefore(w, lbl.nextSibling);
     var cb = w.querySelector('input');
     var apply = function () { fgs.forEach(function (fg) { fg.classList.toggle('tw-na-off', cb.checked); }); fgs[0].classList.toggle('tw-na-on', cb.checked); };
     cb.addEventListener('change', apply); apply();
@@ -321,7 +324,7 @@ function twHideFg(id) { var e = document.getElementById(id); var fg = e && e.clo
 function twPrepAddVessel() {
   var m = document.getElementById('m-vessel'); if (!m) return;
   var old = m.querySelector('#tw-mach'); if (old) old.remove();
-  m.querySelectorAll('.tw-na').forEach(function (x) { x.remove(); }); m.querySelectorAll('.tw-na-off,.tw-na-on').forEach(function (x) { x.classList.remove('tw-na-off', 'tw-na-on'); });
+  m.querySelectorAll('.tw-na').forEach(function (x) { x.remove(); }); m.querySelectorAll('.tw-na-off,.tw-na-on,.tw-na-fg').forEach(function (x) { x.classList.remove('tw-na-off', 'tw-na-on', 'tw-na-fg'); });
   twHideFg('v-gdrive'); twHideFg('v-hp');
   var heads = [].filter.call(m.querySelectorAll('.modal > div'), function (d) { return /uppercase/.test(d.getAttribute('style') || ''); });
   var dgHead = heads.filter(function (d) { return /Diesel Generator/i.test(d.textContent); })[0];

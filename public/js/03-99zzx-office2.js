@@ -109,7 +109,9 @@
   var AREAS = ['Main engine — port', 'Main engine — starboard', 'Generator', 'Gearbox', 'Propeller & shaft', 'Rudder & steering', 'Hull & paint', 'Deck & fittings', 'Electrical', 'Pumps & piping', 'Fire & safety', 'Accommodation', 'Other'];
   var TYPES = [['find', '🔍', 'Finding'], ['work', '🔧', 'Work done'], ['part', '📦', 'Part needed'], ['got', '✅', 'Part received'], ['wait', '⏳', 'Waiting'], ['test', '🧪', 'Test / trial'], ['note', '📝', 'Note']];
   function T(k) { return TYPES.filter(function (t) { return t[0] === k; })[0] || TYPES[6]; }
-  function areas() { var m = (DB.masterConfig && DB.masterConfig.ddAreas) || []; return AREAS.concat(m.filter(function (a) { return AREAS.indexOf(a) < 0; })); }
+  /* custom areas come from the log entries themselves — staff can not write Master settings (security rules), so nothing is saved there */
+  var EXTRA = [];
+  function areas() { var m = (DB.masterConfig && DB.masterConfig.ddAreas) || [], seen = {}; (DB.drydocks || []).forEach(function (d) { ((d && d.log) || []).forEach(function (x) { if (x && x.area) seen[x.area] = 1; }); }); var all = m.concat(Object.keys(seen), EXTRA); return AREAS.concat(all.filter(function (a, i) { return AREAS.indexOf(a) < 0 && all.indexOf(a) === i; })); }
   function dd(id) { return (DB.drydocks || []).filter(function (x) { return x && x.id === id; })[0]; }
   function daysSo(d) { if (!d.dockIn) return null; var e = d.dockOut || td(); return Math.round((Date.parse(e) - Date.parse(d.dockIn)) / 864e5) + 1; }
   function last() { try { return JSON.parse(localStorage.getItem('tw_ddlast') || '{}'); } catch (e) { return {}; } }
@@ -142,7 +144,7 @@
       + (rows || '<div class="empty" style="padding:16px">Nothing logged yet. Add the first line above — e.g. "🔧 Work done · Main engine — port · both engines taken to the workshop".</div>') + '</div></div>';
     o.onclick = function (e) { if (e.target === o) o.remove(); };
     document.body.appendChild(o);
-    var a = $i('ddl-area'); a.onchange = function () { if (a.value !== '__new') return; var n = prompt('Name of the area / machinery:'); if (!n) { a.selectedIndex = 0; return; } n = n.trim(); DB.masterConfig = DB.masterConfig || {}; DB.masterConfig.ddAreas = (DB.masterConfig.ddAreas || []).concat([n]); try { saveDB(); } catch (e) {} var op = document.createElement('option'); op.textContent = n; a.insertBefore(op, a.lastChild); a.value = n; };
+    var a = $i('ddl-area'); a.onchange = function () { if (a.value !== '__new') return; var n = prompt('Name of the area / machinery:'); if (!n) { a.selectedIndex = 0; return; } n = n.trim(); EXTRA.push(n); var op = document.createElement('option'); op.textContent = n; a.insertBefore(op, a.lastChild); a.value = n; };
     var t = $i('ddl-text'); t.onkeydown = function (e) { if (e.key === 'Enter') twDdAdd(); }; setTimeout(function () { t.focus(); }, 50);
   };
   window.twDdAdd = function () {

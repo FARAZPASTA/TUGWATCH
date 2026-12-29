@@ -49,7 +49,7 @@
     var ls = document.getElementById('login-screen'); if (!ls) return;
     if (!document.getElementById('tw-bar-brand')) {
       var b = document.createElement('div'); b.id = 'tw-bar-brand';
-      b.innerHTML = '<img src="icons/favicon.svg" alt="" width="32" height="32"><span>TugWatch</span><small>' + String(window.TW_APP_VERSION ? 'v' + TW_APP_VERSION : '') + '</small>';
+      b.innerHTML = '<img src="icons/favicon.svg" alt="" width="32" height="32"><span>TugWatch</span>';   /* no version before sign-in (9.99.66) */
       ls.appendChild(b);
     }
     var f = ls.querySelector('form'); if (f && !f.querySelector('.tw-bar-logo')) { var i = document.createElement('img'); i.className = 'tw-bar-logo'; i.src = 'icons/favicon.svg'; i.alt = ''; f.insertBefore(i, f.firstChild); }
