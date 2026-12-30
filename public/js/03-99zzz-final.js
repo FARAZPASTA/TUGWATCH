@@ -256,6 +256,70 @@
     }).catch(function (e) { uiAlert(String(e && e.message || e)); });
   };
 
+  /* ═══════════════ 🎖️ crew ranks (9.99.70) ═══════════════
+     Ranks went missing because three lists disagreed (add form, edit form, your custom list) and the edit box was
+     refilled at different moments. A rank not in the list showed blank — and saving the edit erased it.
+     Now: every rank box always contains the person's own rank; "Other (specify)" saves what you typed and adds it to
+     your list; the technician-visit form keeps its own roles. */
+  function rankOf(c) { return c ? String(c.role || c.rank || c.designation || '').trim() : ''; }
+  function rankList() { var L = []; try { L = (typeof getCategories === 'function' ? getCategories('crewRoles') : []) || []; } catch (e) {} return L.slice(); }
+  function ensureOpt(sel, val) {
+    if (!sel || !val) return; val = String(val);
+    var has = [].some.call(sel.options, function (o) { return (o.value || o.text) === val; });
+    if (!has) { var o = document.createElement('option'); o.text = val; o.value = val; var other = [].filter.call(sel.options, function (x) { return x.value === 'Other'; })[0]; sel.insertBefore(o, other || null); }
+    sel.value = val;
+  }
+  /* the shared edit box is used by technician visits too — never fill it with crew ranks automatically */
+  try { if (typeof SELECT_CAT_MAP !== 'undefined') delete SELECT_CAT_MAP['ed-role']; } catch (e) {}
+  /* any list refill keeps the value that was showing, even if it is not in the list */
+  try {
+    var _fds = window.fillDynamicSelect;
+    if (typeof _fds === 'function') window.fillDynamicSelect = fillDynamicSelect = function (id) { var sel = $i(id), cur = sel ? sel.value : ''; var r = _fds.apply(this, arguments); try { if (cur && sel && sel.value !== cur) ensureOpt(sel, cur); } catch (e) {} return r; };
+    var _rds = window.refreshDynamicSelects;
+    if (typeof _rds === 'function') window.refreshDynamicSelects = refreshDynamicSelects = function (key) { var sel = $i('cr-role'), cur = sel ? sel.value : ''; var r = _rds.apply(this, arguments); try { if (key === 'crewRoles' && cur && sel && sel.value !== cur) ensureOpt(sel, cur); } catch (e) {} return r; };
+  } catch (e) {}
+  /* crew edit: rank box = your rank list + this person's own rank, already selected */
+  try {
+    var _oe = window.openEdit;
+    if (typeof _oe === 'function') window.openEdit = openEdit = function (mod, idx) {
+      var r = _oe.apply(this, arguments);
+      try {
+        var sel = $i('ed-role'); if (!sel) return r;
+        if (mod === 'crew') {
+          var c = (DB.crew || [])[idx], own = rankOf(c), L = rankList();
+          sel.innerHTML = L.map(function (x) { return '<option>' + E(x) + '</option>'; }).join('');
+          ensureOpt(sel, own || L[0] || '');
+          if (!own) { var o0 = document.createElement('option'); o0.value = ''; o0.text = '— choose rank —'; sel.insertBefore(o0, sel.firstChild); sel.value = ''; }
+        } else if (mod === 'visit') { var v = (DB.visits || [])[idx]; if (v && v.role) ensureOpt(sel, v.role); }
+      } catch (e) {}
+      return r;
+    };
+  } catch (e) {}
+  /* add crew: "Other (specify)" saves the typed rank (it used to save the word "Other") and remembers it */
+  try {
+    var _ac = window.addCrew;
+    if (typeof _ac === 'function') window.addCrew = addCrew = function () {
+      var sel = $i('cr-role'), oth = ($i('cr-role-other') || {}).value || '';
+      if (sel && sel.value === 'Other') {
+        oth = oth.trim(); if (!oth) return uiAlert('Type the rank in “Specify Role/Rank”.');
+        ensureOpt(sel, oth);
+        try { DB.customCategories = DB.customCategories || {}; var L = DB.customCategories.crewRoles || rankList(); if (L.indexOf(oth) < 0) { L.push(oth); DB.customCategories.crewRoles = L; } } catch (e) {}
+      }
+      return _ac.apply(this, arguments);
+    };
+  } catch (e) {}
+  /* records that kept the rank under another name show it too (fills only empty ranks; nothing is overwritten) */
+  function fixRanks() {
+    try {
+      if (!window.CU || !Array.isArray(DB.crew)) return 0;
+      var n = 0; DB.crew.forEach(function (c) { if (c && !String(c.role || '').trim() && rankOf(c)) { c.role = rankOf(c); n++; } });
+      if (n) save(['crew'], 'Crew ranks filled in from the rank field (' + n + ')');
+      return n;
+    } catch (e) { return 0; }
+  }
+  setInterval(fixRanks, 30000); setTimeout(fixRanks, 6000);
+  try { var _rc = window.renderCrew; if (typeof _rc === 'function') window.renderCrew = renderCrew = function () { fixRanks(); return _rc.apply(this, arguments); }; } catch (e) {}
+
   var st = document.createElement('style');
   st.textContent = '.tw-inc-ks{display:flex;flex-wrap:wrap;gap:10px;margin:6px 0 12px}.tw-inc-k{border:1px solid var(--b1);border-radius:12px;padding:9px 14px;background:var(--s1,#fff);color:var(--t3);font-size:12px;min-width:120px}.tw-inc-k b{display:block;font-size:22px;color:var(--t1)}'
     + '.tw-inc-f{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}.tw-inc-f .fi{width:auto;min-width:130px}'
