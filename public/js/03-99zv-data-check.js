@@ -61,6 +61,67 @@
     return FB_DB.ref('tugwatch_backups/' + key + '/data').once('value').then(function (s) { CACHE[key] = s.val() || {}; return CACHE[key]; });
   }
 
+  /* ═══════════ 🔎 Find lost entries in ALL backups (9.99.78) ═══════════
+     Every cloud restore point + the last 30 nightly backups (searched in the cloud) + this device's hidden copy. */
+  var FL_LISTS = ['scrap', 'rawMat', 'tripRegister', 'offHire', 'portCalls', 'portClearances', 'dailyReports', 'pmsTasks', 'pmsLog', 'crewAttendance', 'fenders', 'fenderMoves', 'rationOrders', 'mobilisations', 'ndcRecords', 'lubeOil', 'engBreakdowns', 'staffExpenses', 'towCalcs', 'clients', 'jobs', 'officeDocs', 'safetyItems', 'crew', 'certs', 'maint', 'defs', 'voyages', 'spares', 'materials', 'requests', 'bunkerReceipts', 'hsd', 'drydocks', 'incidents', 'visits', 'vendors', 'purchases', 'expenses', 'quotations', 'invoices', 'equipChanges', 'drillRecords'];
+  function flCall(cols) {
+    var u = typeof FB_AUTH !== 'undefined' && FB_AUTH && FB_AUTH.currentUser; if (!u) return Promise.reject(new Error('Sign out and in again, then try.'));
+    var FN = (typeof TW_FN_BASE !== 'undefined' && TW_FN_BASE) || 'https://asia-south1-tugwatch.cloudfunctions.net';
+    return u.getIdToken().then(function (tok) { return fetch(FN + '/findLost', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok }, body: JSON.stringify({ data: { cols: cols } }) }); })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (r.status === 404) throw new Error('The search is not switched on yet — run UPDATE_DAILY_EMAIL.command on the Mac once, then try again.'); if (!r.ok || j.error) throw new Error((j.error && j.error.message) || ('Error ' + r.status)); return j.result; }); });
+  }
+  var FL = {};
+  window.twFindLost = function () {
+    if (!window.CU || CU.role !== 'master') { toast('Master only'); return; }
+    window.__twBox('tw-fl', '🔎 Find lost entries', 'Searches every cloud restore point, the last 30 nightly backups and this device — shows what is missing now. Nothing changes until you press Put back.',
+      '<div style="font-size:13px;margin-bottom:6px"><b>Which lists?</b></div><div id="fl-pick" style="display:flex;flex-wrap:wrap;gap:6px 14px;max-height:170px;overflow:auto;border:1px solid var(--b1);border-radius:10px;padding:8px;margin-bottom:10px">'
+      + FL_LISTS.map(function (c, i) { return '<label style="font-size:13px;display:flex;gap:5px;align-items:center"><input type="checkbox" value="' + c + '"' + (i < 2 ? ' checked' : '') + '> ' + E(listName(c)) + '</label>'; }).join('') + '</div>'
+      + '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px"><button class="btn btn-primary" id="fl-go">🔎 Search</button><button class="btn btn-outline btn-sm" onclick="document.querySelectorAll(\'#fl-pick input\').forEach(function(i){i.checked=true})">Tick all</button></div><div id="fl-r"></div>', 900);
+    $i('fl-go').onclick = function () {
+      var cols = [].map.call(document.querySelectorAll('#fl-pick input:checked'), function (i) { return i.value; }); if (!cols.length) return uiAlert('Tick at least one list.');
+      $i('fl-r').innerHTML = '<div style="padding:14px">⏳ Searching restore points and 30 nightly backups… this can take a minute.</div>';
+      var SA = {}; try { SA = JSON.parse(localStorage.getItem('tw_set_aside') || '{}') || {}; } catch (e) {}
+      flCall(cols).then(function (res) {
+        FL = {}; var html = '<div style="font-size:12.5px;color:var(--t3);margin-bottom:8px">Searched ' + res.restorePoints + ' restore point(s), ' + res.nightly + ' nightly backup(s) and this device.</div>', total = 0;
+        cols.forEach(function (c) {
+          var now = {}; (Array.isArray(DB[c]) ? DB[c] : []).forEach(function (x) { if (x && x.id != null) now[x.id] = 1; });
+          var L = (res.lists[c] || []).filter(function (f) { return !now[f.rec.id]; });
+          (SA[c] || []).forEach(function (x) { if (x && x.id != null && !now[x.id] && !L.some(function (f) { return f.rec.id === x.id; })) L.push({ rec: x, last: 'Hidden copy on this device', n: 1, binBy: '' }); });
+          FL[c] = L; total += L.length;
+          var lost = L.filter(function (f) { return !f.binBy; });
+          html += '<div class="data-card" style="padding:9px 12px;margin-bottom:8px;border-left:4px solid ' + (lost.length ? '#dc2626' : '#16a34a') + '"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap"><b>' + E(listName(c)) + '</b><span>'
+            + (L.length ? '<b style="color:#dc2626">' + L.length + ' missing</b> ' + (lost.length ? '<button class="btn btn-primary btn-sm" data-flput="' + c + '">↩️ Put back ' + lost.length + '</button>' : '') : '<span style="color:var(--ok)">✅ nothing missing</span>') + '</span></div>'
+            + L.slice(0, 200).map(function (f) { return '<div style="font-size:12.5px;padding:4px 0;border-top:1px solid var(--b1)">' + (f.binBy ? '🗑 ' : '❗ ') + '<b>' + E(label(f.rec)) + '</b>' + (f.rec.vessel ? ' · ' + E(vn(f.rec.vessel)) : '') + ' · ' + E(when(f.rec)) + ' <span style="color:var(--t3)">— last seen: ' + E(f.last) + (f.binBy ? ' · deleted on purpose by ' + E(f.binBy) + ' (not put back)' : '') + '</span></div>'; }).join('') + '</div>';
+        });
+        if (!total) html += '<div style="padding:12px;border-radius:10px;background:#fef3c7;color:#78350f;font-size:13px">Nothing missing was found in any backup for these lists. If you know entries are missing, they were never saved to the cloud — tell me which computer or phone they were typed on, and open this same window on that device.</div>';
+        $i('fl-r').innerHTML = html;
+        document.querySelectorAll('#fl-r [data-flput]').forEach(function (b) { b.onclick = function () { flPut(b.getAttribute('data-flput'), b); }; });
+      }).catch(function (e) { $i('fl-r').innerHTML = '<div style="color:#dc2626;font-weight:700;padding:10px">❌ ' + E(e.message || e) + '</div>'; });
+    };
+  };
+  function flPut(col, btn) {
+    var L = (FL[col] || []).filter(function (f) { return !f.binBy; }), nm = listName(col); if (!L.length) return;
+    if (!confirm('Put back ' + L.length + ' entr' + (L.length === 1 ? 'y' : 'ies') + ' into “' + nm + '”?\n\nA restore point is saved first. Nothing that is there now is changed.')) return;
+    btn.disabled = true; btn.textContent = '⏳ Putting back…';
+    Promise.resolve(typeof twCreateCloudRestorePoint === 'function' ? twCreateCloudRestorePoint('Before putting back ' + L.length + ' lost entries in ' + nm) : true).then(function () {
+      if (!Array.isArray(DB[col])) DB[col] = DB[col] && typeof DB[col] === 'object' ? Object.keys(DB[col]).map(function (k) { return DB[col][k]; }).filter(Boolean) : [];
+      var have = {}; DB[col].forEach(function (x) { if (x && x.id != null) have[x.id] = 1; });
+      var recs = L.map(function (f) { return f.rec; }).filter(function (r) { return !have[r.id]; });
+      recs.forEach(function (r) { DB[col].push(JSON.parse(JSON.stringify(r))); });
+      window.__twLastHuman = Date.now();
+      return Promise.resolve(TWSync.unTomb ? TWSync.unTomb(col, recs) : null).then(function () { try { saveDB(); } catch (e) {} return TWSync.syncNow([col]); });
+    }).then(function () { return new Promise(function (r) { setTimeout(r, 3000); }); }).then(function () {
+      return FB_DB.ref(window.twAdminColPath ? twAdminColPath(col) : 'tugwatch/' + col).once('value');
+    }).then(function (snap) {
+      var v = snap.val(), cl = Array.isArray(v) ? v.filter(Boolean) : (v && typeof v === 'object' ? Object.keys(v).map(function (k) { return v[k]; }) : []), in_ = {};
+      cl.forEach(function (r) { if (r && r.id != null) in_[r.id] = 1; });
+      var ok = L.filter(function (f) { return in_[f.rec.id]; }).length;
+      try { audit('↩️ Find lost entries: put back ' + ok + ' of ' + L.length + ' in ' + nm, 'var(--ok)'); } catch (e) {}
+      btn.outerHTML = ok === L.length ? '<b style="color:var(--ok)">✅ all ' + ok + ' back — checked in the cloud</b>' : '<b style="color:#dc2626">❌ only ' + ok + ' of ' + L.length + ' reached the cloud — press Search again and Put back</b>';
+      var p = document.querySelector('.page.on'); try { if (p) showPage(p.id.replace(/^p-/, '')); } catch (e) {}
+    }).catch(function (e) { btn.disabled = false; btn.textContent = '↩️ Try again'; uiAlert('Could not put back: ' + (e.message || e)); });
+  }
+
   window.twDataCheck = function () {
     if (!window.CU || CU.role !== 'master') { toast('Master only'); return; }
     if (typeof FB_DB === 'undefined' || !FB_DB) { uiAlert('Not connected to the cloud — try again when 🟢 Live.'); return; }
@@ -68,7 +129,7 @@
     FB_DB.ref('tugwatch_backups_meta/history').once('value').then(function (s) {
       var H = s.val() || {}, keys = Object.keys(H).sort().reverse();
       if (!keys.length) { $i('dck-b').innerHTML = 'No restore points in the cloud yet.'; return; }
-      $i('dck-b').innerHTML = '<div style="margin-bottom:10px"><button class="btn btn-outline btn-sm" onclick="twDeleteLog()">🗒 Who deleted what (deletion log)</button></div><div style="font-size:13px;margin-bottom:8px">Pick a restore point to compare with today, or check the last 5 together (records missing in any of them).</div>'
+      $i('dck-b').innerHTML = '<div style="margin-bottom:10px;display:flex;gap:6px;flex-wrap:wrap"><button class="btn btn-primary btn-sm" onclick="twFindLost()">🔎 Find lost entries in ALL backups</button><button class="btn btn-outline btn-sm" onclick="twDeleteLog()">🗒 Who deleted what (deletion log)</button></div><div style="font-size:13px;margin-bottom:8px">Pick a restore point to compare with today, or check the last 5 together (records missing in any of them).</div>'
         + '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px"><button class="btn btn-primary btn-sm" id="dck-all">🔎 Check the last 5 together</button></div>'
         + keys.slice(0, 14).map(function (k) { var m = H[k] || {}; return '<div style="display:flex;justify-content:space-between;gap:8px;padding:6px 2px;border-bottom:1px solid var(--b1);font-size:13px"><span>🕒 <b>' + E(m.formattedTime || k) + '</b> · ' + E(m.reason || '') + ' · by ' + E(m.by || '?') + '</span><button class="btn btn-ghost btn-sm" data-dk="' + E(k) + '">Compare</button></div>'; }).join('')
         + '<div id="dck-r" style="margin-top:12px"></div>';
