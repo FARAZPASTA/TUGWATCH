@@ -387,6 +387,16 @@
     }, false);
   }
 
+  /* ═══════════════ browser AutoFill off inside TugWatch forms (9.99.75) ═══════════════
+     Safari (and Chrome) offered things typed elsewhere — e.g. crew names in “Trade name”. TugWatch's own suggestions stay;
+     the sign-in page is left alone so saved logins still fill. */
+  document.addEventListener('focusin', function (e) {
+    var t = e.target; if (!t || (t.tagName !== 'INPUT' && t.tagName !== 'TEXTAREA')) return;
+    if (t.closest('#login-screen, form[data-login], .tw-login') || /^(password|hidden|checkbox|radio|file|submit|button)$/i.test(t.type || '')) return;
+    if (t.getAttribute('autocomplete') !== 'off') t.setAttribute('autocomplete', 'off');
+    if (!t.hasAttribute('autocorrect') && t.tagName === 'INPUT') t.setAttribute('autocorrect', 'off');
+  }, true);
+
   var st = document.createElement('style');
   st.textContent = '#tw-sg{position:fixed;z-index:2147483000;display:none;background:var(--s1,#fff);border:1px solid var(--b1,#e5e7eb);border-radius:10px;box-shadow:0 12px 30px rgba(0,0,0,.18);max-height:300px;overflow:auto;font-size:13.5px;padding:3px}#tw-sg div{padding:8px 11px;cursor:pointer;border-radius:7px;display:flex;flex-direction:column}#tw-sg div.on,#tw-sg div:hover{background:rgba(22,128,176,.12)}#tw-sg small{color:var(--t3);font-size:11px}#tw-af{z-index:2147483000!important}'
     + '.tw-kpi-go{cursor:pointer;transition:transform .12s,box-shadow .12s}.tw-kpi-go:hover{transform:translateY(-1px);box-shadow:0 6px 18px rgba(15,23,42,.10)}.tw-kpi-go:focus-visible{outline:2px solid #1680B0;outline-offset:2px}'

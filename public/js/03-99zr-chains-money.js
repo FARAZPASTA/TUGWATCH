@@ -229,6 +229,7 @@
 
   /* ═════════ 📰 what changed ═════════ */
   var NEWS = {
+    '9.99.75': ['⌨️ On a Mac, ⌘A selects the text again and ⌃A goes to the start of the line — they no longer save the form (⌘+Enter saves). On Windows, Ctrl+A still saves, Tally-style.', '🧹 No more unrelated suggestions from the browser (e.g. crew names in “Trade name”) — TugWatch’s own suggestions stay; saved logins still fill on the sign-in page.'],
     '9.99.74': ['🧭 Safari: clicking a suggestion now fills the box (Safari’s own suggestion list often ignored the click) — ↑ ↓ and Enter work too.', '⇥ Safari: Tab now moves through every field of a form — dropdowns and buttons included — reaches Save, and stays inside the form instead of jumping out. Shift+Tab goes back.'],
     '9.99.73': ['🐞 Crash reports are switched on — errors on any phone or PC go to TugWatch’s Sentry (EU) with the exact place in the code; no names, records or typed text. (Master can type  off  in 🐞 Crash reports to stop them.)', '👁️ The 🐞 Crash reports button and the backup line in ⏱ Speed check are readable again.'],
     '9.99.72': ['🐞 Crash reports (Sentry) now also catch errors while TugWatch starts and on the sign-in page — each device remembers the key once it has seen it.'],

@@ -601,7 +601,8 @@ window.navigate = navigate;
     var container = activeModal ? activeModal.querySelector('.modal') || activeModal : document.querySelector('.page.on');
 
     // Tally Ctrl + A (or Cmd + A) — Quick Save / Accept Active Modal or Form
-    if ((e.ctrlKey || e.metaKey) && (e.key === 'a' || e.key === 'A')) {
+    /* 9.99.75: not on a Mac — there ⌘A selects all text and ⌃A goes to the start of the line (⌘+Enter saves instead) */
+    if (e.ctrlKey && !e.metaKey && !/Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent) && (e.key === 'a' || e.key === 'A')) {
       // If inside an active modal with a primary save button, save it!
       if (activeModal) {
         var saveBtn = activeModal.querySelector('.modal-footer .btn-primary, button[onclick*="save"], button.btn-primary');
