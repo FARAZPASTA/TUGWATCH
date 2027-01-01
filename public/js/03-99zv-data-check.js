@@ -17,8 +17,22 @@
     return null;
   }
   function isMap(v) { return v && typeof v === 'object' && !Array.isArray(v) && !asList(v); }
-  function label(r) { return r.name || r.title || r.item || r.invNo || r.type || r.no || r.ndcNo || r.adviceNo || r.ref || r.desc || r.crewName || r.what || r.id; }
-  function when(r) { return String(r.date || r.invDate || r.sailDate || r.issueDate || r.due || r.createdAt || '').slice(0, 10); }
+  /* 9.99.77: plain names — the list as it is called in the menu, and each entry as what · who · weight · amount (never an ID code) */
+  var NAMES = { scrap: 'Scrap sales', rawMat: 'Raw material invoices', tripRegister: 'Trip register', offHire: 'Off hire', portCalls: 'Port calls', portClearances: 'Port clearance', dailyReports: 'Daily reports', pmsTasks: 'Planned maintenance — tasks', pmsLog: 'Planned maintenance — done', crewAttendance: 'Crew attendance', crewLists: 'Crew lists', fenders: 'Fenders', fenderMoves: 'Fender moves', rationOrders: 'Ration orders', rationItems: 'Ration items', mobilisations: 'Mobilisation', ndcRecords: 'NDC', lubeOil: 'Lube oil', engBreakdowns: 'Engine breakdowns', engModels: 'Engine models', engParts: 'Engine parts', staffExpenses: 'Staff expenses', vendorBanks: 'Vendor bank accounts', towCalcs: 'Towing calculations', towClients: 'Towing clients', clients: 'Clients', jobs: 'Jobs', officeDocs: 'Office documents', printedDocs: 'Printed documents', safetyItems: 'Safety equipment', signatures: 'Signatures', stamps: 'Stamps', filterChecks: 'Filter checks', matLocations: 'Material locations', ownDrivers: 'Drivers', routeBook: 'Route book', rhManualEntries: 'Rest hours', accessRequests: 'Access requests', vessels: 'Vessels', crew: 'Crew', certs: 'Certificates', maint: 'Maintenance', defs: 'Deficiencies', voyages: 'Voyage log', spares: 'Spares', materials: 'Materials', requests: 'Material requests', bunkerReceipts: 'Bunker receipts', hsd: 'HSD fuel log', drydocks: 'Drydock', incidents: 'Incidents', visits: 'Technician visits', vendors: 'Vendors', purchases: 'Purchases', salaries: 'Salaries', expenses: 'Petty cash & port vouchers', invoices: 'Invoices', quotations: 'Quotations', officeStaff: 'Office staff', exCrew: 'Ex-crew', leaveRecords: 'Leave', vehicles: 'Vehicles', companies: 'Companies', hireRequests: 'Hiring', drillRecords: 'Drills', equipChanges: 'Equipment changes', bankStatements: 'Bank statements', paymentAdvices: 'Payment advices', docCycles: 'Document cycles', vaultDocs: 'Document vault', contactsDir: 'Contacts', taskList: 'Tasks' };
+  function listName(col) {
+    if (NAMES[col]) return NAMES[col];
+    try { if (typeof TW_PAGE_COLLECTIONS !== 'undefined') for (var pg in TW_PAGE_COLLECTIONS) { if ((TW_PAGE_COLLECTIONS[pg] || [])[0] === col && typeof PAGE_TITLES !== 'undefined' && PAGE_TITLES[pg]) return String(PAGE_TITLES[pg]).replace(/^[^\w]+/, ''); } } catch (e) {}
+    var t = String(col).replace(/([a-z])([A-Z])/g, '$1 $2').replace(/_/g, ' ').toLowerCase(); return t.charAt(0).toUpperCase() + t.slice(1);
+  }
+  function idLike(v) { return /^[_a-z0-9-]{7,}$/.test(v) && /\d/.test(v) && !/\s/.test(v) && v === v.toLowerCase(); }
+  function label(r) {
+    var parts = [], seen = {};
+    var add = function (v) { if (v == null || typeof v === 'object') return; v = String(v).trim(); if (!v || v.length > 80 || idLike(v) || seen[v.toUpperCase()]) return; seen[v.toUpperCase()] = 1; parts.push(v); };
+    ['name', 'title', 'crewName', 'type', 'item', 'itemName', 'purpose', 'desc', 'what', 'subject', 'invNo', 'no', 'ndcNo', 'adviceNo', 'ref', 'supplier', 'buyer', 'vendor', 'client', 'agent', 'location', 'port', 'shipAssisted'].forEach(function (k) { if (parts.length < 3) add(r[k]); });
+    if (r.wKg) add(Math.round(r.wKg) + ' kg'); if (r.total) add('₹ ' + Math.round(r.total).toLocaleString('en-IN'));
+    return parts.length ? parts.join(' · ') : 'Entry without a name';
+  }
+  function when(r) { var d = String(r.date || r.invDate || r.sailDate || r.issueDate || r.due || r.createdAt || r.at || '').slice(0, 10); if (!/^\d{4}-\d\d-\d\d$/.test(d)) return d; try { return new Date(d + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); } catch (e) { return d; } }
   function vn(id) { try { return id ? vname(id) || id : ''; } catch (e) { return id || ''; } }
 
   function compare(data) {
@@ -77,7 +91,7 @@
     if (!real.length) { r.innerHTML = '<div style="color:var(--ok);font-weight:700;font-size:15px">✅ Nothing is missing — every record in these restore points is in TugWatch now.</div>'; return; }
     r.innerHTML = '<div style="font-size:13px;margin-bottom:8px">“Deleted on purpose” means it is in the Recycle bin with who and when. The others disappeared without a delete — those are the ones to put back.</div>'
       + real.map(function (x, i) {
-        return '<details class="data-card" style="padding:9px 12px;margin-bottom:8px;border-left:4px solid ' + (x.lost.length ? '#dc2626' : '#94a3b8') + '"' + (x.lost.length ? ' open' : '') + '><summary style="cursor:pointer"><b>' + E(x.c.col) + '</b> — ' + (x.lost.length ? '<b style="color:#dc2626">' + x.lost.length + ' missing</b>' : '') + (x.del.length ? (x.lost.length ? ' · ' : '') + x.del.length + ' deleted on purpose' : '') + ' <span style="font-size:12px;color:var(--t3)">(now ' + x.c.now + ')</span>'
+        return '<details class="data-card" style="padding:9px 12px;margin-bottom:8px;border-left:4px solid ' + (x.lost.length ? '#dc2626' : '#94a3b8') + '"' + (x.lost.length ? ' open' : '') + '><summary style="cursor:pointer"><b>' + E(listName(x.c.col)) + '</b> — ' + (x.lost.length ? '<b style="color:#dc2626">' + x.lost.length + ' missing</b>' : '') + (x.del.length ? (x.lost.length ? ' · ' : '') + x.del.length + ' deleted on purpose' : '') + ' <span style="font-size:12px;color:var(--t3)">(now ' + x.c.now + ')</span>'
           + (x.lost.length ? ' <button class="btn btn-primary btn-sm" data-put="' + i + '" style="margin-left:8px">↩️ Put back ' + x.lost.length + '</button>' : '') + '</summary>'
           + x.all.slice(0, 80).map(function (m) { var rec = m.rec || {}; return '<div style="font-size:12.5px;padding:3px 0;border-top:1px solid var(--b1)">' + (m.trash ? '🗑 ' : '❗ ') + '<b>' + E(String(label(rec)).slice(0, 60)) + '</b>' + (rec.vessel ? ' · ' + E(vn(rec.vessel)) : '') + (when(rec) ? ' · ' + E(when(rec)) : '') + (m.trash ? ' <span style="color:var(--t3)">— deleted by ' + E(m.trash.deletedBy || '?') + ' ' + E(String(m.trash.deletedAt || '').slice(0, 10)) + '</span>' : ' <span style="color:var(--t3)">— last seen in ' + E(x.c.from[m.id] || '') + '</span>') + '</div>'; }).join('') + (x.all.length > 80 ? '<div style="font-size:12px;color:var(--t3)">…and ' + (x.all.length - 80) + ' more</div>' : '')
           + '</details>';
@@ -87,15 +101,29 @@
 
   function putBack(x) {
     var col = x.c.col, L = x.lost;
-    if (!confirm('Put back ' + L.length + ' missing record(s) into “' + col + '”?\n\nOnly records that are missing are added. Nothing that is there now is changed. A restore point is made first.')) return;
+    if (!confirm('Put back ' + L.length + ' missing entr' + (L.length === 1 ? 'y' : 'ies') + ' into “' + listName(col) + '”?\n\nOnly records that are missing are added. Nothing that is there now is changed. A restore point is made first.')) return;
     toast('Making a restore point first…', 'var(--accent)');
     (window.twCreateCloudRestorePoint ? twCreateCloudRestorePoint('before putting back ' + col) : Promise.resolve(true)).then(function () {
       if (x.c.kind === 'map') { if (!DB[col] || typeof DB[col] !== 'object' || Array.isArray(DB[col])) DB[col] = {}; L.forEach(function (m) { if (!(m.id in DB[col])) DB[col][m.id] = m.rec; }); }
       else { if (!Array.isArray(DB[col])) DB[col] = asList(DB[col]) || []; var have = {}; DB[col].forEach(function (r) { if (r && r.id != null) have[r.id] = 1; }); L.forEach(function (m) { if (!have[m.id]) DB[col].push(m.rec); }); }
-      try { saveDB(); TWSync.syncNow([col]); audit('↩️ Data check: put back ' + L.length + ' missing record(s) in ' + col, 'var(--ok)'); } catch (e) {}
-      toast('↩️ ' + L.length + ' record(s) put back in ' + col + ' ✓', 'var(--ok)');
-      x.lost = []; var p = document.querySelector('.page.on'); try { if (p) showPage(p.id.replace(/^p-/, '')); } catch (e) {}
-      $i('dck-r').insertAdjacentHTML('afterbegin', '<div style="color:var(--ok);font-weight:700;margin-bottom:8px">✅ ' + E(col) + ': ' + L.length + ' record(s) put back.</div>');
+      var recs = L.map(function (m) { return m.rec; }), nm = listName(col);
+      /* 9.99.77: clear the "deleted" marks first, save, then read the cloud back and say honestly how many are really there */
+      Promise.resolve(TWSync.unTomb ? TWSync.unTomb(col, recs) : null).then(function () {
+        try { saveDB(); } catch (e) {}
+        return Promise.resolve(TWSync.syncNow([col]));
+      }).then(function () { return new Promise(function (res) { setTimeout(res, 2500); }); }).then(function () {
+        return FB_DB.ref(window.twAdminColPath ? twAdminColPath(col) : 'tugwatch/' + col).once('value');
+      }).then(function (snap) {
+        var v = snap.val(), cloud = Array.isArray(v) ? v.filter(Boolean) : (v && typeof v === 'object' ? Object.keys(v).map(function (k) { return v[k]; }) : []), have = {};
+        cloud.forEach(function (r) { if (r && r.id != null) have[r.id] = 1; });
+        var ok = L.filter(function (m) { return have[m.id]; }).length;
+        try { audit('↩️ Data check: put back ' + ok + ' of ' + L.length + ' missing entries in ' + nm, 'var(--ok)'); } catch (e) {}
+        var msg = ok === L.length ? '<div style="color:var(--ok);font-weight:700;margin-bottom:8px">✅ ' + E(nm) + ': all ' + ok + ' entries are back — checked in the cloud.</div>'
+          : '<div style="color:#dc2626;font-weight:700;margin-bottom:8px">❌ ' + E(nm) + ': only ' + ok + ' of ' + L.length + ' reached the cloud. Check the internet and press Put back again — nothing is lost, the restore point still has them.</div>';
+        $i('dck-r').insertAdjacentHTML('afterbegin', msg); toast(ok === L.length ? '✅ ' + ok + ' entries back in ' + nm : '❌ Only ' + ok + ' of ' + L.length + ' saved', ok === L.length ? 'var(--ok)' : 'var(--err)');
+        if (ok === L.length) x.lost = [];
+        var p = document.querySelector('.page.on'); try { if (p) showPage(p.id.replace(/^p-/, '')); } catch (e) {}
+      }).catch(function (e) { $i('dck-r').insertAdjacentHTML('afterbegin', '<div style="color:#dc2626;font-weight:700;margin-bottom:8px">❌ Could not confirm with the cloud: ' + E(e.message || e) + ' — press Put back again.</div>'); });
     });
   }
 

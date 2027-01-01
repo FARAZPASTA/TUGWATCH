@@ -1314,6 +1314,7 @@ var TWSync = (function () {
   var shadow = {};            // col -> { t:'a'|'o'|'v', h: {key:hash} | hash }
   var shadowLoaded = false;
   var tombs = {};             // col -> { encKey: ts }
+  var TRIMS = /^(notifications|activityLog|auditLog|log|loginHistory|signOnLog|alertLog|problemReports|recentDeletions|changeLog|threads|chatMessages|securityLog|companyVaultLog|sigUseLog|syncLog|deleteLog|alertAcks|presence|fileHashes|recHistory)$/;
   var tombsLoaded = false, tombsAsked = Date.now();   /* 9.99.23: first-time merges wait (up to 8 s) for the list of deletions */
   function flushQueued() { if (!shadowLoaded) return; var q = queuedIncoming; queuedIncoming = {}; Object.keys(q).forEach(function (c) { applyIncoming(c, q[c].v); }); }
   var queuedIncoming = {};    // incoming values that arrived before shadow loaded
@@ -1717,6 +1718,18 @@ var TWSync = (function () {
     var shSize = sh.t === 'v' ? 1 : Object.keys(sh.h).length;
     /* 9.99.21: small lists too — a list of 2–10 records emptying in one go is never sent (e.g. the scrap register) */
     if (((d.del.length > 10 && d.del.length > shSize * 0.5) || (shSize >= 2 && d.del.length >= shSize && !Object.keys(d.up || {}).length)) && Date.now() > massDeleteAllowedUntil) { blockMassDelete(col, d); return Promise.resolve('blocked'); }
+    /* 9.99.77: records only leave the cloud when a person deleted them. Several records vanishing from a list in one
+       save — without going through Delete (the Recycle bin) — is never sent; they come back from the cloud instead.
+       (This is how the scrap register lost its entries: the list was replaced and one new entry added, so the old
+       "whole list emptied" check did not catch it.) Lists that trim themselves (logs, notifications) are left alone. */
+    if (d.del.length >= 2 && !TRIMS.test(col) && Date.now() > massDeleteAllowedUntil) {
+      var bin = {}; (DB.recentDeletions || []).forEach(function (t) { if (t && t.item && t.col === col) { try { bin[itemKey(t.item)] = 1; } catch (e) {} } });
+      var lost = d.del.filter(function (k) { return !bin[String(k).replace(/#\d+$/, '')]; });
+      if (lost.length >= 3 || (lost.length >= 2 && lost.length >= shSize * 0.5)) {
+        try { FB_DB.ref(META_ROOT + '/blockedLoss').push({ at: Date.now(), col: col, n: lost.length, of: shSize, by: (window.CU && (CU.username || CU.name)) || '?', ver: String(window.TW_APP_VERSION || ''), ua: navigator.userAgent.slice(0, 120) }); } catch (e) {}
+        blockMassDelete(col, { del: lost }); return Promise.resolve('blocked');
+      }
+    }
     /* v9.22: a deletion is only sent when someone actually used this device in the last 5 minutes.
        A tab left open for days (or an old copy waking up) must never delete records in the cloud —
        that is how companies and certificates disappeared on 6 Dec. Held deletions are undone locally. */
@@ -1909,6 +1922,8 @@ var TWSync = (function () {
     isConnected: function () { return connected; },
     status: function () { return { connected: connected, running: running, pending: pendingCount(), lastSyncAt: lastSyncAt, lastError: lastError, shadowCollections: Object.keys(shadow).length }; },
     itemKey: itemKey,
+    /* 9.99.77: put-back clears the "deleted" marks of the records it brings back, so no device removes them again */
+    unTomb: function (col, items) { var ks = (items || []).map(function (it) { return encKey(itemKey(it)); }); if (!ks.length) return Promise.resolve(); var upd = {}; ks.forEach(function (k) { upd[k] = null; if (tombs[col]) delete tombs[col][k]; }); try { return FB_DB.ref(META_ROOT + '/tombstones/' + col).update(upd).catch(function () {}); } catch (e) { return Promise.resolve(); } },
     hashOf: hashOf,
     clean: clean,
     afterIncomingRender: afterIncomingRender,
