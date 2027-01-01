@@ -42,7 +42,7 @@
     if (!c) { c = { id: typeof uid === 'function' ? uid() : '_' + Math.random().toString(36).slice(2, 9), createdAt: Date.now(), createdBy: (window.CU && CU.name) || '' }; DB.crew.push(c); }
     Object.assign(c, { name: name, role: role, vessel: vid, mob: g('ca-mob') || c.mob || '', arriving: 1, arrDate: d, arrTime: g('ca-t'), arrMode: g('ca-mode'), arrNo: g('ca-no'), arrFrom: g('ca-from'), arrPick: g('ca-pick'), arrNote: g('ca-note'), son: d });
     if (!id && ($i('ca-trip') || {}).checked) {
-      if (!Array.isArray(DB.tripRegister)) DB.tripRegister = [];
+      if (!Array.isArray(DB.tripRegister)) DB.tripRegister = (DB.tripRegister && typeof DB.tripRegister === 'object' ? Object.keys(DB.tripRegister).map(function (q) { return DB.tripRegister[q]; }).filter(Boolean) : []);
       DB.tripRegister.push({ id: '_' + Math.random().toString(36).slice(2, 9), vid: '', date: d, start: g('ca-t'), location: g('ca-pick'), purpose: 'Crew transfer', crewT: 1, crewRoute: 'Jetty → vessel', ship: vn(vid), agent: '', plan: 1, crewName: name, remarks: 'Joining crew: ' + name + ' (' + role + ')', by: String((window.CU && CU.username) || '').toUpperCase(), byName: (window.CU && CU.name) || '', at: Date.now(), src: 'arriving-crew' });
       try { TWSync.syncNow(['tripRegister']); } catch (e) {}
     }

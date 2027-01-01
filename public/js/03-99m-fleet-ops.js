@@ -27,7 +27,7 @@
   function vs() { return (DB.vessels || []).filter(Boolean); }
   function num(v) { var n = parseFloat(String(v == null ? '' : v).replace(/,/g, '')); return isNaN(n) ? 0 : n; }
   function hrs(v) { try { return twHrs(v); } catch (e) { var m = String(v || '').match(/^(\d+):(\d+)$/); return m ? +m[1] + +m[2] / 60 : +v || 0; } }
-  function arr(k) { if (!Array.isArray(DB[k])) DB[k] = []; if (DB[k].some(function (x) { return !x; })) DB[k] = DB[k].filter(Boolean); return DB[k]; }
+  function arr(k) { if (!Array.isArray(DB[k])) DB[k] = (DB[k] && typeof DB[k] === 'object' ? Object.keys(DB[k]).map(function (q) { return DB[k][q]; }).filter(Boolean) : []); /* 9.99.76: convert, never wipe */ if (DB[k].some(function (x) { return !x; })) DB[k] = DB[k].filter(Boolean); return DB[k]; }
   function nid() { return typeof uid === 'function' ? uid() : 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
   function me() { return (window.CU && CU.name) || ''; }
   function save(cols, what) { try { saveDB(); } catch (e) {} try { TWSync.syncNow(cols || []); } catch (e) {} if (what) try { audit(what, 'var(--accent)'); } catch (e) {} }

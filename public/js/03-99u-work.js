@@ -16,7 +16,7 @@
   function td() { try { return today(); } catch (e) { return new Date().toISOString().slice(0, 10); } }
   function fd(d) { try { return d ? fmtDate(String(d).slice(0, 10)) : '—'; } catch (e) { return d || '—'; } }
   function L(k) { return (window.DB && DB[k] || []).filter(Boolean); }
-  function arr(k) { if (!Array.isArray(DB[k])) DB[k] = []; return DB[k]; }
+  function arr(k) { if (!Array.isArray(DB[k])) DB[k] = (DB[k] && typeof DB[k] === 'object' ? Object.keys(DB[k]).map(function (q) { return DB[k][q]; }).filter(Boolean) : []); /* 9.99.76: convert, never wipe */ return DB[k]; }
   function U() { return typeof uid === 'function' ? uid() : '_' + Math.random().toString(36).slice(2, 9); }
   function boss() { return !!(window.CU && /master|admin/i.test(CU.role || '')); }
   function me() { return (window.CU && CU.name) || ''; }

@@ -39,7 +39,7 @@
   function dd(a, b) { return Math.round((new Date(b + 'T00:00:00') - new Date(a + 'T00:00:00')) / 864e5); }
   function vs() { return (DB.vessels || []).filter(function (v) { return v && v.id && v.name; }); }
   function vn(id) { var v = vs().filter(function (x) { return x.id === id; })[0]; return v ? v.name : (id || '—'); }
-  function arr(k) { if (!Array.isArray(DB[k])) DB[k] = []; return DB[k]; }
+  function arr(k) { if (!Array.isArray(DB[k])) DB[k] = (DB[k] && typeof DB[k] === 'object' ? Object.keys(DB[k]).map(function (q) { return DB[k][q]; }).filter(Boolean) : []); /* 9.99.76: convert, never wipe */ return DB[k]; }
   function L(k) { return (window.DB && DB[k] || []).filter(Boolean); }
   function obj(k) { if (!DB[k] || typeof DB[k] !== 'object' || Array.isArray(DB[k])) DB[k] = {}; return DB[k]; }
   function nid() { try { return uid(); } catch (e) { return '_' + Math.random().toString(36).slice(2, 9); } }

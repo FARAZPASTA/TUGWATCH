@@ -25,7 +25,7 @@
   function vn(id) { try { return vname(id); } catch (e) { return id; } }
   function vs() { return (DB.vessels || []).filter(Boolean); }
   function num(v) { var n = parseFloat(String(v == null ? '' : v).replace(/,/g, '')); return isNaN(n) ? 0 : n; }
-  function arr(k) { if (!Array.isArray(DB[k])) DB[k] = []; if (DB[k].some(function (x) { return !x; })) DB[k] = DB[k].filter(Boolean); return DB[k]; }
+  function arr(k) { if (!Array.isArray(DB[k])) DB[k] = (DB[k] && typeof DB[k] === 'object' ? Object.keys(DB[k]).map(function (q) { return DB[k][q]; }).filter(Boolean) : []); /* 9.99.76: convert, never wipe */ if (DB[k].some(function (x) { return !x; })) DB[k] = DB[k].filter(Boolean); return DB[k]; }
   function nid() { return typeof uid === 'function' ? uid() : 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
   function me() { return (window.CU && CU.name) || ''; }
   function boss() { return !!(window.CU && /master|admin/i.test(CU.role || '')); }

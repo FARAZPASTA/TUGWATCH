@@ -17,7 +17,7 @@
   var PG = 'raw-scrap';
   function $i(id) { return document.getElementById(id); }
   function E(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
-  function arr(k) { if (!Array.isArray(DB[k])) DB[k] = []; return DB[k]; }
+  function arr(k) { if (!Array.isArray(DB[k])) DB[k] = (DB[k] && typeof DB[k] === 'object' ? Object.keys(DB[k]).map(function (q) { return DB[k][q]; }).filter(Boolean) : []); /* 9.99.76: convert, never wipe */ return DB[k]; }
   function L(k) { return (window.DB && DB[k] || []).filter(Boolean); }
   function U() { return typeof uid === 'function' ? uid() : '_' + Math.random().toString(36).slice(2, 9); }
   function td() { try { return today(); } catch (e) { return new Date().toISOString().slice(0, 10); } }

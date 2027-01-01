@@ -17,7 +17,7 @@
   function me() { return String((window.CU && (CU.username || CU.name)) || '').toUpperCase(); }
   function myName() { return (window.CU && CU.name) || me(); }
   function boss() { return !!(window.CU && (CU.role === 'master' || CU.role === 'admin')); }
-  function list() { if (!Array.isArray(DB.corrections)) DB.corrections = []; return DB.corrections; }
+  function list() { if (!Array.isArray(DB.corrections)) DB.corrections = (DB.corrections && typeof DB.corrections === 'object' ? Object.keys(DB.corrections).map(function (q) { return DB.corrections[q]; }).filter(Boolean) : []); return DB.corrections; }
   function uidX() { return typeof uid === 'function' ? uid() : '_' + Math.random().toString(36).slice(2, 9); }
   function people() {
     var L = (DB.accounts || []).filter(function (a) { return a && a.username; }).map(function (a) { return { u: String(a.username).toUpperCase(), name: a.name || a.username, role: a.role }; });

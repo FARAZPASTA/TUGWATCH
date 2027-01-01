@@ -21,7 +21,7 @@
   function me() { return window.CU ? String(CU.username || CU.name || '').toUpperCase() : ''; }
   function myName() { return (window.CU && CU.name) || me(); }
   function cfg() { DB.masterConfig = DB.masterConfig || {}; return DB.masterConfig; }
-  function arr(k) { if (!Array.isArray(DB[k])) DB[k] = []; return DB[k]; }
+  function arr(k) { if (!Array.isArray(DB[k])) DB[k] = (DB[k] && typeof DB[k] === 'object' ? Object.keys(DB[k]).map(function (q) { return DB[k][q]; }).filter(Boolean) : []); /* 9.99.76: convert, never wipe */ return DB[k]; }
   function save(cols, what) { try { saveDB(); } catch (e) {} try { TWSync.syncNow(cols || []); } catch (e) {} if (what) try { audit(what, 'var(--warn)'); } catch (e) {} }
   function clean(u) { return u ? String(u).split('#')[0] : ''; }
   function hash(s) { s = clean(s); var h = 5381, n = s.length, step = Math.max(1, Math.floor(n / 4000)); for (var i = 0; i < n; i += step) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return 'h' + (h >>> 0).toString(36) + n.toString(36); }

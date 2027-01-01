@@ -178,7 +178,7 @@
 
   /* ═════════ P0.4 Agents & clients ═════════ */
   var TYPES = [['agent', '🧑‍💼 Agent'], ['charterer', '🤝 Charterer'], ['ship', '🚢 Client ship'], ['client', '🏢 Client']];
-  function CL() { if (!Array.isArray(DB.clients)) DB.clients = []; return DB.clients.filter(Boolean); }
+  function CL() { if (!Array.isArray(DB.clients)) DB.clients = (DB.clients && typeof DB.clients === 'object' ? Object.keys(DB.clients).map(function (q) { return DB.clients[q]; }).filter(Boolean) : []); return DB.clients.filter(Boolean); }
   function harvest() {
     var seen = {};
     var add = function (name, type, src) { if (!name || typeof name !== 'string') return; var n = NN(name); if (n.length < 2 || /^(NA|NIL|NONE|SELF|OWN|SAME)$/.test(n)) return; var k = type + '|' + n; (seen[k] = seen[k] || { name: name.trim().toUpperCase(), type: type, n: 0, src: {} }).n++; seen[k].src[src] = 1; };
@@ -215,7 +215,7 @@
     document.body.appendChild(m); window.__twClG = G;
   };
   window.twClientsAddGroups = function () {
-    var G = window.__twClG || [], n = 0; if (!Array.isArray(DB.clients)) DB.clients = [];
+    var G = window.__twClG || [], n = 0; if (!Array.isArray(DB.clients)) DB.clients = (DB.clients && typeof DB.clients === 'object' ? Object.keys(DB.clients).map(function (q) { return DB.clients[q]; }).filter(Boolean) : []);
     [].forEach.call(document.querySelectorAll('#tw-cl [data-g]'), function (c) {
       if (!c.checked) return; var i = +c.getAttribute('data-g'), g = G[i]; if (!g) return;
       var name = String((document.querySelector('#tw-cl [data-gn="' + i + '"]') || {}).value || '').trim().toUpperCase(), type = (document.querySelector('#tw-cl [data-gt="' + i + '"]') || {}).value || g.type; if (!name) return;
@@ -226,7 +226,7 @@
     });
     push(['clients']); au('👥 ' + n + ' names added to Agents & clients'); toast('👥 ' + n + ' added', 'var(--ok)'); twClients('list');
   };
-  window.twClientAdd = function () { var n = String(($i('cl-new') || {}).value || '').trim().toUpperCase(), t = ($i('cl-newt') || {}).value; if (!n) return; if (known(n, t)) return uiAlert(n + ' is already in the list.'); if (!Array.isArray(DB.clients)) DB.clients = []; DB.clients.push({ id: nid(), name: n, type: t, phone: String(($i('cl-newp') || {}).value || '').trim(), aliases: [], at: Date.now(), by: (window.CU && CU.name) || '' }); push(['clients']); twClients('list'); };
+  window.twClientAdd = function () { var n = String(($i('cl-new') || {}).value || '').trim().toUpperCase(), t = ($i('cl-newt') || {}).value; if (!n) return; if (known(n, t)) return uiAlert(n + ' is already in the list.'); if (!Array.isArray(DB.clients)) DB.clients = (DB.clients && typeof DB.clients === 'object' ? Object.keys(DB.clients).map(function (q) { return DB.clients[q]; }).filter(Boolean) : []); DB.clients.push({ id: nid(), name: n, type: t, phone: String(($i('cl-newp') || {}).value || '').trim(), aliases: [], at: Date.now(), by: (window.CU && CU.name) || '' }); push(['clients']); twClients('list'); };
   window.twClientEdit = function (id) {
     var c = CL().filter(function (x) { return x.id === id; })[0]; if (!c) return;
     var nm = prompt('Name (empty = remove from the list):', c.name); if (nm === null) return; nm = nm.trim().toUpperCase();

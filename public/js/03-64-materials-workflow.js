@@ -22,8 +22,8 @@
   function boss() { return !!(window.CU && (CU.role === 'master' || CU.role === 'admin')); }
   function can(page, k) { if (boss()) return true; var r = typeof twAccRights === 'function' ? twAccRights(page) : null; return !!(r && r[k]); }
   function canProvide() { return can('mat-provided', 'a') || can('mat-request', 'e'); }
-  function mats() { if (!Array.isArray(DB.materials)) DB.materials = []; return DB.materials; }
-  function reqs() { if (!Array.isArray(DB.requests)) DB.requests = []; return DB.requests; }
+  function mats() { if (!Array.isArray(DB.materials)) DB.materials = (DB.materials && typeof DB.materials === 'object' ? Object.keys(DB.materials).map(function (q) { return DB.materials[q]; }).filter(Boolean) : []); return DB.materials; }
+  function reqs() { if (!Array.isArray(DB.requests)) DB.requests = (DB.requests && typeof DB.requests === 'object' ? Object.keys(DB.requests).map(function (q) { return DB.requests[q]; }).filter(Boolean) : []); return DB.requests; }
   function overlay(id, w, html) {
     var o = $i(id); if (o) o.remove();
     o = document.createElement('div'); o.id = id; o.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;z-index:9500;padding:12px';

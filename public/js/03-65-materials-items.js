@@ -20,7 +20,7 @@
   function todayS() { try { return today(); } catch (e) { return new Date().toISOString().slice(0, 10); } }
   function boss() { return !!(window.CU && (CU.role === 'master' || CU.role === 'admin')); }
   function can(page, k) { if (boss()) return true; var r = typeof twAccRights === 'function' ? twAccRights(page) : null; return !!(r && r[k]); }
-  function mats() { if (!Array.isArray(DB.materials)) DB.materials = []; return DB.materials; }
+  function mats() { if (!Array.isArray(DB.materials)) DB.materials = (DB.materials && typeof DB.materials === 'object' ? Object.keys(DB.materials).map(function (q) { return DB.materials[q]; }).filter(Boolean) : []); return DB.materials; }
   var UNITS0 = ['Nos', 'Pcs', 'Ltrs', 'Kgs', 'Mtrs', 'Sets', 'Pairs', 'Boxes', 'Rolls', 'Drums', 'Cans', 'Packets', 'Bags', 'Bottles'];
   var CATS0 = ['Filters', 'Lube oil & grease', 'Engine spares', 'Deck stores', 'Cleaning', 'Safety', 'Electrical', 'Paint', 'Ropes & mooring', 'Ration / provisions', 'Stationery', 'Tools', 'Other'];
   function L() { var c = DB.matLists && typeof DB.matLists === 'object' ? DB.matLists : {}; return { units: (Array.isArray(c.units) && c.units.length ? c.units : UNITS0).filter(Boolean), cats: (Array.isArray(c.cats) && c.cats.length ? c.cats : CATS0).filter(Boolean) }; }

@@ -169,7 +169,7 @@
 
   /* ═════════════ 22 · lube oil ═════════════ */
   var LPG = 'lube-oil';
-  function lube() { if (!Array.isArray(DB.lubeOil)) DB.lubeOil = []; if (DB.lubeOil.some(function (x) { return !x; })) DB.lubeOil = DB.lubeOil.filter(Boolean); return DB.lubeOil; }
+  function lube() { if (!Array.isArray(DB.lubeOil)) DB.lubeOil = (DB.lubeOil && typeof DB.lubeOil === 'object' ? Object.keys(DB.lubeOil).map(function (q) { return DB.lubeOil[q]; }).filter(Boolean) : []); if (DB.lubeOil.some(function (x) { return !x; })) DB.lubeOil = DB.lubeOil.filter(Boolean); return DB.lubeOil; }
   var ENG = ['M/E Port', 'M/E Stbd', 'D.G 1', 'D.G 2', 'Gearbox Port', 'Gearbox Stbd', 'Other'];
   function runHrs(vid, eng, from, to) {
     var me = /^M\/E|Gearbox/.test(eng), tot = 0;

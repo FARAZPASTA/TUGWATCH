@@ -22,7 +22,7 @@
   function boss() { return !!(window.CU && /master|admin/i.test(CU.role || '')); }
   function save(cols, what) { try { saveDB(); } catch (e) {} try { TWSync.syncNow(cols || []); } catch (e) {} if (what) try { audit(what, 'var(--accent)'); } catch (e) {} }
   function days(d) { if (!d) return null; var x = Date.parse(String(d).slice(0, 10) + 'T00:00:00Z'), t = Date.parse(td() + 'T00:00:00Z'); return isNaN(x) ? null : Math.round((x - t) / 864e5); }
-  function arr(k) { if (!Array.isArray(DB[k])) DB[k] = []; return DB[k]; }
+  function arr(k) { if (!Array.isArray(DB[k])) DB[k] = (DB[k] && typeof DB[k] === 'object' ? Object.keys(DB[k]).map(function (q) { return DB[k][q]; }).filter(Boolean) : []); /* 9.99.76: convert, never wipe */ return DB[k]; }
   function live(k) { return (DB[k] || []).filter(Boolean); }
   function up(s) { return String(s || '').toUpperCase().replace(/\s+/g, ' ').trim(); }
 

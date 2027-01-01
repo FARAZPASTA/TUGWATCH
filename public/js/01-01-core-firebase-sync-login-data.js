@@ -1296,6 +1296,21 @@ var TWSync = (function () {
    'loginHistory signOnLog disabledAdmins adminRequests companies recentDeletions securityLog fuelTransfers ' +
    'deletionRequests alertLog').split(' ').forEach(function (k) { KNOWN_ARRAYS[k] = 1; });
 
+  /* 9.99.76: 49 record lists were missing here (scrap, raw material, trip register, off hire, port calls, PMS…). When the cloud
+     sent one back as numbered entries (after a delete in the middle), a fresh device took it for a settings object — the
+     page then started an empty list, and the next save deleted the old entries for everyone. */
+  ('accessRequests alertAcks clients crewAttendance crewLists customCycleTemplates dailyReports dsAuthorities dupBackup engBreakdowns engModels engParts fenderMoves fenders filterChecks jobs lubeOil matLocations mobilisations ndcRecords offHire officeDocs ownDrivers pmsLog pmsTasks portCalls portClearances ports printedDocs problemReports pwCats rationItems rationOrders rawMat rhManualEntries routeBook safetyItems savedPasswords scrap sigGrants sigRequests sigUseLog signatures staffExpenses stamps towCalcs towClients tripRegister vendorBanks').split(' ').forEach(function (k) { KNOWN_ARRAYS[k] = 1; });
+  /* numbered keys only (0, 1, 5 …) each holding a record = a list, whatever its name */
+  function looksArr(v) { if (!v || typeof v !== 'object' || Array.isArray(v)) return false; var ks = Object.keys(v); if (!ks.length) return false; for (var i = 0; i < ks.length; i++) { if (!/^\d+$/.test(ks[i]) || !v[ks[i]] || typeof v[ks[i]] !== 'object') return false; } return true; }
+  /* a device that already stored a list in the wrong shape: turn it back into a list and merge it again (merging only adds) */
+  function repairShape(col) {
+    if (!shadow[col] || shadow[col].t !== 'o') return false;
+    if (!(KNOWN_ARRAYS[col] || looksArr(DB[col]))) return false;
+    try { DB[col] = toArr(DB[col]); } catch (e) { DB[col] = []; }
+    delete shadow[col]; try { if (typeof BASE !== 'undefined') { delete BASE[col]; delete BASEH[col]; } } catch (e) {}
+    console.warn('TugWatch: ' + col + ' was stored in the wrong shape on this device — repaired, will merge with the cloud');
+    return true;
+  }
   var shadow = {};            // col -> { t:'a'|'o'|'v', h: {key:hash} | hash }
   var shadowLoaded = false;
   var tombs = {};             // col -> { encKey: ts }
@@ -1400,8 +1415,9 @@ var TWSync = (function () {
     return idx;
   }
   function kindFor(col, localVal, cloudVal) {
+    if (shadow[col] && shadow[col].t === 'o' && (KNOWN_ARRAYS[col] || looksArr(cloudVal))) { repairShape(col); localVal = DB[col]; }
     if (shadow[col] && shadow[col].t) return shadow[col].t;
-    if (Array.isArray(localVal) || KNOWN_ARRAYS[col] || Array.isArray(cloudVal)) return 'a';
+    if (Array.isArray(localVal) || KNOWN_ARRAYS[col] || Array.isArray(cloudVal) || looksArr(cloudVal) || looksArr(localVal)) return 'a';
     var probe = (localVal !== undefined && localVal !== null) ? localVal : cloudVal;
     if (probe !== null && typeof probe === 'object') return 'o';
     return 'v';
@@ -1617,6 +1633,7 @@ var TWSync = (function () {
     try { var raw = localStorage.getItem(SHADOW_KEY); if (raw) best = JSON.parse(raw); } catch (e) {}
     function done(p) {
       if (p && p.s && typeof p.s === 'object') shadow = p.s;
+      try { Object.keys(shadow).forEach(function (c) { if (KNOWN_ARRAYS[c] && shadow[c] && shadow[c].t === 'o') repairShape(c); }); } catch (e) {}
       shadowLoaded = true;
       var q = queuedIncoming; queuedIncoming = {};
       Object.keys(q).forEach(function (c) { applyIncoming(c, q[c].v); });

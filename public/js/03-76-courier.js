@@ -16,7 +16,7 @@
   function todayS() { try { return today(); } catch (e) { return new Date().toISOString().slice(0, 10); } }
   function boss() { return !!(window.CU && (CU.role === 'master' || CU.role === 'admin')); }
   function rights() { if (boss()) return { v: 1, a: 1, e: 1, d: 1, u: 1, f: 1 }; return (typeof twAccRights === 'function' && twAccRights(PAGE)) || {}; }
-  function list() { if (!Array.isArray(DB.courierLog)) DB.courierLog = []; return DB.courierLog; }
+  function list() { if (!Array.isArray(DB.courierLog)) DB.courierLog = (DB.courierLog && typeof DB.courierLog === 'object' ? Object.keys(DB.courierLog).map(function (q) { return DB.courierLog[q]; }).filter(Boolean) : []); return DB.courierLog; }
   function mineOnly(L, R) { if (R.v) return L; var u = String((window.CU && CU.username) || '').toUpperCase(), n = (window.CU && CU.name) || ''; return L.filter(function (c) { return c && (c.byU === u || (n && c.by === n)); }); }
   function uidX() { return typeof uid === 'function' ? uid() : '_' + Math.random().toString(36).slice(2, 9); }
   var L0 = { couriers: ['DTDC', 'Blue Dart', 'Professional Couriers', 'India Post (Speed Post)', 'Delhivery', 'Trackon', 'By hand', 'Other'],

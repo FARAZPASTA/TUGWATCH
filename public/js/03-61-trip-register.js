@@ -38,7 +38,7 @@
     var acc = typeof twAccOf === 'function' ? twAccOf() : null;
     return !!(rights().f && !(acc && acc.sens && acc.sens.export === false));
   }
-  function list() { if (!Array.isArray(DB.tripRegister)) DB.tripRegister = []; return DB.tripRegister; }
+  function list() { if (!Array.isArray(DB.tripRegister)) DB.tripRegister = (DB.tripRegister && typeof DB.tripRegister === 'object' ? Object.keys(DB.tripRegister).map(function (q) { return DB.tripRegister[q]; }).filter(Boolean) : []); return DB.tripRegister; }
   function lists() {
     var c = DB.tripLists && typeof DB.tripLists === 'object' ? DB.tripLists : {};
     return { locations: (Array.isArray(c.locations) && c.locations.length ? c.locations : ['Inner Anchorage', 'Outer Anchorage']).filter(Boolean),

@@ -23,7 +23,7 @@
   function fd(d) { try { return fmtDate(d); } catch (e) { return d; } }
   function addD(d, k) { return new Date(new Date(d + 'T00:00:00').getTime() + k * 864e5).toISOString().slice(0, 10); }
   function vn(id) { var v = (DB.vessels || []).filter(function (x) { return x && x.id === id; })[0]; return v ? v.name : id; }
-  function reg() { if (!Array.isArray(DB.tripRegister)) DB.tripRegister = []; return DB.tripRegister; }
+  function reg() { if (!Array.isArray(DB.tripRegister)) DB.tripRegister = (DB.tripRegister && typeof DB.tripRegister === 'object' ? Object.keys(DB.tripRegister).map(function (q) { return DB.tripRegister[q]; }).filter(Boolean) : []); return DB.tripRegister; }
   function nm(s) { return String(s || '').toUpperCase().replace(/\b(M\.?\s?V|M\.?\s?T|MV|MT|M\/V|M\/T|SS|TUG|DV)\b\.?/g, ' ').replace(/[^A-Z0-9]+/g, ' ').trim(); }
   function same(a, b) { a = nm(a); b = nm(b); if (!a || !b) return false; if (a === b) return true; var s = a.length < b.length ? a : b, l = s === a ? b : a; return s.length >= 4 && (' ' + l + ' ').indexOf(' ' + s + ' ') >= 0; }
   function names(t) { return [t.ship1, t.ship2, t.ship].filter(Boolean); }
@@ -216,9 +216,9 @@
   window.twTripFendLink = function (sid) { var s = reg().filter(function (x) { return x && x.id === sid; })[0]; if (!s) return; setv('tr-vid', s.vid); if (!($i('tr-agent') || {}).value) setv('tr-agent', s.agent); if (!($i('tr-ship') || {}).value) setv('tr-ship', s.ship2 || s.ship1); setv('tr-loc', s.location); };
 
   /* ═════════ T7 fender register ═════════ */
-  function fenders() { if (!Array.isArray(DB.fenders)) DB.fenders = []; return DB.fenders.filter(Boolean); }
+  function fenders() { if (!Array.isArray(DB.fenders)) DB.fenders = (DB.fenders && typeof DB.fenders === 'object' ? Object.keys(DB.fenders).map(function (q) { return DB.fenders[q]; }).filter(Boolean) : []); return DB.fenders.filter(Boolean); }
   function fendDays() { return +(((DB.masterConfig || {}).fendDays) || 7); }
-  function fmove(f, what, t) { if (!Array.isArray(DB.fenderMoves)) DB.fenderMoves = []; DB.fenderMoves.push({ id: '_' + Math.random().toString(36).slice(2, 9), fid: f.id, no: f.no, what: what, ship: f.ship || '', date: (t && t.date) || td(), tripId: t ? t.id : '', by: (window.CU && CU.name) || '', at: Date.now() }); }
+  function fmove(f, what, t) { if (!Array.isArray(DB.fenderMoves)) DB.fenderMoves = (DB.fenderMoves && typeof DB.fenderMoves === 'object' ? Object.keys(DB.fenderMoves).map(function (q) { return DB.fenderMoves[q]; }).filter(Boolean) : []); DB.fenderMoves.push({ id: '_' + Math.random().toString(36).slice(2, 9), fid: f.id, no: f.no, what: what, ship: f.ship || '', date: (t && t.date) || td(), tripId: t ? t.id : '', by: (window.CU && CU.name) || '', at: Date.now() }); }
   var FST = { store: ['#16a34a', 'In store'], out: ['#2563eb', 'Out'], damaged: ['#ea580c', 'Damaged'], lost: ['#dc2626', 'Lost'], repair: ['#a16207', 'Under repair'] };
   window.twFenders = function () {
     var F = fenders().sort(function (a, b) { return String(a.no).localeCompare(String(b.no), undefined, { numeric: true }); }), o = $i('tw-fen'); if (o) o.remove();

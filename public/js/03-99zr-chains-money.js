@@ -16,7 +16,7 @@
   function $i(id) { return document.getElementById(id); }
   function E(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
   function L(k) { return (window.DB && Array.isArray(DB[k]) ? DB[k] : []).filter(Boolean); }
-  function arr(k) { if (!Array.isArray(DB[k])) DB[k] = []; return DB[k]; }
+  function arr(k) { if (!Array.isArray(DB[k])) DB[k] = (DB[k] && typeof DB[k] === 'object' ? Object.keys(DB[k]).map(function (q) { return DB[k][q]; }).filter(Boolean) : []); /* 9.99.76: convert, never wipe */ return DB[k]; }
   function td() { try { return today(); } catch (e) { return new Date().toISOString().slice(0, 10); } }
   function fd(d) { try { return fmtDate(String(d).slice(0, 10)); } catch (e) { return d; } }
   function vn(id) { try { return vname(id) || id; } catch (e) { return id; } }
@@ -229,6 +229,7 @@
 
   /* ═════════ 📰 what changed ═════════ */
   var NEWS = {
+    '9.99.76': ['🛟 Fixed: entries disappearing from Raw material & scrap — and 48 other lists (Trip register, Off hire, Port calls, Port clearance, Daily reports, PMS, crew attendance, fenders, ration orders…). After a delete, the cloud sent some lists back in another shape; a fresh phone or browser mistook them for settings, and the next save wiped the old entries for everyone. Every list is now recognised, devices that stored a list in the wrong shape repair themselves, and pages never empty a list again.', '🔎 To get lost entries back: Master controls › 🔎 Data check › check against the restore points › put back the missing ones (only missing records are added).'],
     '9.99.75': ['⌨️ On a Mac, ⌘A selects the text again and ⌃A goes to the start of the line — they no longer save the form (⌘+Enter saves). On Windows, Ctrl+A still saves, Tally-style.', '🧹 No more unrelated suggestions from the browser (e.g. crew names in “Trade name”) — TugWatch’s own suggestions stay; saved logins still fill on the sign-in page.'],
     '9.99.74': ['🧭 Safari: clicking a suggestion now fills the box (Safari’s own suggestion list often ignored the click) — ↑ ↓ and Enter work too.', '⇥ Safari: Tab now moves through every field of a form — dropdowns and buttons included — reaches Save, and stays inside the form instead of jumping out. Shift+Tab goes back.'],
     '9.99.73': ['🐞 Crash reports are switched on — errors on any phone or PC go to TugWatch’s Sentry (EU) with the exact place in the code; no names, records or typed text. (Master can type  off  in 🐞 Crash reports to stop them.)', '👁️ The 🐞 Crash reports button and the backup line in ⏱ Speed check are readable again.'],

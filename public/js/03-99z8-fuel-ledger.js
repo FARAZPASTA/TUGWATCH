@@ -242,7 +242,7 @@
       var P = J.filter(function (j) { return j.st && j.sp; }).map(function (j) { return { s: j.st, e: j.sp, note: j.kind + ' ' + j.ships.join(' / ') }; }); t.me = t.me || {}; if (P.length && !(t.me.periods || []).length) { t.me.periods = P; t.me.st = P[0].s; t.me.sp = P[P.length - 1].e; }
     }
     if (!(window.twAutoTrips && twAutoTrips())) return 0;   /* the Trip Register is filled by hand */
-    if (!Array.isArray(DB.tripRegister)) DB.tripRegister = [];
+    if (!Array.isArray(DB.tripRegister)) DB.tripRegister = (DB.tripRegister && typeof DB.tripRegister === 'object' ? Object.keys(DB.tripRegister).map(function (q) { return DB.tripRegister[q]; }).filter(Boolean) : []);
     var nm = function (s) { return String(s || '').toUpperCase().replace(/\b(M\.?\s?V|M\.?\s?T|MV|MT|DV|TUG)\b\.?/g, ' ').replace(/[^A-Z0-9]+/g, ' ').trim(); }, same = function (a, b) { a = nm(a); b = nm(b); return !!a && !!b && (a === b || (' ' + a + ' ').indexOf(' ' + b + ' ') >= 0 || (' ' + b + ' ').indexOf(' ' + a + ' ') >= 0); };
     var made = 0;
     J.forEach(function (j) {

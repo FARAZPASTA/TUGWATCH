@@ -27,7 +27,7 @@
   function num(x) { var v = parseFloat(x); return isNaN(v) ? 0 : v; }
   function boss() { return !!(window.CU && (CU.role === 'master' || CU.role === 'admin')); }
   function R() { if (boss()) return { v: 1, a: 1, e: 1, d: 1, u: 1, f: 1 }; return (typeof twAccRights === 'function' && twAccRights(PAGE)) || {}; }
-  function arr(k) { if (!Array.isArray(DB[k])) DB[k] = []; return DB[k]; }
+  function arr(k) { if (!Array.isArray(DB[k])) DB[k] = (DB[k] && typeof DB[k] === 'object' ? Object.keys(DB[k]).map(function (q) { return DB[k][q]; }).filter(Boolean) : []); /* 9.99.76: convert, never wipe */ return DB[k]; }
   function models() { return arr('engModels').filter(Boolean); }
   function parts() { return arr('engParts').filter(Boolean); }
   function bds() { return arr('engBreakdowns').filter(Boolean); }
