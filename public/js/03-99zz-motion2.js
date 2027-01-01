@@ -153,6 +153,12 @@
   document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest(TABSEL)) { raf(glide); setTimeout(glide, 120); setTimeout(glide, 400); } }, true);
   try { TWUI.ensure('tab-glide', glide); } catch (e) { setInterval(glide, 1500); }
   window.addEventListener('resize', function () { setTimeout(glide, 150); });
+  /* 9.99.80: a slow page redraw could leave the line half-way between two tabs — re-check whenever tabs change */
+  (function () { var due = 0; function soon() { if (due) return; due = setTimeout(function () { due = 0; try { glide(); } catch (e) {} }, 60); }
+    try { new MutationObserver(function (ms) { for (var i = 0; i < ms.length; i++) { var t = ms[i].target; if (t.nodeType === 1 && (ms[i].type === 'childList' ? !(t.classList && t.classList.contains('tw-uline')) && t.querySelector && t.querySelector(TABSEL + ',button.on,button.active') : t.matches && t.matches(TABSEL + ',button'))) { soon(); return; } } }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'aria-selected'] }); } catch (e) {}
+    document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('button')) { setTimeout(glide, 900); setTimeout(glide, 2000); } }, true);
+    window.addEventListener('load', function () { setTimeout(glide, 500); });
+    try { document.fonts && document.fonts.ready.then(function () { glide(); }); } catch (e) {} })();
 
   /* 7 ⚓ pull to refresh: already in 03-99zb (A6); 9.99.30 gives it the spinning anchor */
 
