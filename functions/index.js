@@ -518,6 +518,49 @@ exports.chatMediaCleanup = onSchedule({ region: 'asia-south1', schedule: '15 3 *
   try { await cleanChatMedia(false); } catch (e) { await admin.database().ref('tugwatch_meta/chatMedia').update({ error: String(e.message || e), at: Date.now() }); throw e; }
 });
 exports._cleanChat = cleanChatMedia;
+/* findLost (9.99.78) — Master only. Looks through every cloud restore point and the last 30 nightly backups and
+   returns the entries of the chosen lists that are not in TugWatch now. Reads only; changes nothing. */
+exports.findLost = onCall(BIG, async (req) => {
+  if (!req.auth) throw new HttpsError('unauthenticated', 'Please sign in again.');
+  const r = (await admin.database().ref('tugwatch_roles/' + req.auth.uid).once('value')).val();
+  if (!r || r.role !== 'master') throw new HttpsError('permission-denied', 'Master only.');
+  const db = admin.database(), zlib = require('zlib');
+  const toList = (v) => (Array.isArray(v) ? v : v && typeof v === 'object' ? Object.keys(v).map((k) => v[k]) : []).filter((x) => x && typeof x === 'object');
+  const want = arr((req.data || {}).cols).map(String).filter((c) => /^[A-Za-z0-9_]{1,40}$/.test(c)).slice(0, 60);
+  if (!want.length) throw new HttpsError('invalid-argument', 'Choose a list.');
+  const live = await withAdminLists(db, (await db.ref('tugwatch').once('value')).val() || {});
+  const have = {}, found = {}, sources = [];
+  want.forEach((c) => { have[c] = {}; found[c] = {}; toList(live[c]).forEach((x) => { if (x.id != null) have[c][x.id] = 1; }); });
+  const bin = {}; toList(live.recentDeletions).forEach((t) => { if (t && t.item && t.item.id != null) bin[t.col + '|' + t.item.id] = t.deletedBy || t.by || 'someone'; });
+  const take = (data, label, at) => {
+    want.forEach((c) => {
+      toList((data || {})[c]).forEach((x) => {
+        if (x.id == null || have[c][x.id]) return;
+        const f = found[c][x.id];
+        if (!f) found[c][x.id] = { rec: x, first: label, last: label, lastAt: at, n: 1, binBy: bin[c + '|' + x.id] || '' };
+        else { f.n++; if (at > f.lastAt) { f.rec = x; f.last = label; f.lastAt = at; } }
+      });
+    });
+  };
+  /* 1) restore points in the database */
+  const H = (await db.ref('tugwatch_backups_meta/history').once('value')).val() || {};
+  for (const k of Object.keys(H).sort().reverse().slice(0, 40)) {
+    try { const d = (await db.ref('tugwatch_backups/' + k + '/data').once('value')).val(); if (d) { take(d, 'Restore point ' + (H[k].formattedTime || k), Date.parse(H[k].timestamp) || +H[k].at || 0); sources.push('rp'); } } catch (e) {}
+  }
+  /* 2) nightly backups in file storage (last 30 days) */
+  const L = ((await db.ref('tugwatch_backups_meta/auto/list').once('value')).val()) || {};
+  const bucket = admin.storage().bucket(JSON.parse(process.env.FIREBASE_CONFIG || '{}').storageBucket || 'tugwatch.firebasestorage.app');
+  for (const day of Object.keys(L).sort().reverse().slice(0, 30)) {
+    try {
+      const [buf] = await bucket.file(L[day].path).download();
+      const pkg = JSON.parse(zlib.gunzipSync(buf).toString('utf8'));
+      take(pkg.data || {}, 'Nightly backup ' + day, +L[day].at || Date.parse(day) || 0); sources.push('nb');
+    } catch (e) {}
+  }
+  const out = {};
+  want.forEach((c) => { out[c] = Object.keys(found[c]).map((id) => found[c][id]).sort((a, b) => b.lastAt - a.lastAt).slice(0, 500); });
+  return { lists: out, restorePoints: sources.filter((s) => s === 'rp').length, nightly: sources.filter((s) => s === 'nb').length };
+});
 exports._build = build; exports._html = html; exports._pack = TWPack; /* used by the local test only */
 
 /* 9.99.52 — WhatsApp alerts: only after WHATSAPP_SETUP.command (creates whatsapp-on.txt and the WA_TOKEN secret) */
