@@ -189,7 +189,7 @@
   /* ── one-time setup from the file that came with the update ── */
   function setupHtml() {
     return '<div class="data-card" style="padding:18px;max-width:720px"><div style="font-size:18px;font-weight:800;margin-bottom:6px">🧾 Set up Ocean Star invoicing</div>'
-      + '<div style="font-size:13.5px;line-height:1.6;margin-bottom:12px">Choose the file <b>OSMS_SETUP.json</b> from the update folder in Downloads (<b>TugWatch_update_9.99.79</b>). It holds your invoice format, the 10 parties, Ocean Star’s details and the 40 invoices from your sales book. It is read once and kept in the Master/Admin-only part of TugWatch.</div>'
+      + '<div style="font-size:13.5px;line-height:1.6;margin-bottom:12px">Choose the file <b>OSMS_SETUP.json</b> from the update folder in Downloads (<b>the newest TugWatch_update folder</b>). It holds your invoice format, the 10 parties, Ocean Star’s details and the 40 invoices from your sales book. It is read once and kept in the Master/Admin-only part of TugWatch.</div>'
       + '<input type="file" id="osms-seed" accept=".json,application/json" class="fi fi-file"><div id="osms-seed-r" style="margin-top:10px"></div></div>';
   }
   document.addEventListener('change', function (e) {
@@ -223,7 +223,7 @@
       + P.map(function (p) { return '<div class="data-card" style="padding:10px 13px;margin-bottom:8px;display:flex;gap:10px;align-items:flex-start"><div style="flex:1;min-width:0"><b>' + E(partyLabel(p)) + '</b><div style="font-size:12.5px;color:var(--t3);margin-top:2px">' + E(p.addr || '') + '</div><div style="font-size:12.5px;margin-top:3px">GSTIN <b>' + E(p.gstin || '—') + '</b> · ' + E(p.state || '') + ' (' + E(p.stateCode || '') + ')' + (p.note ? ' · <span style="color:#b45309">⚠️ ' + E(p.note) + '</span>' : '') + '</div></div><button class="btn btn-ghost btn-sm" onclick="twOsmsParty(\'' + E(p.id) + '\')">✏️ Edit</button></div>'; }).join('');
   }
   var STATES = [['Gujarat', '24'], ['Maharashtra', '27'], ['Rajasthan', '08'], ['Delhi', '07'], ['Karnataka', '29'], ['Tamil Nadu', '33'], ['Kerala', '32'], ['Goa', '30'], ['West Bengal', '19'], ['Andhra Pradesh', '37'], ['Telangana', '36'], ['Odisha', '21'], ['Madhya Pradesh', '23'], ['Uttar Pradesh', '09'], ['Punjab', '03'], ['Haryana', '06'], ['Dadra and Nagar Haveli and Daman and Diu', '26'], ['Outside India', '96']];
-  window.twOsmsParty = function (id) {
+  window.twOsmsParty = function (id, after) {
     var p = id ? parties().filter(function (x) { return x.id === id; })[0] : null, v = p || { state: 'Gujarat', stateCode: '24' };
     box('tw-osp', (p ? '✏️ ' : '➕ ') + 'Party', '<div style="display:grid;grid-template-columns:1fr 1fr;gap:0 12px">'
       + fg('Name *', '<input class="fi" id="op-n" value="' + E(v.name || '') + '">') + fg('Office / branch (optional)', '<input class="fi" id="op-b" value="' + E(v.branch || '') + '">')
@@ -239,7 +239,7 @@
       var st = STATES.filter(function (s) { return s[1] === sc; })[0] || ['Gujarat', '24'];
       var d = p || { id: uid(), co: 'OSMS' }; d.name = n; d.branch = $i('op-b').value.trim(); d.addr = a; d.gstin = g; d.state = st[0]; d.stateCode = st[1]; if (g) delete d.note; d.editedBy = me(); d.editedAt = Date.now();
       if (!p) list('osmsParties').push(d);
-      save(['osmsParties'], (p ? 'Party edited: ' : 'Party added: ') + n); $i('tw-osp').remove(); V.tab = 'par'; twOsmsRender();
+      save(['osmsParties'], (p ? 'Party edited: ' : 'Party added: ') + n); $i('tw-osp').remove(); if (typeof after === 'function') { after(d); try { toast('✅ Party added and picked', 'var(--ok)'); } catch (e) {} return; } V.tab = 'par'; twOsmsRender();
     };
   };
   function fg(l, inner, full) { return '<div class="fg"' + (full ? ' style="grid-column:1/-1"' : '') + '><label class="fl">' + l + '</label>' + inner + '</div>'; }
@@ -258,12 +258,12 @@
   function draw() {
     var P = parties(), t = O.totals(F.lines.filter(function (l) { return +l.amt; }), F.party && F.party.stateCode, '24');
     box('tw-osn', (F.saved ? '✏️ Invoice ' : '🧾 New invoice ') + E(F.no), '<div style="display:grid;grid-template-columns:2fr 1fr 1fr;gap:0 12px">'
-      + fg('Party *', '<select class="fi" id="on-p"><option value="">— choose —</option>' + P.map(function (p) { return '<option value="' + E(p.id) + '"' + (F.partyId === p.id ? ' selected' : '') + '>' + E(partyLabel(p)) + '</option>'; }).join('') + '</select>')
+      + fg('Party *', '<select class="fi" id="on-p"><option value="">— choose —</option>' + P.map(function (p) { return '<option value="' + E(p.id) + '"' + (F.partyId === p.id ? ' selected' : '') + '>' + E(partyLabel(p)) + '</option>'; }).join('') + '<option value="__new">➕ New party…</option></select>')
       + fg('Date *', '<input class="fi" type="date" id="on-d" value="' + E(F.date) + '">') + fg('Invoice no.', '<input class="fi" id="on-no" value="' + E(F.no) + '">')
       + fg('Vessel', '<input class="fi" id="on-v" value="' + E(F.vessel || '') + '" placeholder="M.V. / M.T. …" style="text-transform:uppercase">') + fg('Addressed to', '<select class="fi" id="on-to"><option value="ms">M/s. party</option><option value="master"' + (F.toMaster ? ' selected' : '') + '>To the Master … C/O party</option></select>') + fg('Title', '<select class="fi" id="on-ti"><option' + (F.title !== 'Proforma Invoice' ? ' selected' : '') + '>Tax Invoice</option><option' + (F.title === 'Proforma Invoice' ? ' selected' : '') + '>Proforma Invoice</option></select>')
       + '</div>' + (F.party ? '<div style="font-size:12.5px;color:var(--t3);margin:-4px 0 8px">' + E(F.party.addr || '') + ' · GSTIN ' + E(F.party.gstin || '—') + ' · ' + E(F.party.state || '') + '</div>' : '')
       + '<div style="display:flex;justify-content:space-between;align-items:center;margin:6px 0"><b>Lines</b> <span style="font-size:12px;color:var(--t3)">up to 5, as in your format</span> <button class="btn btn-outline btn-sm" onclick="twOsmsTrips()">🚤 Add from Trip register</button></div>'
-      + F.lines.map(function (l, i) { return '<div style="display:grid;grid-template-columns:1fr 110px 130px 32px;gap:6px;margin-bottom:6px;align-items:start"><textarea class="fi" rows="2" data-l="' + i + '" data-k="desc" placeholder="Tug Utilized for … on dd-mm-yyyy">' + E(l.desc) + '</textarea><input class="fi" data-l="' + i + '" data-k="qty" value="' + E(l.qty) + '" placeholder="1 Trip"><input class="fi" data-l="' + i + '" data-k="amt" inputmode="decimal" value="' + E(l.amt) + '" placeholder="Amount ₹"><button class="btn btn-ghost btn-sm" title="Remove line" onclick="twOsmsLine(' + i + ')">✕</button></div>'; }).join('')
+      + F.lines.map(function (l, i) { return (i === 0 ? '<div style="display:grid;grid-template-columns:minmax(0,1fr) 110px 140px 32px;gap:6px;font-size:11px;font-weight:700;color:var(--t3);text-transform:uppercase;margin-bottom:3px"><span>Description</span><span>Qty</span><span>Amount ₹</span><span></span></div>' : '') + '<div class="osms-line" style="display:grid;grid-template-columns:minmax(0,1fr) 110px 140px 32px;gap:6px;margin-bottom:6px;align-items:start"><div style="display:flex;gap:4px;align-items:flex-start;min-width:0"><textarea class="fi" rows="2" style="flex:1;min-width:0" data-l="' + i + '" data-k="desc" placeholder="Tug Utilized for … on dd-mm-yyyy">' + E(l.desc) + '</textarea></div><div style="min-width:0"><input class="fi" style="width:100%" data-l="' + i + '" data-k="qty" value="' + E(l.qty) + '" placeholder="1 Trip"></div><div style="min-width:0"><input class="fi" style="width:100%;font-weight:700" data-l="' + i + '" data-k="amt" inputmode="decimal" value="' + E(l.amt) + '" placeholder="Amount ₹"></div><button class="btn btn-ghost btn-sm" title="Remove line" onclick="twOsmsLine(' + i + ')">✕</button></div>'; }).join('')
       + (F.lines.length < 5 ? '<button class="btn btn-ghost btn-sm" onclick="twOsmsLine(-1)">➕ Line</button>' : '')
       + '<div id="on-tot" class="data-card" style="padding:10px 13px;margin-top:10px;font-size:13.5px;display:grid;grid-template-columns:1fr auto;gap:3px 16px">' + totHtml(t) + '</div>'
       + '<label style="display:flex;gap:6px;font-size:12.5px;margin-top:8px"><input type="checkbox" id="on-cl"' + (F.clause !== false ? ' checked' : '') + '> Print the “deemed accepted within 7 days / 15% interest” line</label>',
@@ -273,7 +273,9 @@
       F.date = $i('on-d').value; F.no = $i('on-no').value.trim(); F.vessel = $i('on-v').value.trim().toUpperCase(); F.toMaster = $i('on-to').value === 'master'; F.title = $i('on-ti').value; F.clause = $i('on-cl').checked;
       document.querySelectorAll('#tw-osn [data-l]').forEach(function (el) { var l = F.lines[+el.getAttribute('data-l')]; if (l) l[el.getAttribute('data-k')] = el.getAttribute('data-k') === 'amt' ? el.value.replace(/[^\d.]/g, '') : el.value; });
     };
-    $i('on-p').onchange = function () { sync(); draw(); };
+    $i('on-p').onchange = function () {
+      if (this.value === '__new') { this.value = F.partyId || ''; sync(); twOsmsParty(null, function (d) { F.partyId = d.id; F.party = { name: d.name, branch: d.branch || '', addr: d.addr, gstin: d.gstin, state: d.state, stateCode: d.stateCode }; draw(); }); return; }
+      sync(); draw(); };
     $i('on-d').onchange = function () { var old = F.no; sync(); if (!F.saved && old === F.no) { F.no = nextNo(F.date); } draw(); };
     document.querySelectorAll('#tw-osn [data-k="amt"]').forEach(function (el) { el.oninput = function () { sync(); var b = $i('on-tot'); if (b) b.innerHTML = totHtml(O.totals(F.lines.filter(function (l) { return +l.amt; }), F.party && F.party.stateCode, '24')); }; });
     F.__sync = sync;
