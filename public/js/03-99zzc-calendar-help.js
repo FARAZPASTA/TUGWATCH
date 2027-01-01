@@ -152,9 +152,20 @@
     need('vendor/driver.css').then(function () { return need('vendor/driver.iife.js'); }).then(function () {
       var S = steps(); if (S.length < 2) { if (!auto) toastx('Nothing to show on this page', 'var(--warn)'); return; }
       var d = window.driver.js.driver({ showProgress: true, steps: S, nextBtnText: 'Next →', prevBtnText: '← Back', doneBtnText: 'Got it', progressText: '{{current}} of {{total}}', allowClose: true, overlayOpacity: 0.45 });
-      d.drive();
+      window.__twTourD = d; d.drive();
     }).catch(function () {});
   };
+  /* 9.99.82: a form opening over a tour left every box unclickable (the tour switches clicks off everywhere) —
+     a form that opens now ends the tour, and forms always take clicks */
+  (function () {
+    var st = document.createElement('style'); st.id = 'tw-tour-fix';
+    st.textContent = '.driver-active .overlay.on,.driver-active .overlay.on *,.driver-active .modal-overlay.on,.driver-active .modal-overlay.on *,.driver-active #tw-trip,.driver-active #tw-trip *{pointer-events:auto}';
+    document.head.appendChild(st);
+    function end() { var d = window.__twTourD; try { if (d && d.isActive && d.isActive()) d.destroy(); } catch (e) {} window.__twTourD = null;
+      if (document.body.classList.contains('driver-active')) { document.body.classList.remove('driver-active', 'driver-fade', 'driver-simple'); [].forEach.call(document.querySelectorAll('.driver-popover,.driver-overlay'), function (x) { x.remove(); }); } }
+    setInterval(function () { if (document.body.classList.contains('driver-active') && document.querySelector('.overlay.on .modal, .modal-overlay.on .modal, #tw-trip .modal')) end(); }, 400);
+    window.twTourEnd = end;
+  })();
   try { TWBus.on('page', function (pg) {
     if (!fine() || mc().tours === false || !window.CU) return;
     /* only once per person, on the first page they open — after that it is ❓ in the shortcuts list (press ?) */
