@@ -66,6 +66,20 @@
     return !had && (t.memos || []).length > 0;
   }
 
+  /* 9.99.83: suggestions that fit what is already filled — agents who worked with this tug first (newest first),
+     and the vessels this agent brought first */
+  function U(s) { return String(s || '').trim().toUpperCase(); }
+  function fill(dl, vals) { if (!dl) return; var seen = {}; dl.innerHTML = vals.filter(function (v) { v = U(v); if (!v || seen[v]) return false; seen[v] = 1; return true; }).map(function (v) { return '<option value="' + E(v) + '">'; }).join(''); }
+  function smartLists() {
+    var vid = ($i('tr-vid') || {}).value, ag = U(($i('tr-agent') || {}).value), ag2 = U(($i('tr-agent2') || {}).value);
+    var T = trips().filter(Boolean).slice().sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); });
+    var agents = [], ships = [], other = [];
+    T.forEach(function (t) { if (t.vid === vid) agents.push(t.agent, t.agent2); });
+    T.forEach(function (t) { agents.push(t.agent, t.agent2); });
+    T.forEach(function (t) { var mine = ag && (U(t.agent) === ag || U(t.agent2) === ag || (ag2 && (U(t.agent) === ag2 || U(t.agent2) === ag2))); (mine ? ships : other).push.apply(mine ? ships : other, t.sts ? [t.ship1, t.ship2] : [t.ship]); });
+    fill($i('tr-agents'), agents); fill($i('tr-ships'), ships.concat(other));
+  }
+
   /* quick attach from the row */
   window.twTripMemoAdd = function (id) {
     var t = byId(id); if (!t) return;
@@ -86,6 +100,7 @@
       var w = $i('tw-trip'); if (!w || $i('tr-memo-wrap')) return r;
       var t = id ? byId(id) : null; KEEP = JSON.parse(JSON.stringify((t && t.memos) || []));
       var anchor = $i('tr-fuel'); if (anchor) anchor.insertAdjacentHTML('beforebegin', memoBox()); drawKeep();
+      try { smartLists(); ['tr-vid', 'tr-agent', 'tr-agent2'].forEach(function (k) { var e = $i(k); if (e) { e.addEventListener('change', smartLists); e.addEventListener('blur', smartLists); } }); } catch (e) {}
       return r;
     };
     window.twTripForm.__memo = 1;

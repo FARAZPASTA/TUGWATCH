@@ -335,22 +335,39 @@
   if (SAF) {
     var SG = null, sgBox = null;
     function sgClose() { if (sgBox) sgBox.style.display = 'none'; SG = null; }
-    function sgPlace(inp) { var r = inp.getBoundingClientRect(); sgBox.style.left = Math.max(4, r.left) + 'px'; sgBox.style.top = (r.bottom + 2) + 'px'; sgBox.style.minWidth = Math.max(220, r.width) + 'px'; }
+    /* 9.99.83: sits exactly under the box, same width — the page zoom used to push it off to the side */
+    function sgPlace(inp) {
+      var r = inp.getBoundingClientRect(); sgBox.style.left = Math.max(4, r.left) + 'px'; sgBox.style.top = (r.bottom + 2) + 'px'; sgBox.style.width = Math.max(200, r.width) + 'px'; sgBox.style.minWidth = '';
+      var b = sgBox.getBoundingClientRect(), L = parseFloat(sgBox.style.left), T = parseFloat(sgBox.style.top), k = b.width && sgBox.offsetWidth ? b.width / sgBox.offsetWidth : 1;
+      if (Math.abs(b.left - r.left) > 2 || Math.abs(b.top - (r.bottom + 2)) > 2 || Math.abs(k - 1) > 0.01) {
+        var kx = b.left > 0 && L > 0 ? b.left / L : k, ky = b.top > 0 && T > 0 ? b.top / T : k;
+        sgBox.style.left = Math.max(4, r.left / kx) + 'px'; sgBox.style.top = ((r.bottom + 2) / ky) + 'px'; sgBox.style.width = Math.max(200, r.width) / k + 'px';
+      }
+      var b2 = sgBox.getBoundingClientRect(); if (b2.bottom > innerHeight - 6 && r.top > b2.height + 8) sgBox.style.top = (parseFloat(sgBox.style.top) - (b2.height + r.height + 4) / (k || 1)) + 'px';
+    }
+    /* what you pick is remembered per list, so your usual choices come first */
+    function sgUse() { try { return JSON.parse(localStorage.getItem('tw_sg_use') || '{}'); } catch (e) { return {}; } }
+    function sgScore(V, q, u) {
+      var m = !q ? 1 : V === q ? 6 : V.indexOf(q) === 0 ? 5 : (' ' + V).indexOf(' ' + q) >= 0 ? 4 : V.indexOf(q) >= 0 ? 3 : q.split(/\s+/).every(function (w) { return (' ' + V).indexOf(' ' + w) >= 0; }) ? 2 : q.split(/\s+/).every(function (w) { return V.indexOf(w) >= 0; }) ? 1 : 0;
+      if (!m) return -1; var x = u[V] || 0; return m * 1000 + Math.min(900, (x.n || 0) * 20 + ((x.t || 0) > Date.now() - 30 * 864e5 ? 100 : 0));
+    }
     function sgShow(inp) {
       var dl = $i(inp.getAttribute('data-twl') || ''); if (!dl) return sgClose();
       var q = String(inp.value || '').trim().toUpperCase(), seen = {}, all = [];
       [].forEach.call(dl.options, function (o) { var v = String(o.value || o.text || '').trim(); if (v && !seen[v.toUpperCase()]) { seen[v.toUpperCase()] = 1; all.push({ v: v, l: o.label && o.label !== v ? o.label : '' }); } });
-      var hit = all.filter(function (x) { var V = x.v.toUpperCase(); return !q || V.indexOf(q) >= 0 || q.split(/\s+/).every(function (w) { return V.indexOf(w) >= 0; }); })
-        .sort(function (a, b) { return (b.v.toUpperCase().indexOf(q) === 0) - (a.v.toUpperCase().indexOf(q) === 0); }).slice(0, 10);
+      var U = sgUse()[inp.getAttribute('data-twl')] || {};
+      all.forEach(function (x, i) { x.s = sgScore(x.v.toUpperCase(), q, U) - (x.s >= 0 ? 0 : 0); x.i = i; if (x.s >= 0) x.s += Math.max(0, 60 - i); /* the page can put the most fitting ones first */ });
+      var hit = all.filter(function (x) { return x.s >= 0; }).sort(function (a, b) { return b.s - a.s || a.i - b.i; }).slice(0, q ? 10 : 8);
       if (!hit.length || (hit.length === 1 && hit[0].v.toUpperCase() === q)) return sgClose();
       if (!sgBox) { sgBox = document.createElement('div'); sgBox.id = 'tw-sg'; document.body.appendChild(sgBox); }
-      var keep = SG && SG.inp === inp ? SG.sel : -1; SG = { inp: inp, list: hit, sel: Math.min(keep, hit.length - 1) };
+      var keep = SG && SG.inp === inp && SG.q === q ? SG.sel : (q ? 0 : -1); SG = { inp: inp, list: hit, q: q, sel: Math.min(keep, hit.length - 1) }; /* typed something → the best match is ready for Enter / Tab */
       sgBox.innerHTML = hit.map(function (x, i) { return '<div data-i="' + i + '" class="' + (i === SG.sel ? 'on' : '') + '">' + E(x.v) + (x.l ? '<small>' + E(x.l) + '</small>' : '') + '</div>'; }).join('');
       [].forEach.call(sgBox.children, function (d) { d.onmousedown = function (e) { e.preventDefault(); SG.sel = +d.getAttribute('data-i'); sgPick(); }; });
       sgBox.style.display = 'block'; sgPlace(inp);
     }
     function sgPick() {
       if (!SG || SG.sel < 0) return false; var x = SG.list[SG.sel], inp = SG.inp; sgClose(); if (!x) return false;
+      try { var A = sgUse(), id = inp.getAttribute('data-twl') || '', K = x.v.toUpperCase(); A[id] = A[id] || {}; A[id][K] = { n: ((A[id][K] || {}).n || 0) + 1, t: Date.now() }; localStorage.setItem('tw_sg_use', JSON.stringify(A)); } catch (e) {}
       inp.value = x.v; sgMute = 1; try { inp.dispatchEvent(new Event('input', { bubbles: true })); inp.dispatchEvent(new Event('change', { bubbles: true })); } finally { sgMute = 0; } sgClose(); return true;
     }
     document.addEventListener('focusin', function (e) {
@@ -367,7 +384,7 @@
       if (!SG || e.target !== SG.inp) return;
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); SG.sel = (SG.sel + (e.key === 'ArrowDown' ? 1 : -1) + SG.list.length + 1) % (SG.list.length + 1); if (SG.sel === SG.list.length) SG.sel = -1; sgShow(SG.inp); }
       else if (e.key === 'Enter') { if (SG.sel >= 0) { e.preventDefault(); e.stopPropagation(); sgPick(); } else sgClose(); }
-      else if (e.key === 'Tab') { if (SG.sel >= 0) sgPick(); else sgClose(); }
+      else if (e.key === 'Tab') { if (SG.sel >= 0 && !e.shiftKey) sgPick(); else sgClose(); }
       else if (e.key === 'Escape') { e.stopPropagation(); sgClose(); }
     }, true);
     window.addEventListener('scroll', function () { if (SG) sgPlace(SG.inp); }, true);
@@ -398,7 +415,7 @@
   }, true);
 
   var st = document.createElement('style');
-  st.textContent = '#tw-sg{position:fixed;z-index:2147483000;display:none;background:var(--s1,#fff);border:1px solid var(--b1,#e5e7eb);border-radius:10px;box-shadow:0 12px 30px rgba(0,0,0,.18);max-height:300px;overflow:auto;font-size:13.5px;padding:3px}#tw-sg div{padding:8px 11px;cursor:pointer;border-radius:7px;display:flex;flex-direction:column}#tw-sg div.on,#tw-sg div:hover{background:rgba(22,128,176,.12)}#tw-sg small{color:var(--t3);font-size:11px}#tw-af{z-index:2147483000!important}'
+  st.textContent = '#tw-sg{position:fixed;z-index:2147483000;display:none;box-sizing:border-box;background:var(--s1,#fff);border:1px solid var(--b1,#e5e7eb);border-radius:10px;box-shadow:0 12px 30px rgba(0,0,0,.18);max-height:300px;overflow:auto;font-size:13.5px;padding:3px}#tw-sg div{padding:8px 11px;cursor:pointer;border-radius:7px;display:flex;flex-direction:column}#tw-sg div.on,#tw-sg div:hover{background:rgba(22,128,176,.12)}#tw-sg small{color:var(--t3);font-size:11px}#tw-af{z-index:2147483000!important}'
     + '.tw-kpi-go{cursor:pointer;transition:transform .12s,box-shadow .12s}.tw-kpi-go:hover{transform:translateY(-1px);box-shadow:0 6px 18px rgba(15,23,42,.10)}.tw-kpi-go:focus-visible{outline:2px solid #1680B0;outline-offset:2px}'
     + '.tw-inc-ks{display:flex;flex-wrap:wrap;gap:10px;margin:6px 0 12px}.tw-inc-k{border:1px solid var(--b1);border-radius:12px;padding:9px 14px;background:var(--s1,#fff);color:var(--t3);font-size:12px;min-width:120px}.tw-inc-k b{display:block;font-size:22px;color:var(--t1)}'
     + '.tw-inc-f{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}.tw-inc-f .fi{width:auto;min-width:130px}'
