@@ -229,6 +229,9 @@
 
   /* ═════════ 📰 what changed ═════════ */
   var NEWS = {
+    '9.99.74': ['🧭 Safari: clicking a suggestion now fills the box (Safari’s own suggestion list often ignored the click) — ↑ ↓ and Enter work too.', '⇥ Safari: Tab now moves through every field of a form — dropdowns and buttons included — reaches Save, and stays inside the form instead of jumping out. Shift+Tab goes back.'],
+    '9.99.73': ['🐞 Crash reports are switched on — errors on any phone or PC go to TugWatch’s Sentry (EU) with the exact place in the code; no names, records or typed text. (Master can type  off  in 🐞 Crash reports to stop them.)', '👁️ The 🐞 Crash reports button and the backup line in ⏱ Speed check are readable again.'],
+    '9.99.72': ['🐞 Crash reports (Sentry) now also catch errors while TugWatch starts and on the sign-in page — each device remembers the key once it has seen it.'],
     '9.99.71': ['👆 Dashboard number tiles now open what they count: Total vessels → Vessels, Expiring ≤ 30 days → the list of what expires, Open deficiencies → Deficiencies, Crew registered → Crew.'],
     '9.99.70': ['🎖️ Crew ranks fixed — the edit form, the add form and your rank list disagreed, so some ranks showed blank (and saving the edit could erase them). Every rank box now always shows the person’s own rank; “Other (specify)” saves what you type and adds it to your rank list; ranks kept under another field name show again.'],
     '9.99.69': ['🐞 Error messages now show exactly where they happened (and close with ✕), and automatic problem reports carry the same detail — so the phone error can be pinned down.', '🧹 No more “Possible duplicate — problemReports” pop-ups.'],

@@ -102,7 +102,7 @@
   };
   setInterval(function () {
     var m = document.querySelector('#tw-spd .modal'); if (!m || m.querySelector('.tw-bkh') || !boss()) return;
-    var d = document.createElement('div'); d.className = 'tw-bkh'; d.style.cssText = 'margin:4px 0 8px;font-size:13px;padding:7px 10px;border-radius:10px;background:var(--bg2,#f1f5f9)'; d.textContent = '🧯 Checking backups…';
+    var d = document.createElement('div'); d.className = 'tw-bkh'; d.style.cssText = 'margin:4px 0 8px;font-size:13px;padding:7px 10px;border-radius:10px;background:#f1f5f9;color:#0f172a;opacity:1'; d.textContent = '🧯 Checking backups…';
     var t = m.querySelector('.modal-title'); (t || m.firstChild).insertAdjacentElement('afterend', d);
     twBackupHealth().then(function (r) {
       if (!r) { d.textContent = '🧯 Backups: offline'; return; }
@@ -124,7 +124,11 @@
   }, 8000);
 
   /* ═════════ 🐞 crash reports (opt-in) ═════════ */
-  function dsn() { var c = (window.DB && DB.masterConfig) || {}; return String(c.sentryDsn || '').trim(); }
+  /* 9.99.72: the key is remembered on each device, so start-up and sign-in errors are caught too */
+  /* 9.99.73: TugWatch's own Sentry project (EU). A DSN is a public address — it only lets the app send error reports.
+     Master can still paste another one, or type  off  to stop reports. */
+  var TW_DSN = 'https://883b0393ca5ed7da2650da28dbead34d@o4512695277322240.ingest.de.sentry.io/4512695288004688';
+  function dsn() { var c = (window.DB && DB.masterConfig) || {}, d = String(c.sentryDsn || '').trim(); if (/^off$/i.test(d)) return ''; if (!d) d = TW_DSN; try { if (d) localStorage.setItem('tw_sentry_dsn', d); else if (window.DB && DB.masterConfig && 'sentryDsn' in DB.masterConfig) localStorage.removeItem('tw_sentry_dsn'); if (!d) d = localStorage.getItem('tw_sentry_dsn') || ''; } catch (e) {} return d; }
   var sentryOn = false;
   function startSentry() {
     var d = dsn(); if (sentryOn || !/^https:\/\/[^@]+@[^/]+\/\d+$/.test(d)) return; sentryOn = true;
@@ -144,14 +148,14 @@
     };
     document.head.appendChild(s);
   }
-  setInterval(startSentry, 5000);
+  setInterval(startSentry, 5000); startSentry();
   window.twSentrySetup = function () {
     if (!window.CU || CU.role !== 'master') return toastx('Master only', 'var(--warn)');
     var b = window.__twBox('tw-sentry', '🐞 Crash reports (Sentry)', 'Errors only — no records, no typed text, no passwords', '<ol style="font-size:13.5px;line-height:1.7;padding-left:18px;margin:0 0 10px"><li>Make a free account at <b>sentry.io</b> → Create project → <b>Browser JavaScript</b>.</li><li>Copy the <b>DSN</b> it shows (starts with https:// and ends with a number).</li><li>Paste it here and save. Leave empty to switch off.</li></ol><input class="fi" id="tw-sen-d" placeholder="https://…@….ingest.sentry.io/1234567" value="' + E(dsn()) + '" spellcheck="false" data-nocaps><div style="display:flex;justify-content:flex-end;margin-top:10px"><button class="btn btn-primary" id="tw-sen-s">💾 Save</button></div>', 560);
     $i('tw-sen-s').onclick = function () { var v = $i('tw-sen-d').value.trim(); if (v && !/^https:\/\/[^@]+@[^/]+\/\d+$/.test(v)) { toastx('That does not look like a Sentry DSN', 'var(--warn)'); return; } DB.masterConfig = DB.masterConfig || {}; DB.masterConfig.sentryDsn = v; try { saveDB(); TWSync.syncNow(['masterConfig']); } catch (e) {} b.remove(); toastx(v ? '🐞 Crash reports on (from next reload)' : '🐞 Crash reports off'); };
   };
   /* reach it from ⏱ Speed check (Master) */
-  setInterval(function () { var m = document.querySelector('#tw-spd .modal'); if (!m || m.querySelector('.tw-sen-b') || !window.CU || CU.role !== 'master') return; var x = document.createElement('button'); x.className = 'btn btn-ghost btn-sm tw-sen-b'; x.textContent = '🐞 Crash reports' + (dsn() ? ' (on)' : ''); x.onclick = window.twSentrySetup; var t = m.querySelector('.tw-bkh') || m.querySelector('.modal-title'); if (t) t.insertAdjacentElement('afterend', x); }, 1200);
+  setInterval(function () { var m = document.querySelector('#tw-spd .modal'); if (!m || m.querySelector('.tw-sen-b') || !window.CU || CU.role !== 'master') return; var x = document.createElement('button'); x.className = 'btn btn-sm tw-sen-b'; x.style.cssText = 'background:#fff;color:#0f172a;border:1px solid #cbd5e1;font-weight:700;margin:6px 0;opacity:1;pointer-events:auto;position:relative;z-index:5'; x.textContent = '🐞 Crash reports' + (dsn() ? ' (on)' : ''); x.onclick = window.twSentrySetup; var t = m.querySelector('.tw-bkh') || m.querySelector('.modal-title'); if (t) t.insertAdjacentElement('afterend', x); }, 1200);
 
   var st = document.createElement('style');
   st.textContent = '#tw-mfa{position:fixed;inset:0;z-index:2147483200;background:rgba(15,23,42,.72);display:flex;align-items:center;justify-content:center;padding:16px}.tw-mfa-c{background:#fff;border-radius:20px;padding:24px 22px;max-width:340px;width:100%;text-align:center;box-shadow:0 30px 70px rgba(0,0,0,.35)}'

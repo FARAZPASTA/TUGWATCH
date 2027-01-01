@@ -327,8 +327,69 @@
   document.addEventListener('keydown', function (e) { if (e.key !== 'Enter' && e.key !== ' ') return; var id = kpiOf(e.target); if (id) { e.preventDefault(); try { KPI[id](); } catch (x) {} } });
   setInterval(function () { Object.keys(KPI).forEach(function (id) { var v = $i(id), k = v && v.closest('.kpi'); if (k && !k.__tw) { k.__tw = 1; k.setAttribute('role', 'button'); k.tabIndex = 0; k.title = 'Open'; k.classList.add('tw-kpi-go'); } }); }, 2000);
 
+  /* ═══════════════ 🧭 Safari: suggestions & Tab key (9.99.74) ═══════════════
+     Safari's built-in suggestion list often ignores a click, and its Tab key skips dropdowns and buttons — so it jumped
+     out of the form instead of reaching Save. On Safari: our own suggestion list, and Tab walks every field in the form
+     (dropdowns and buttons included), reaches Save, and wraps round instead of leaving. */
+  var SAF = (function () { try { if (localStorage.getItem('tw_force_safari') === '1') return true; } catch (e) {} var u = navigator.userAgent; return /safari/i.test(u) && !/chrome|chromium|crios|fxios|edg|android/i.test(u); })();
+  if (SAF) {
+    var SG = null, sgBox = null;
+    function sgClose() { if (sgBox) sgBox.style.display = 'none'; SG = null; }
+    function sgPlace(inp) { var r = inp.getBoundingClientRect(); sgBox.style.left = Math.max(4, r.left) + 'px'; sgBox.style.top = (r.bottom + 2) + 'px'; sgBox.style.minWidth = Math.max(220, r.width) + 'px'; }
+    function sgShow(inp) {
+      var dl = $i(inp.getAttribute('data-twl') || ''); if (!dl) return sgClose();
+      var q = String(inp.value || '').trim().toUpperCase(), seen = {}, all = [];
+      [].forEach.call(dl.options, function (o) { var v = String(o.value || o.text || '').trim(); if (v && !seen[v.toUpperCase()]) { seen[v.toUpperCase()] = 1; all.push({ v: v, l: o.label && o.label !== v ? o.label : '' }); } });
+      var hit = all.filter(function (x) { var V = x.v.toUpperCase(); return !q || V.indexOf(q) >= 0 || q.split(/\s+/).every(function (w) { return V.indexOf(w) >= 0; }); })
+        .sort(function (a, b) { return (b.v.toUpperCase().indexOf(q) === 0) - (a.v.toUpperCase().indexOf(q) === 0); }).slice(0, 10);
+      if (!hit.length || (hit.length === 1 && hit[0].v.toUpperCase() === q)) return sgClose();
+      if (!sgBox) { sgBox = document.createElement('div'); sgBox.id = 'tw-sg'; document.body.appendChild(sgBox); }
+      var keep = SG && SG.inp === inp ? SG.sel : -1; SG = { inp: inp, list: hit, sel: Math.min(keep, hit.length - 1) };
+      sgBox.innerHTML = hit.map(function (x, i) { return '<div data-i="' + i + '" class="' + (i === SG.sel ? 'on' : '') + '">' + E(x.v) + (x.l ? '<small>' + E(x.l) + '</small>' : '') + '</div>'; }).join('');
+      [].forEach.call(sgBox.children, function (d) { d.onmousedown = function (e) { e.preventDefault(); SG.sel = +d.getAttribute('data-i'); sgPick(); }; });
+      sgBox.style.display = 'block'; sgPlace(inp);
+    }
+    function sgPick() {
+      if (!SG || SG.sel < 0) return false; var x = SG.list[SG.sel], inp = SG.inp; sgClose(); if (!x) return false;
+      inp.value = x.v; sgMute = 1; try { inp.dispatchEvent(new Event('input', { bubbles: true })); inp.dispatchEvent(new Event('change', { bubbles: true })); } finally { sgMute = 0; } sgClose(); return true;
+    }
+    document.addEventListener('focusin', function (e) {
+      var t = e.target; if (!t || t.tagName !== 'INPUT') return;
+      var id = t.getAttribute('list'); if (id && !/^(date|time|datetime-local|month|week|color|range|number|checkbox|radio|file)$/i.test(t.type)) { if (!t.hasAttribute('data-twl')) t.setAttribute('data-twl', id); /* keep the box's own list — never swap it for another */ t.removeAttribute('list'); t.setAttribute('autocomplete', 'off'); }
+      if (t.hasAttribute('data-twl')) sgShow(t);
+    }, true);
+    var sgMute = 0;
+    window.addEventListener('input', function (e) { if (!sgMute && e.target && e.target.hasAttribute && e.target.hasAttribute('data-twl')) sgShow(e.target); }, true);
+    /* another part of TugWatch turns typing into capitals and stops the typing event — so also refresh when a key is let go */
+    window.addEventListener('keyup', function (e) { var t = e.target; if (!t || !t.hasAttribute || !t.hasAttribute('data-twl') || /^(Arrow|Enter|Tab|Escape|Shift|Meta|Control|Alt)/.test(e.key)) return; sgShow(t); }, true);
+    document.addEventListener('focusout', function (e) { if (SG && e.target === SG.inp) setTimeout(function () { if (SG && document.activeElement !== SG.inp) sgClose(); }, 150); }, true);
+    window.addEventListener('keydown', function (e) {
+      if (!SG || e.target !== SG.inp) return;
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); SG.sel = (SG.sel + (e.key === 'ArrowDown' ? 1 : -1) + SG.list.length + 1) % (SG.list.length + 1); if (SG.sel === SG.list.length) SG.sel = -1; sgShow(SG.inp); }
+      else if (e.key === 'Enter') { if (SG.sel >= 0) { e.preventDefault(); e.stopPropagation(); sgPick(); } else sgClose(); }
+      else if (e.key === 'Tab') { if (SG.sel >= 0) sgPick(); else sgClose(); }
+      else if (e.key === 'Escape') { e.stopPropagation(); sgClose(); }
+    }, true);
+    window.addEventListener('scroll', function () { if (SG) sgPlace(SG.inp); }, true);
+    window.addEventListener('resize', sgClose);
+
+    /* Tab walks the whole form and stays inside it */
+    var FOC = 'input:not([type=hidden]):not([disabled]),select:not([disabled]),textarea:not([disabled]),button:not([disabled]),a[href],[tabindex]:not([tabindex="-1"])';
+    function seen(el) { if (!el || !el.getClientRects().length) return false; var cs = getComputedStyle(el); return cs.visibility !== 'hidden' && cs.display !== 'none'; }
+    function formOf(t) { var c = t.closest('.modal, #twmf, [role="dialog"], .tw-form'); if (!c) return null; var ov = c.closest('.overlay'); if (ov && !ov.classList.contains('on') && getComputedStyle(ov).display === 'none') return null; return c; }
+    document.addEventListener('keydown', function (e) {
+      if (e.key !== 'Tab' || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+      var t = e.target, c = t && t.closest ? formOf(t) : null; if (!c) return;
+      var L = [].filter.call(c.querySelectorAll(FOC), function (el) { return seen(el) && !el.closest('#tw-sg'); }); if (L.length < 2) return;
+      var i = L.indexOf(t); if (i < 0) return;
+      var n = L[(i + (e.shiftKey ? -1 : 1) + L.length) % L.length];
+      e.preventDefault(); n.focus(); try { if (n.select && /^(INPUT|TEXTAREA)$/.test(n.tagName) && !/^(checkbox|radio|file|date|time)$/i.test(n.type)) n.select(); } catch (x) {}
+    }, false);
+  }
+
   var st = document.createElement('style');
-  st.textContent = '.tw-kpi-go{cursor:pointer;transition:transform .12s,box-shadow .12s}.tw-kpi-go:hover{transform:translateY(-1px);box-shadow:0 6px 18px rgba(15,23,42,.10)}.tw-kpi-go:focus-visible{outline:2px solid #1680B0;outline-offset:2px}'
+  st.textContent = '#tw-sg{position:fixed;z-index:2147483000;display:none;background:var(--s1,#fff);border:1px solid var(--b1,#e5e7eb);border-radius:10px;box-shadow:0 12px 30px rgba(0,0,0,.18);max-height:300px;overflow:auto;font-size:13.5px;padding:3px}#tw-sg div{padding:8px 11px;cursor:pointer;border-radius:7px;display:flex;flex-direction:column}#tw-sg div.on,#tw-sg div:hover{background:rgba(22,128,176,.12)}#tw-sg small{color:var(--t3);font-size:11px}#tw-af{z-index:2147483000!important}'
+    + '.tw-kpi-go{cursor:pointer;transition:transform .12s,box-shadow .12s}.tw-kpi-go:hover{transform:translateY(-1px);box-shadow:0 6px 18px rgba(15,23,42,.10)}.tw-kpi-go:focus-visible{outline:2px solid #1680B0;outline-offset:2px}'
     + '.tw-inc-ks{display:flex;flex-wrap:wrap;gap:10px;margin:6px 0 12px}.tw-inc-k{border:1px solid var(--b1);border-radius:12px;padding:9px 14px;background:var(--s1,#fff);color:var(--t3);font-size:12px;min-width:120px}.tw-inc-k b{display:block;font-size:22px;color:var(--t1)}'
     + '.tw-inc-f{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}.tw-inc-f .fi{width:auto;min-width:130px}'
     + '.tw-inc-r{display:flex;gap:12px;align-items:center;padding:11px 13px;border:1px solid var(--b1);border-radius:12px;margin-bottom:8px;background:var(--s1,#fff);cursor:pointer}.tw-inc-r:hover{border-color:#93c5fd}.tw-inc-s{font-size:12px;color:var(--t3);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
