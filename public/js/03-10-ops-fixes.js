@@ -321,8 +321,8 @@ function twExtraSearch(q) {
       var res = twExtraSearch(q); if (!res.length) return;
       ['search-result-list', 'panel-search-results'].forEach(function (id) {
         var host = document.getElementById(id); if (!host) return;
-        var old = host.querySelector('.tw-sx'); if (old) old.remove();
-        host.insertAdjacentHTML('beforeend', '<div class="tw-sx"><div style="font-size:10px;font-weight:800;color:var(--accent);text-transform:uppercase;letter-spacing:.7px;padding:10px 12px 4px">More results (' + res.length + ')</div>'
+        var old = host.querySelector('.tw-sx-xres'); if (old) old.remove();
+        host.insertAdjacentHTML('beforeend', '<div class="tw-sx-xres"><div style="font-size:10px;font-weight:800;color:var(--accent);text-transform:uppercase;letter-spacing:.7px;padding:10px 12px 4px">More results (' + res.length + ')</div>'
           + res.map(function (x) { return '<div style="display:flex;gap:10px;padding:8px 12px;cursor:pointer;border-top:1px solid var(--b1)" onclick="try{closeGlobalSearch()}catch(e){}try{closeSearchPanel()}catch(e){};go(\'' + x.page + '\')"><span>' + x.icon + '</span><div><div style="font-size:12.5px;font-weight:700">' + twEsc(x.title) + '</div><div style="font-size:11px;color:var(--t3)">' + twEsc(x.sub) + '</div></div></div>'; }).join('') + '</div>');
         var sum = document.getElementById('search-result-summary'); if (sum && /no results|0 result/i.test(sum.textContent)) sum.textContent = res.length + ' result(s)';
       });

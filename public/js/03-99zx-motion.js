@@ -142,8 +142,9 @@
       if (i === 'more') { var q = inp.value; close(); inp.blur(); if (typeof twJump === 'function') { forceJump = true; twJump(); setTimeout(function () { var j = $i('tw-jq'); if (j) { j.value = q; j.dispatchEvent(new Event('input')); } }, 30); } return; }
       var x = R[i]; if (!x) return; close(); inp.value = ''; inp.blur(); busy(true, ''); try { x.run(); } catch (e) { busy(false); }
     }
-    inp.addEventListener('focus', function () { open(); draw(); });
-    inp.addEventListener('input', function () { open(); clearTimeout(t); t = setTimeout(function () { R = results(inp.value); sel = 0; draw(); }, 90); });
+    /* 9.99.86: nothing opens until you type — no empty panel over the ticker, no stretching over the buttons */
+    inp.addEventListener('focus', function () { w.classList.add('open'); if (inp.value.trim()) { open(); draw(); } });
+    inp.addEventListener('input', function () { if (!inp.value.trim()) { dd.classList.remove('on'); dd.innerHTML = ''; R = []; return; } open(); clearTimeout(t); t = setTimeout(function () { R = results(inp.value); sel = 0; draw(); }, 90); });
     inp.addEventListener('keydown', function (e) {
       if (e.key === 'ArrowDown') { sel = Math.min(R.length - 1, sel + 1); draw(); e.preventDefault(); }
       else if (e.key === 'ArrowUp') { sel = Math.max(0, sel - 1); draw(); e.preventDefault(); }
@@ -152,7 +153,7 @@
     });
     dd.addEventListener('mousedown', function (e) { var r = e.target.closest('.tw-sx-row'); if (!r) return; e.preventDefault(); run(r.getAttribute('data-i') === 'more' ? 'more' : +r.getAttribute('data-i')); });
     inp.addEventListener('blur', function () { setTimeout(function () { if (document.activeElement !== inp) close(); }, 150); });
-    w.addEventListener('click', function (e) { if (e.target !== inp) inp.focus(); });
+    w.addEventListener('click', function (e) { if (e.target === inp) return; w.classList.add('open'); /* compact top bar: the box has to show before it can take typing */ requestAnimationFrame(function () { inp.focus(); }); });
   }
   try { TWUI.ensure('tw-sx', buildSearch); } catch (e) {}
   /* start typing anywhere (not in a box, no window open) → it goes straight into search */
@@ -209,7 +210,7 @@
     + '.tw-sx-row{display:flex;gap:10px;align-items:center;padding:8px 10px;border-radius:10px;cursor:pointer;font-size:13.5px}.tw-sx-row.on,.tw-sx-row:hover{background:color-mix(in srgb,var(--accent) 12%,transparent)}.tw-sx-ic{font-size:18px;width:24px;text-align:center}.tw-sx-sub{font-size:11.5px;color:var(--t3)}.tw-sx-hint{padding:10px;color:var(--t3);font-size:13px}.tw-sx-more{border-top:1px solid var(--b1);margin-top:4px}'
     /* the search widens on click: it grows over its neighbours */
     + 'body.tw-lf-a .tw-sx{transition:width .25s cubic-bezier(.2,.8,.2,1),box-shadow .2s,border-color .2s}'
-    + '.tw-sx.open{width:min(460px,60vw);max-width:none;flex:0 0 auto;margin-right:calc(230px - min(460px,60vw))}'
+    + '/* 9.99.86: the bar keeps its own size — it no longer grows over the buttons next to it */'
     + '#topbar.tw-tbc3 .tw-sx:not(.open){min-width:0;flex:0 0 auto;width:36px;padding:0;justify-content:center}#topbar.tw-tbc3 .tw-sx:not(.open) input,#topbar.tw-tbc3 .tw-sx:not(.open) .tw-sx-k{display:none}'
     + '@media (max-width:768px){.tw-sx-dd{left:8px!important;right:8px;width:auto!important}.tw-sx:not(.open){min-width:0;flex:0 0 auto;width:36px;padding:0;justify-content:center}.tw-sx:not(.open) input,.tw-sx:not(.open) .tw-sx-k{display:none}.tw-sx.open{position:fixed;left:8px;right:8px;top:8px;width:auto;margin:0;z-index:10050}.tw-sx-dd{width:100%}}'
     + '@media (prefers-reduced-motion: reduce){.tw-rip,#tw-pill{transition:none!important;animation:none!important}}'

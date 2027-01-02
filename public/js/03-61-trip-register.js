@@ -155,7 +155,16 @@
       + (shown.length ? groups.map(table).join('') : '<div class="data-card" style="padding:24px;color:var(--t3)">No trips in this period.' + (r.a ? ' Press <b>＋ Record trip</b>.' : '') + '</div>')
       + (B ? '<div style="font-size:11.5px;color:var(--t3);margin-top:6px">🔒 Diesel cost is shown to Master and Admins only. It comes from the HSD daily log of the same tug on the same day where "Vessel assisted" matches the vessel name, at the bunker-receipt rate (or the rate set in 💰 Fuel cost).</div>' : '');
   };
-  window.twTripSet = function (k, v) { ST[k] = v; twRenderTrips(); };
+  window.twTripSet = function (k, v) {
+    ST[k] = v;
+    /* 9.99.86: a From after the To (e.g. 01/09/2027 typed for 2026) showed an empty register — fix it and say so */
+    if (ST.from && ST.to && ST.from > ST.to) {
+      var f = ST.from, y = +f.slice(0, 4), t = ST.to, fixed = (y - 1) + f.slice(4);
+      if (k === 'from' && fixed <= t) { ST.from = fixed; try { toast('📅 From was after To — changed the year to ' + (y - 1), 'var(--warn)'); } catch (e) {} }
+      else { ST.from = t; ST.to = f; try { toast('📅 From was after To — swapped the two dates', 'var(--warn)'); } catch (e) {} }
+    }
+    twRenderTrips();
+  };
 
   /* ───────────── form ───────────── */
   function opts(arr, cur) {
