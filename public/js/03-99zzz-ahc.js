@@ -81,12 +81,12 @@
     if (!boss()) { p.innerHTML = '<div class="empty" style="padding:30px">🔒 For the Master and admins only.</div>'; return; }
     if (!S().template) { p.innerHTML = setupHtml(); return; }
     var c = S().company || {}, inv = list('ahcInvoices').filter(Boolean);
-    var tabs = [['inv', '🧾 Invoices'], ['reg', '📒 Sales register'], ['par', '🏢 Parties'], ['bd', '⛔ Breakdowns']];
+    var tabs = [['inv', '🧾 Invoices'], ['reg', '📒 Sales register'], ['wo', '📑 Work orders'], ['par', '🏢 Parties'], ['bd', '⛔ Breakdowns']];
     p.innerHTML = '<div class="page-hdr" style="flex-wrap:wrap;gap:8px"><div><div class="page-hdr-title">🧾 ' + E(c.name || 'ADAM HAJI CHAYAN') + '</div><div style="font-size:12px;color:var(--t3)">GSTIN ' + E(c.gstin || '') + ' · tax invoices in your own Excel format · sales register · breakdowns — Master and admins only 🔒</div></div>'
       + '<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn btn-primary" onclick="twAhcNew()">➕ New invoice</button><button class="btn btn-outline" onclick="twAhcRegXl()">⬇ Sales register (Excel)</button></div></div>'
       + '<div style="display:flex;gap:6px;margin:4px 0 12px;flex-wrap:wrap">' + tabs.map(function (t) { return '<button class="btn ' + (V.tab === t[0] ? 'btn-primary' : 'btn-outline') + ' btn-sm" onclick="twAhcTab(\'' + t[0] + '\')">' + t[1] + '</button>'; }).join('') + '</div><div id="ahc-body"></div>';
     var b = $i('ahc-body');
-    b.innerHTML = V.tab === 'par' ? partiesHtml() : V.tab === 'reg' ? regHtml(inv) : V.tab === 'bd' ? bdHtml() : invHtml(inv);
+    initOrders(); b.innerHTML = V.tab === 'wo' ? woHtml() : V.tab === 'par' ? partiesHtml() : V.tab === 'reg' ? regHtml(inv) : V.tab === 'bd' ? bdHtml() : invHtml(inv);
   };
   function sorted(inv) { return inv.slice().sort(function (a, b) { return String(b.date).localeCompare(String(a.date)) || seqOf(b.no) - seqOf(a.no); }); }
   function invHtml(inv) {
@@ -95,7 +95,7 @@
     return '<div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap"><input class="fi" style="flex:1;min-width:220px" placeholder="Search number, party, vessel…" value="' + E(V.q) + '" oninput="twAhcQ(this.value)">' + (flagged ? '<span style="align-self:center;font-size:12.5px;color:#b45309;font-weight:700">⚠ ' + flagged + ' to check</span>' : '') + '</div>'
       + '<div class="data-card" style="padding:0;overflow:auto"><table class="tbl" style="width:100%;font-size:13px"><thead><tr><th>No.</th><th>Date</th><th>Party</th><th>Description</th><th style="text-align:right">Taxable</th><th style="text-align:right">GST</th><th style="text-align:right">Total</th><th></th></tr></thead><tbody id="ahc-rows">'
       + L.map(function (x) { var p = party(x.partyId) || {}, c = x.status === 'cancelled'; return '<tr style="' + (c ? 'opacity:.5;text-decoration:line-through' : '') + '"><td style="white-space:nowrap"><b>' + E(x.no) + '</b>' + ((x.flags || []).length ? ' <span title="' + E(x.flags.join(' · ')) + '" style="color:#b45309">⚠</span>' : '') + '</td><td style="white-space:nowrap">' + E(fd(x.date)) + '</td><td>' + E(p.name || '') + '</td><td style="font-size:12px">' + E(descOf(x)) + '</td><td style="text-align:right">' + money(x.t.taxable) + '</td><td style="text-align:right">' + money(gstOf(x)) + (x.t.inter ? ' <small>IGST</small>' : '') + '</td><td style="text-align:right;font-weight:700">' + money(totOf(x)) + '</td>'
-        + '<td style="white-space:nowrap"><button class="btn btn-ghost btn-sm" title="Download Excel" onclick="twAhcXl(\'' + x.id + '\')">⬇</button><button class="btn btn-ghost btn-sm" title="Open / edit" onclick="twAhcNew(\'' + x.id + '\')">✏️</button><button class="btn btn-ghost btn-sm" title="Copy for the next period" onclick="twAhcNext(\'' + x.id + '\')">⏭</button></td></tr>'; }).join('')
+        + '<td style="white-space:nowrap"><button class="btn btn-ghost btn-sm" title="Download Excel" onclick="twAhcXl(\'' + x.id + '\')">⬇</button><button class="btn btn-ghost btn-sm" title="Open / edit" onclick="twAhcNew(\'' + x.id + '\')">✏️</button><button class="btn btn-ghost btn-sm" title="Copy for the next period" onclick="twAhcNext(\'' + x.id + '\')">⏭</button><button class="btn btn-ghost btn-sm" title="Send by courier" onclick="twAhcCourier(\'' + x.id + '\')">📮</button></td></tr>'; }).join('')
       + '</tbody></table></div>';
   }
   window.twAhcQ = function (v) { V.q = v; var b = $i('ahc-body'); if (b) { b.innerHTML = invHtml(list('ahcInvoices').filter(Boolean)); var i = b.querySelector('input'); if (i) { i.focus(); i.setSelectionRange(v.length, v.length); } } };
@@ -145,7 +145,7 @@
   /* ── parties ── */
   function partiesHtml() {
     return '<div style="margin-bottom:10px"><button class="btn btn-primary btn-sm" onclick="twAhcParty()">➕ Add party</button></div>'
-      + parties().map(function (p) { return '<div class="data-card" style="padding:10px 14px;margin-bottom:8px;display:flex;gap:10px;align-items:flex-start"><div style="flex:1"><b>' + E(p.name) + '</b><div style="font-size:12.5px;color:var(--t2)">' + E(p.addr) + '</div><div style="font-size:12.5px">GSTIN <b>' + E(p.gstin || '—') + '</b> · ' + E(p.state || '') + ' (' + E(p.stateCode || '') + ')' + (p.ref ? ' · Ref ' + E(p.ref) : '') + '</div>' + (p.note ? '<div style="font-size:12px;color:#b45309;margin-top:2px">' + E(p.note) + '</div>' : '') + '</div><button class="btn btn-ghost btn-sm" onclick="twAhcParty(\'' + p.id + '\')">✏️</button></div>'; }).join('');
+      + parties().map(function (p) { return '<div class="data-card" style="padding:10px 14px;margin-bottom:8px;display:flex;gap:10px;align-items:flex-start"><div style="flex:1"><b>' + E(p.name) + '</b><div style="font-size:12.5px;color:var(--t2)">' + E(p.addr) + '</div><div style="font-size:12.5px">GSTIN <b>' + E(p.gstin || '—') + '</b> · ' + E(p.state || '') + ' (' + E(p.stateCode || '') + ')' + '</div>' + (p.attn || p.phone ? '<div style="font-size:12.5px">📮 Kind Attn.: <b>' + E(p.attn || '—') + '</b>' + (p.phone ? ' · ' + E(p.phone) : '') + (p.caddr ? ' · ' + E(p.caddr) : '') + '</div>' : '<div style="font-size:12px;color:var(--t3)">📮 No kind attention set for couriers — ✏️ to add</div>') + (p.note ? '<div style="font-size:12px;color:#b45309;margin-top:2px">' + E(p.note) + '</div>' : '') + '</div><button class="btn btn-ghost btn-sm" onclick="twAhcParty(\'' + p.id + '\')">✏️</button></div>'; }).join('');
   }
   var STATES = { '24': 'GUJARAT', '27': 'MAHARASHTRA', '07': 'DELHI', '29': 'KARNATAKA', '33': 'TAMIL NADU', '32': 'KERALA', '30': 'GOA', '08': 'RAJASTHAN', '09': 'UTTAR PRADESH', '19': 'WEST BENGAL', '21': 'ODISHA', '36': 'TELANGANA', '37': 'ANDHRA PRADESH', '23': 'MADHYA PRADESH' };
   window.twAhcParty = function (id, after) {
@@ -153,13 +153,13 @@
     o = document.createElement('div'); o.id = 'tw-ahp'; o.className = 'overlay on'; o.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;z-index:9200;padding:12px';
     var f = function (k, l, v, ph) { return '<div class="fg"><label class="fl">' + l + '</label><input class="fi" id="ahp-' + k + '" value="' + E(v || '') + '" placeholder="' + (ph || '') + '"></div>'; };
     o.innerHTML = '<div class="modal" style="max-width:560px;width:100%;background:var(--s1,#fff);border-radius:16px;padding:18px"><div style="font-weight:800;font-size:16px;margin-bottom:8px">🏢 ' + (p ? 'Edit party' : 'New party') + '</div>'
-      + f('n', 'Name *', p && p.name) + f('a', 'Address', p && p.addr) + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">' + f('g', 'GSTIN', p && p.gstin, '24AAAAA0000A1Z5') + f('s', 'State', p && p.state) + f('r', 'Reference / work order no.', p && p.ref) + '<div class="fg"><label class="fl">Reference date</label><input class="fi" type="date" id="ahp-rd" value="' + E((p && p.refDate) || '') + '"></div></div>'
+      + f('n', 'Name *', p && p.name) + f('a', 'Address', p && p.addr) + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">' + f('g', 'GSTIN', p && p.gstin, '24AAAAA0000A1Z5') + f('s', 'State', p && p.state) + f('t', 'Kind attention (for courier)', p && p.attn, 'person to hand it to') + f('ph', 'Phone', p && p.phone) + '</div>' + f('ca', 'Courier address (if not the billing address)', p && p.caddr)
       + '<div style="text-align:right;margin-top:10px"><button class="btn btn-ghost" onclick="document.getElementById(\'tw-ahp\').remove()">Cancel</button> <button class="btn btn-primary" id="ahp-ok">Save</button></div></div>';
     document.body.appendChild(o);
     $i('ahp-g').oninput = function () { var g = this.value.toUpperCase().trim(), c = g.slice(0, 2); if (STATES[c] && !$i('ahp-s').value) $i('ahp-s').value = STATES[c]; };
     $i('ahp-ok').onclick = function () {
       var n = $i('ahp-n').value.trim().toUpperCase(); if (!n) return uiAlert('Enter the party name.');
-      var g = $i('ahp-g').value.trim().toUpperCase(), d = { name: n, addr: $i('ahp-a').value.trim().toUpperCase(), gstin: g, state: ($i('ahp-s').value.trim() || STATES[g.slice(0, 2)] || '').toUpperCase(), stateCode: /^\d\d/.test(g) ? g.slice(0, 2) : ((p && p.stateCode) || HOME), ref: $i('ahp-r').value.trim(), refDate: $i('ahp-rd').value };
+      var g = $i('ahp-g').value.trim().toUpperCase(), d = { name: n, addr: $i('ahp-a').value.trim().toUpperCase(), gstin: g, state: ($i('ahp-s').value.trim() || STATES[g.slice(0, 2)] || '').toUpperCase(), stateCode: /^\d\d/.test(g) ? g.slice(0, 2) : ((p && p.stateCode) || HOME), attn: $i('ahp-t').value.trim(), phone: $i('ahp-ph').value.trim(), caddr: $i('ahp-ca').value.trim().toUpperCase() };
       d.note = g && g.length !== 15 ? '⚠ GSTIN has ' + g.length + ' characters (a GSTIN has 15).' : '';
       if (p) Object.assign(p, d, { editedBy: me(), editedAt: Date.now() }); else { d.id = uid(); d.by = me(); d.at = Date.now(); list('ahcParties').push(d); }
       save(['ahcParties'], '🏢 AHC party ' + (p ? 'edited' : 'added') + ': ' + n); o.remove();
@@ -199,7 +199,7 @@
       + g('Party *', '<select class="fi" id="ah-p"><option value="">— choose —</option>' + parties().map(function (q) { return '<option value="' + q.id + '"' + (q.id === F.partyId ? ' selected' : '') + '>' + E(q.name) + '</option>'; }).join('') + '<option value="__new">➕ New party…</option></select>')
       + g('Date *', '<input class="fi" type="date" id="ah-d" value="' + E(F.date) + '">') + g('Invoice no.', '<input class="fi" id="ah-no" value="' + E(F.no) + '">') + '</div>'
       + (p ? '<div style="font-size:12.5px;color:var(--t3);margin:-2px 0 8px">' + E(p.addr) + ' · GSTIN ' + E(p.gstin || '—') + ' · ' + E(p.state || '') + (p.stateCode !== HOME ? ' · <b style="color:var(--accent)">IGST 18%</b>' : ' · CGST + SGST') + (p.note ? ' · <span style="color:#b45309">' + E(p.note) + '</span>' : '') + '</div>' : '')
-      + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">' + g('Reference / work order no.', '<input class="fi" id="ah-r" value="' + E(F.ref) + '">') + g('Reference date', '<input class="fi" type="date" id="ah-rd" value="' + E(F.refDate) + '">') + '</div>'
+      + woPick(p) + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">' + g('Work order no. (reference)', '<input class="fi" id="ah-r" value="' + E(F.ref) + '">') + g('Work order date', '<input class="fi" type="date" id="ah-rd" value="' + E(F.refDate) + '">') + '</div>'
       + g('Job *', '<input class="fi" id="ah-j" value="' + E(F.job) + '" placeholder="HIRE CHARGES FOR" style="text-transform:uppercase"><div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:5px">' + jobsList().map(function (j) { return '<button type="button" class="btn btn-sm ' + (j === F.job ? 'btn-primary' : 'btn-outline') + '" data-job="' + E(j) + '" style="border-radius:999px;font-size:12px;padding:3px 10px">' + E(j) + '</button>'; }).join('') + '</div>', true)
       + '<div style="display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:10px">'
       + g('Vessel *', '<input class="fi" id="ah-v" list="ah-vl" value="' + E(F.vessel) + '" placeholder="M.T RAZVI-III" style="text-transform:uppercase"><datalist id="ah-vl">' + vs.map(function (v) { return '<option value="' + E(v) + '">'; }).join('') + '</datalist>' + (F.vessel && !fv && !/KCS/i.test(F.vessel) ? '<div style="font-size:11.5px;color:var(--t3)">not a TugWatch vessel — no breakdowns to look up</div>' : ''))
@@ -219,6 +219,7 @@
       if (this.value === '__new') { this.value = F.partyId || ''; sync(); twAhcParty(null, function (d) { F.partyId = d.id; F.ref = d.ref || ''; F.refDate = d.refDate || ''; draw(); }); return; }
       sync(); var q = party(F.partyId), l = lastFor(F.partyId); if (q) { F.ref = F.ref || q.ref || ''; F.refDate = F.refDate || q.refDate || ''; if (l && !F.job) { F.job = l.job; F.vessel = F.vessel || l.vessel; F.rate = F.rate || l.rate; F.hsn = l.hsn || hsnFor(l.job); F.ref = l.ref || F.ref; F.refDate = l.refDate || F.refDate; } } draw();
     };
+    if ($i('ah-wo')) $i('ah-wo').onchange = function () { sync(); var w = order(this.value); F.woId = this.value; if (w) { F.ref = w.no; F.refDate = w.date || ''; F.vessel = w.vessel || F.vessel; F.job = w.job || F.job; F.rate = w.rate || F.rate; F.hsn = hsnFor(F.job); } draw(); };
     [].forEach.call(o.querySelectorAll('[data-job]'), function (b) { b.onclick = function () { sync(); F.job = b.getAttribute('data-job'); F.hsn = hsnFor(F.job); var l = lastFor(F.partyId, F.job, F.vessel); if (l && !F.rate) F.rate = l.rate; draw(); }; });
     [].forEach.call(o.querySelectorAll('[data-bd]'), function (c) { c.onchange = function () { sync(); F.bd[c.getAttribute('data-bd')] = c.checked; F.qtyManual = false; draw(); }; });
     ['ah-d', 'ah-f', 'ah-t', 'ah-v', 'ah-j'].forEach(function (k) { $i(k).onchange = function () { if (k !== 'ah-j' && k !== 'ah-v') F.qtyManual = false; if (k === 'ah-d' && F.isNew) { F.date = $i('ah-d').value; $i('ah-no').value = nextNo(F.date); } if (k === 'ah-j') F.hsn = hsnFor($i('ah-j').value); if (k === 'ah-v' || k === 'ah-j') { var vv = $i('ah-v').value, l = lastFor(F.partyId, $i('ah-j').value.toUpperCase(), vv);
@@ -243,6 +244,9 @@
     if (F.from && F.to && ms(F.to) < ms(F.from)) return uiAlert('The period ends before it starts.');
     var dup = list('ahcInvoices').filter(function (y) { return y && y.no === F.no && y.id !== F.id && y.status !== 'cancelled'; })[0];
     if (dup && !confirm('Number ' + F.no + ' is already used (' + ((party(dup.partyId) || {}).name || '') + ', ' + fd(dup.date) + '). Save anyway?')) return;
+    var wo = order(F.woId) || orderByNo(F.partyId, F.ref); if (wo) F.woId = wo.id;
+    if (wo && wo.status === 'closed' && !confirm('Work order ' + wo.no + ' is closed. Bill it anyway?')) return;
+    if (wo && +wo.qty > 0) { var used = woUsed(wo, F.id); if (used + (+F.qty || 0) > +wo.qty + 1e-6 && !confirm('⚠ Work order ' + wo.no + ': ordered ' + wo.qty + ', already billed ' + r4(used) + ', this invoice ' + F.qty + ' → ' + r4(used + (+F.qty || 0)) + '.\n\nThat is more than ordered. Save anyway?')) return; }
     var same = list('ahcInvoices').filter(function (y) { return y && y.id !== F.id && y.status !== 'cancelled' && y.partyId === F.partyId && vkey(y.vessel) === vkey(F.vessel) && y.job === F.job && y.from && F.from && y.from <= (F.to || F.from) && (y.to || y.from) >= F.from; })[0];
     if (same && !confirm('⚠ ' + same.no + ' already bills ' + F.vessel + ' for ' + periodText(same).toLowerCase() + '.\n\nSave this one anyway?')) return;
     var I = list('ahcInvoices'), ix = I.findIndex(function (y) { return y && y.id === F.id; }), rec = JSON.parse(JSON.stringify(F)); delete rec.isNew; rec.periodText = ''; rec.periodText = periodText(rec);
@@ -277,6 +281,66 @@
       .catch(function (e) { uiAlert('Could not make the Excel: ' + e.message); });
   };
 
+  /* ── 📑 Work orders: number, date, party, vessel, job, rate, quantity ordered; billed and balance from the invoices ── */
+  function orders() { var st = S(); if (!Array.isArray(st.orders)) st.orders = []; return st.orders; }
+  function order(id) { return id ? orders().filter(function (w) { return w && w.id === id; })[0] : null; }
+  function wkey(s) { return String(s || '').toUpperCase().replace(/[^A-Z0-9]+/g, ''); }
+  function orderByNo(pid, no) { if (!no) return null; return orders().filter(function (w) { return w && w.partyId === pid && wkey(w.no) === wkey(no); })[0] || null; }
+  function woInv(w, skipId) { return list('ahcInvoices').filter(function (x) { return x && x.id !== skipId && x.status !== 'cancelled' && x.partyId === w.partyId && (x.woId === w.id || (!x.woId && wkey(x.ref) === wkey(w.no))); }); }
+  function woUsed(w, skipId) { return r4(woInv(w, skipId).reduce(function (s, x) { return s + (+x.qty || 0); }, 0)); }
+  /* first time: make the work orders from the references already on the invoices. RAZVI-VIII orders are ended. */
+  function initOrders() {
+    var st = S(); if (st.ordersInit) return; var O = orders(), by = {};
+    list('ahcInvoices').forEach(function (x) { if (!x || !x.ref) return; var k = x.partyId + '|' + wkey(x.ref); (by[k] = by[k] || []).push(x); });
+    Object.keys(by).forEach(function (k) {
+      var L = by[k].sort(function (a, b) { return String(a.date).localeCompare(String(b.date)); }), l = L[L.length - 1];
+      if (orderByNo(l.partyId, l.ref)) return;
+      var vs = {}; L.forEach(function (x) { vs[x.vessel] = 1; });
+      O.push({ id: uid(), partyId: l.partyId, no: l.ref, date: L.map(function (x) { return x.refDate; }).filter(Boolean)[0] || '', vessel: l.vessel, job: l.job, rate: l.rate, qty: '', unit: 'month', status: /VIII|\b8\b/.test(vkey(l.vessel)) || /RAZVI8/.test(vkey(l.vessel)) ? 'closed' : 'open', note: Object.keys(vs).length > 1 ? 'used for ' + Object.keys(vs).join(', ') : '', auto: true, at: Date.now(), by: me() });
+    });
+    st.ordersInit = Date.now(); save(['ahcSettings'], '📑 AHC work orders made from the invoice references (' + O.length + ')');
+  }
+  function woHtml() {
+    var O = orders().slice().sort(function (a, b) { return (a.status === 'closed') - (b.status === 'closed') || String(b.date || '').localeCompare(String(a.date || '')); });
+    return '<div style="display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap"><button class="btn btn-primary btn-sm" onclick="twAhcWo()">➕ Add work order</button><span style="font-size:12.5px;color:var(--t3)">Ordered quantity in months (or trips / lumpsum). Billed is added up from the invoices that carry the work order number.</span></div>'
+      + (O.length ? '<div class="data-card" style="padding:0;overflow:auto"><table class="tbl" style="width:100%;font-size:13px"><thead><tr><th>Work order</th><th>Party</th><th>Vessel · job</th><th style="text-align:right">Rate</th><th style="text-align:right">Ordered</th><th style="text-align:right">Billed</th><th style="text-align:right">Balance</th><th>Status</th><th></th></tr></thead><tbody>'
+        + O.map(function (w) { var u = woUsed(w), q = +w.qty || 0, bal = q ? r4(q - u) : null, n = woInv(w).length; return '<tr style="' + (w.status === 'closed' ? 'opacity:.6' : '') + '"><td><b>' + E(w.no) + '</b>' + (w.date ? '<div style="font-size:11.5px;color:var(--t3)">' + E(fd(w.date)) + '</div>' : '') + '</td><td>' + E((party(w.partyId) || {}).name || '') + '</td><td>' + E(w.vessel || '') + '<div style="font-size:11.5px;color:var(--t3)">' + E(w.job || '') + (w.note ? ' · ' + E(w.note) : '') + '</div></td><td style="text-align:right">' + (w.rate ? money(w.rate) : '') + '</td>'
+          + '<td style="text-align:right">' + (q ? q + ' ' + E(w.unit || '') : '<span style="color:#b45309" title="Enter the quantity on the order">⚠ not set</span>') + '</td><td style="text-align:right">' + u + ' <small style="color:var(--t3)">(' + n + ' inv.)</small></td><td style="text-align:right;font-weight:700;' + (bal != null && bal < 0 ? 'color:#dc2626' : bal != null && bal <= 1 ? 'color:#b45309' : '') + '">' + (bal == null ? '—' : bal) + '</td>'
+          + '<td>' + (w.status === 'closed' ? '<span class="chip">Closed' + (w.closedOn ? ' ' + E(fd(w.closedOn)) : '') + '</span>' : '<span class="chip chip-ok">Open</span>') + '</td><td><button class="btn btn-ghost btn-sm" onclick="twAhcWo(\'' + w.id + '\')">✏️</button></td></tr>'; }).join('') + '</tbody></table></div>'
+        : '<div class="empty" style="padding:20px">No work orders yet.</div>');
+  }
+  window.twAhcWo = function (id) {
+    var w = order(id), o = $i('tw-ahw'); if (o) o.remove();
+    o = document.createElement('div'); o.id = 'tw-ahw'; o.className = 'overlay on'; o.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;z-index:9200;padding:12px';
+    var f = function (k, l, v, ty) { return '<div class="fg"><label class="fl">' + l + '</label><input class="fi" id="ahw-' + k + '"' + (ty ? ' type="' + ty + '"' : '') + ' value="' + E(v == null ? '' : v) + '"></div>'; };
+    o.innerHTML = '<div class="modal" style="max-width:600px;width:100%;background:var(--s1,#fff);border-radius:16px;padding:18px"><div style="font-weight:800;font-size:16px;margin-bottom:8px">📑 ' + (w ? 'Work order ' + E(w.no) : 'New work order') + '</div>'
+      + '<div class="fg"><label class="fl">Party *</label><select class="fi" id="ahw-p">' + parties().map(function (q) { return '<option value="' + q.id + '"' + (w && q.id === w.partyId ? ' selected' : '') + '>' + E(q.name) + '</option>'; }).join('') + '</select></div>'
+      + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">' + f('n', 'Work order no. *', w && w.no) + f('d', 'Work order date', w && w.date, 'date') + f('v', 'Vessel', w && w.vessel) + f('j', 'Job', w && w.job) + f('r', 'Rate ₹', w && w.rate) + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">' + f('q', 'Quantity ordered', w && w.qty) + '<div class="fg"><label class="fl">Unit</label><select class="fi" id="ahw-u">' + ['month', 'trip', 'day', 'lumpsum'].map(function (u) { return '<option' + (w && w.unit === u ? ' selected' : '') + '>' + u + '</option>'; }).join('') + '</select></div></div>'
+      + '<div class="fg"><label class="fl">Status</label><select class="fi" id="ahw-s"><option value="open"' + (!w || w.status !== 'closed' ? ' selected' : '') + '>Open</option><option value="closed"' + (w && w.status === 'closed' ? ' selected' : '') + '>Closed / ended</option></select></div>' + f('c', 'Ended on', w && w.closedOn, 'date') + '</div>'
+      + f('x', 'Note', w && w.note)
+      + '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px">' + (w ? '<button class="btn btn-ghost" style="margin-right:auto;color:#dc2626" id="ahw-del">🗑 Delete</button>' : '') + '<button class="btn btn-ghost" onclick="document.getElementById(\'tw-ahw\').remove()">Cancel</button><button class="btn btn-primary" id="ahw-ok">Save</button></div></div>';
+    document.body.appendChild(o);
+    var v = function (k) { return ($i('ahw-' + k).value || '').trim(); };
+    $i('ahw-ok').onclick = function () {
+      if (!v('n')) return uiAlert('Enter the work order number.');
+      var d = { partyId: v('p'), no: v('n').toUpperCase(), date: v('d'), vessel: v('v').toUpperCase(), job: v('j').toUpperCase(), rate: +v('r').replace(/[^\d.]/g, '') || '', qty: +v('q') || '', unit: v('u'), status: v('s'), closedOn: v('s') === 'closed' ? (v('c') || td()) : '', note: v('x') };
+      var dupW = orders().filter(function (x) { return x && x !== w && x.partyId === d.partyId && wkey(x.no) === wkey(d.no); })[0]; if (dupW) return uiAlert('Work order ' + d.no + ' is already there for this party.');
+      if (w) Object.assign(w, d, { editedBy: me(), editedAt: Date.now() }); else orders().push(Object.assign({ id: uid(), by: me(), at: Date.now() }, d));
+      save(['ahcSettings'], '📑 AHC work order ' + (w ? 'edited' : 'added') + ': ' + d.no + (d.status === 'closed' ? ' (closed)' : '')); o.remove(); V.tab = 'wo'; twAhcRender();
+    };
+    if ($i('ahw-del')) $i('ahw-del').onclick = function () { var n = woInv(w).length; if (!confirm('Delete work order ' + w.no + '?' + (n ? '\n\n' + n + ' invoice(s) carry this number — they are not changed.' : ''))) return; var O = orders(), i = O.indexOf(w); if (i >= 0) O.splice(i, 1); save(['ahcSettings'], '🗑 AHC work order deleted: ' + w.no); o.remove(); twAhcRender(); };
+  };
+  function woPick(p) {
+    if (!p) return ''; var O = orders().filter(function (w) { return w && w.partyId === p.id && (w.status !== 'closed' || w.id === F.woId); });
+    if (!O.length) return '<div style="font-size:12px;color:var(--t3);margin:-2px 0 6px">No open work order for this party — type the reference below, or add one in 📑 Work orders.</div>';
+    return '<div class="fg"><label class="fl">Work order</label><select class="fi" id="ah-wo"><option value="">— none —</option>' + O.map(function (w) { var u = woUsed(w, F.id), q = +w.qty || 0; return '<option value="' + w.id + '"' + (w.id === F.woId || (!F.woId && wkey(w.no) === wkey(F.ref)) ? ' selected' : '') + '>' + E(w.no + ' · ' + (w.vessel || '') + ' · ' + (w.job || '') + (q ? ' · balance ' + r4(q - u) + ' of ' + q : ' · qty not set')) + (w.status === 'closed' ? ' (closed)' : '') + '</option>'; }).join('') + '</select></div>';
+  }
+  /* 📮 send an invoice by courier: opens the Courier Register with the party, address, kind attention filled in */
+  window.twAhcCourier = function (id) {
+    var x = list('ahcInvoices').filter(function (y) { return y && y.id === id; })[0], p = x && party(x.partyId); if (!p) return;
+    if (typeof twCourPrefill !== 'function') return uiAlert('The Courier Register is not available.');
+    twCourPrefill({ party: p.name, place: p.caddr || p.addr, attn: p.attn || '', phone: p.phone || '', contents: 'Tax invoice ' + x.no + ' (' + x.vessel + ', ' + periodText(x).toLowerCase() + ')', item: 'Tax invoice (original)', qty: 1, ref: x.no + ' · ' + x.vessel });
+  };
   /* ExcelJS re-writes the print area as $A5:$P42 when it re-saves a file; put back the original $A$5:$P$42 so only the invoice prints, on one page */
   function fixPrintArea(buf) {
     var load = window.JSZip ? Promise.resolve() : (window.twNeed ? twNeed('vendor/jszip.min.js') : Promise.reject());
