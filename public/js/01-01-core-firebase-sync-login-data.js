@@ -1257,7 +1257,7 @@ var TWSync = (function () {
   /* 9.99.68: lists only the Master and admins may load. They live in tugwatch_admin/data (admin-only in the rules), so
      staff phones never receive them. The first admin to open 9.99.68 copies the old shared copy across (nothing is
      removed); the Master then removes the shared copy with one button (a restore point is saved first). */
-  var ADMIN_COLS = { bankStatements: 1, osmsInvoices: 1, osmsParties: 1, osmsSettings: 1 };   /* 9.99.79: Ocean Star invoicing & sales register */
+  var ADMIN_COLS = { bankStatements: 1, osmsInvoices: 1, osmsParties: 1, osmsSettings: 1, ahcInvoices: 1, ahcParties: 1, ahcSettings: 1 };   /* 9.99.89: AHC invoicing */   /* 9.99.79: Ocean Star invoicing & sales register */
   var ADMIN_ROOT = 'tugwatch_admin/data';
   function isBossNow() { try { return !!(window.CU && (CU.role === 'master' || CU.role === 'admin' || (typeof isTempMaster === 'function' && isTempMaster()))); } catch (e) { return false; } }
   function P(col) { return (ADMIN_COLS[col] ? ADMIN_ROOT : ROOT) + '/' + col; }
@@ -1299,7 +1299,7 @@ var TWSync = (function () {
   /* 9.99.76: 49 record lists were missing here (scrap, raw material, trip register, off hire, port calls, PMS…). When the cloud
      sent one back as numbered entries (after a delete in the middle), a fresh device took it for a settings object — the
      page then started an empty list, and the next save deleted the old entries for everyone. */
-  ('osmsInvoices osmsParties accessRequests alertAcks clients crewAttendance crewLists customCycleTemplates dailyReports dsAuthorities dupBackup engBreakdowns engModels engParts fenderMoves fenders filterChecks jobs lubeOil matLocations mobilisations ndcRecords offHire officeDocs ownDrivers pmsLog pmsTasks portCalls portClearances ports printedDocs problemReports pwCats rationItems rationOrders rawMat rhManualEntries routeBook safetyItems savedPasswords scrap sigGrants sigRequests sigUseLog signatures staffExpenses stamps towCalcs towClients tripRegister vendorBanks').split(' ').forEach(function (k) { KNOWN_ARRAYS[k] = 1; });
+  ('ahcInvoices ahcParties osmsInvoices osmsParties accessRequests alertAcks clients crewAttendance crewLists customCycleTemplates dailyReports dsAuthorities dupBackup engBreakdowns engModels engParts fenderMoves fenders filterChecks jobs lubeOil matLocations mobilisations ndcRecords offHire officeDocs ownDrivers pmsLog pmsTasks portCalls portClearances ports printedDocs problemReports pwCats rationItems rationOrders rawMat rhManualEntries routeBook safetyItems savedPasswords scrap sigGrants sigRequests sigUseLog signatures staffExpenses stamps towCalcs towClients tripRegister vendorBanks').split(' ').forEach(function (k) { KNOWN_ARRAYS[k] = 1; });
   /* numbered keys only (0, 1, 5 …) each holding a record = a list, whatever its name */
   function looksArr(v) { if (!v || typeof v !== 'object' || Array.isArray(v)) return false; var ks = Object.keys(v); if (!ks.length) return false; for (var i = 0; i < ks.length; i++) { if (!/^\d+$/.test(ks[i]) || !v[ks[i]] || typeof v[ks[i]] !== 'object') return false; } return true; }
   /* a device that already stored a list in the wrong shape: turn it back into a list and merge it again (merging only adds) */
@@ -2136,7 +2136,7 @@ function setupGranularRealtimeListeners() {
     'purchaseOrders', 'vesselPOs', 'vendors', 'purchases', 'equipChanges',
     // Accounts & Finance
     'companies', 'accounts', 'users', 'dynamicAdmins', 'salaries', 'salary_settings',
-    'paymentAdvices', 'bankStatements', 'osmsInvoices', 'osmsParties', 'osmsSettings', 'invoices', 'expenses', 'portDues', 'quotations', 'quotationFormats',
+    'paymentAdvices', 'bankStatements', 'osmsInvoices', 'osmsParties', 'osmsSettings', 'ahcInvoices', 'ahcParties', 'ahcSettings', 'invoices', 'expenses', 'portDues', 'quotations', 'quotationFormats',
     // Marine Logs & Compliance
     'dorEntries', 'orbEntries', 'vtmsLog', 'vtmsDirectory', 'checklistRecords', 'checklistTemplates',
     'docSubmissions', 'docCycles', 'drydocks', 'plasticLog', 'classDieselReports', 'portalVault',
