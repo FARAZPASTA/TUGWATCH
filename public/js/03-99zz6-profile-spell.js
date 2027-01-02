@@ -105,6 +105,10 @@
     definately: 'definitely', accomodation: 'accommodation', alongwith: 'along with', inspite: 'in spite', wich: 'which', thier: 'their', teh: 'the', adn: 'and', recived: 'received',
     payed: 'paid', reciept: 'receipt', reciepts: 'receipts', amout: 'amount', ammount: 'amount', quantiy: 'quantity', qauntity: 'quantity', delivary: 'delivery', delievery: 'delivery',
     survay: 'survey', inspecton: 'inspection', insepction: 'inspection', calibaration: 'calibration', callibration: 'calibration', lubricaton: 'lubrication', lubrcation: 'lubrication',
+    provison: 'provision', provisons: 'provisions', provission: 'provision', porvision: 'provision', suppy: 'supply', suply: 'supply', supplly: 'supply', utilzed: 'utilized', utlized: 'utilized', utilsed: 'utilised',
+    anchrage: 'anchorage', ancharage: 'anchorage', outter: 'outer', iner: 'inner', lubeoil: 'lube oil', lubricent: 'lubricant', drumms: 'drums', persnal: 'personnel', personel: 'personnel',
+    transfr: 'transfer', tranfer: 'transfer', trasfer: 'transfer', crewchange: 'crew change', singoff: 'sign off', singon: 'sign on', formalites: 'formalities', formalties: 'formalities',
+    departre: 'departure', depature: 'departure', arival: 'arrival', arrivel: 'arrival', invoce: 'invoice', invioce: 'invoice', recipt: 'receipt', rupess: 'rupees', rupes: 'rupees', onley: 'only', tugg: 'tug', tuge: 'tug', fendar: 'fender', fendor: 'fender',
     deisel: 'diesel', diesal: 'diesel', bunkring: 'bunkering', bunkerring: 'bunkering', jetti: 'jetty', jettty: 'jetty', pilote: 'pilot'
   };
   function slips(t) { var out = [], seen = {}; String(t || '').replace(/[A-Za-z]{3,}/g, function (w) { var f = FIX[w.toLowerCase()]; if (f && f !== w.toLowerCase() && !seen[w]) { seen[w] = 1; out.push([w, w[0] === w[0].toUpperCase() ? (w === w.toUpperCase() ? f.toUpperCase() : f.charAt(0).toUpperCase() + f.slice(1)) : f]); } return w; }); return out; }

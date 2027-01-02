@@ -69,7 +69,7 @@
   /* 9.99.83: suggestions that fit what is already filled — agents who worked with this tug first (newest first),
      and the vessels this agent brought first */
   function U(s) { return String(s || '').trim().toUpperCase(); }
-  function fill(dl, vals) { if (!dl) return; var seen = {}; dl.innerHTML = vals.filter(function (v) { v = U(v); if (!v || seen[v]) return false; seen[v] = 1; return true; }).map(function (v) { return '<option value="' + E(v) + '">'; }).join(''); }
+  function fill(dl, vals) { if (!dl) return; var seen = {}; dl.innerHTML = vals.map(U).filter(function (v) { if (!v || seen[v]) return false; seen[v] = 1; return true; }).map(function (v) { return '<option value="' + E(v) + '">'; }).join(''); } /* in capitals, as the boxes save them */
   function smartLists() {
     var vid = ($i('tr-vid') || {}).value, ag = U(($i('tr-agent') || {}).value), ag2 = U(($i('tr-agent2') || {}).value);
     var T = trips().filter(Boolean).slice().sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); });

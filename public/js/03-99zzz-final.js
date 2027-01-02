@@ -332,8 +332,44 @@
      out of the form instead of reaching Save. On Safari: our own suggestion list, and Tab walks every field in the form
      (dropdowns and buttons included), reaches Save, and wraps round instead of leaving. */
   var SAF = (function () { try { if (localStorage.getItem('tw_force_safari') === '1') return true; } catch (e) {} var u = navigator.userAgent; return /safari/i.test(u) && !/chrome|chromium|crios|fxios|edg|android/i.test(u); })();
-  if (SAF) {
+  /* 9.99.87: the same smart list in every browser (it used to be Safari only) */
+  if (SAF || true) {
     var SG = null, sgBox = null;
+    /* ── names: compare without MT / MV / M.T., dots, double spaces; forgive small typing slips ── */
+    function nmKey(v) { return String(v || '').toUpperCase().replace(/\b(M\s*\.?\s*[TV]|MV|MT|M\/[TV])\b\.?/g, ' ').replace(/[^A-Z0-9]+/g, ' ').trim(); }
+    function dist(a, b, cap) { /* Damerau–Levenshtein, stops early past cap */
+      if (Math.abs(a.length - b.length) > cap) return cap + 1; var d = [], i, j;
+      for (i = 0; i <= a.length; i++) { d[i] = [i]; } for (j = 0; j <= b.length; j++) d[0][j] = j;
+      for (i = 1; i <= a.length; i++) { var mn = 99; for (j = 1; j <= b.length; j++) { var c = a[i - 1] === b[j - 1] ? 0 : 1; d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + c); if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1); mn = Math.min(mn, d[i][j]); } if (mn > cap) return cap + 1; }
+      return d[a.length][b.length];
+    }
+    function tol(n) { return n <= 3 ? 0 : n <= 6 ? 1 : n <= 11 ? 2 : 3; }
+    /* 9.99.87: same name with a slip — compared word by word (INNER ≠ OUTER), words with numbers must match exactly (BURAQ 12 ≠ BURAQ II) */
+    function wtol(w) { return /\d/.test(w) ? 0 : w.length <= 4 ? 0 : w.length <= 7 ? 1 : 2; }
+    function close(a, b) {
+      if (a === b) return 0; if (a.replace(/ /g, '') === b.replace(/ /g, '')) return 1;
+      var A = a.split(' '), B = b.split(' '); if (A.length !== B.length) return 99; var tot = 0;
+      for (var i = 0; i < A.length; i++) { if (A[i] === B[i]) continue; var t = /\d/.test(A[i] + B[i]) ? 0 : wtol(A[i].length > B[i].length ? A[i] : B[i]); if (!t) return 99; var d = dist(A[i], B[i], t); if (d > t) return 99; tot += d; }
+      return tot;
+    }
+    window.twNameClose = close;
+    function kindOf(id) { id = String(id || '').toLowerCase(); return /agent|party|parties/.test(id) ? 'agent' : /ship|vessel|vsl/.test(id) ? 'vessel' : /loc/.test(id) ? 'location' : /purp/.test(id) ? 'purpose' : id; }
+    function aliasOf(kind) { try { return ((DB.masterConfig || {}).nameAlias || {})[kind] || {}; } catch (e) { return {}; } }
+    /* best spelling for what was typed: exact (ignoring MT/dots) → alias → closest within a few letters */
+    function nearest(id, val, opts) {
+      var k = nmKey(val); if (!k) return null; var A = aliasOf(kindOf(id)); if (A[k]) return { v: A[k], how: 'alias' };
+      var best = null, bd = 99, t = tol(k.length);
+      opts.forEach(function (o) { var ok = nmKey(o); if (ok === k) { best = { v: o, how: 'same' }; bd = -1; } else if (bd >= 0) { var d = close(k, ok); if (d < 99 && d < bd) { bd = d; best = { v: o, how: 'typo', d: d }; } } });
+      return best;
+    }
+    window.twNameNearest = nearest; window.twNameKey = nmKey; window.twNameDist = dist;
+    function optsOf(dl) {
+      var seen = {}, out = [], A = aliasOf(kindOf(dl.id));
+      [].forEach.call(dl.options, function (o) { var v = String(o.value || o.text || '').trim(), k = nmKey(v); if (!v || !k || A[k]) return;
+        if (seen[k]) { var x = seen[k]; /* same name written two ways — show the capitals / fuller one */ if ((v === v.toUpperCase()) > (x.v === x.v.toUpperCase()) || ((v === v.toUpperCase()) === (x.v === x.v.toUpperCase()) && v.length > x.v.length)) x.v = v; return; }
+        seen[k] = { v: v, k: k, l: o.label && o.label !== v ? o.label : '' }; out.push(seen[k]); });
+      return out;
+    }
     function sgClose() { if (sgBox) sgBox.style.display = 'none'; SG = null; }
     /* 9.99.83: sits exactly under the box, same width — the page zoom used to push it off to the side */
     function sgPlace(inp) {
@@ -347,18 +383,25 @@
     }
     /* what you pick is remembered per list, so your usual choices come first */
     function sgUse() { try { return JSON.parse(localStorage.getItem('tw_sg_use') || '{}'); } catch (e) { return {}; } }
-    function sgScore(V, q, u) {
-      var m = !q ? 1 : V === q ? 6 : V.indexOf(q) === 0 ? 5 : (' ' + V).indexOf(' ' + q) >= 0 ? 4 : V.indexOf(q) >= 0 ? 3 : q.split(/\s+/).every(function (w) { return (' ' + V).indexOf(' ' + w) >= 0; }) ? 2 : q.split(/\s+/).every(function (w) { return V.indexOf(w) >= 0; }) ? 1 : 0;
+    function sgScore(V, q, u, K) {
+      var m = !q ? 1 : V === q ? 6 : V.indexOf(q) === 0 || (K && K.indexOf(q) === 0) ? 5 : (' ' + V).indexOf(' ' + q) >= 0 ? 4 : V.indexOf(q) >= 0 ? 3 : q.split(/\s+/).every(function (w) { return (' ' + V).indexOf(' ' + w) >= 0; }) ? 2 : q.split(/\s+/).every(function (w) { return V.indexOf(w) >= 0; }) ? 1 : 0;
+      /* a slip in what was typed: compare with the start of the name, a few letters either way */
+      if (!m && K && q.length >= 4) { /* a slip while typing: whole words compared, the last (unfinished) word against the start of the name's word */
+        var qk = nmKey(q), qw = qk.split(' '), kw = K.split(' ');
+        if (close(qk, K) < 99) m = 0.5;
+        else if (qw.length <= kw.length) { var ok = true; for (var i = 0; i < qw.length && ok; i++) { var a = qw[i], b = i === qw.length - 1 ? kw[i].slice(0, Math.max(a.length, 1)) : kw[i]; if (a === b) continue; var t = /\d/.test(a + b) ? 0 : (Math.max(a.length, b.length) >= 4 ? 1 : 0) + (Math.max(a.length, b.length) >= 8 ? 1 : 0); ok = t > 0 && dist(a, b, t) <= t; } if (ok) m = 0.5; }
+      }
       if (!m) return -1; var x = u[V] || 0; return m * 1000 + Math.min(900, (x.n || 0) * 20 + ((x.t || 0) > Date.now() - 30 * 864e5 ? 100 : 0));
     }
     function sgShow(inp) {
       var dl = $i(inp.getAttribute('data-twl') || ''); if (!dl) return sgClose();
-      var q = String(inp.value || '').trim().toUpperCase(), seen = {}, all = [];
-      [].forEach.call(dl.options, function (o) { var v = String(o.value || o.text || '').trim(); if (v && !seen[v.toUpperCase()]) { seen[v.toUpperCase()] = 1; all.push({ v: v, l: o.label && o.label !== v ? o.label : '' }); } });
+      var q = String(inp.value || '').trim().toUpperCase();
+      if (q.length < 2) return sgClose(); /* nothing until 2 letters are typed */
+      var all = optsOf(dl);
       var U = sgUse()[inp.getAttribute('data-twl')] || {};
-      all.forEach(function (x, i) { x.s = sgScore(x.v.toUpperCase(), q, U) - (x.s >= 0 ? 0 : 0); x.i = i; if (x.s >= 0) x.s += Math.max(0, 60 - i); /* the page can put the most fitting ones first */ });
-      var hit = all.filter(function (x) { return x.s >= 0; }).sort(function (a, b) { return b.s - a.s || a.i - b.i; }).slice(0, q ? 10 : 8);
-      if (!hit.length || (hit.length === 1 && hit[0].v.toUpperCase() === q)) return sgClose();
+      all.forEach(function (x, i) { x.s = sgScore(x.v.toUpperCase(), q, U, x.k); x.i = i; if (x.s >= 0) x.s += Math.max(0, 60 - i); /* the page can put the most fitting ones first */ });
+      var hit = all.filter(function (x) { return x.s >= 0; }).sort(function (a, b) { return b.s - a.s || a.i - b.i; }).slice(0, 6);
+      if (!hit.length || (hit.length === 1 && nmKey(hit[0].v) === nmKey(q) && hit[0].v.toUpperCase() === q)) return sgClose();
       if (!sgBox) { sgBox = document.createElement('div'); sgBox.id = 'tw-sg'; document.body.appendChild(sgBox); }
       var keep = SG && SG.inp === inp && SG.q === q ? SG.sel : (q ? 0 : -1); SG = { inp: inp, list: hit, q: q, sel: Math.min(keep, hit.length - 1) }; /* typed something → the best match is ready for Enter / Tab */
       sgBox.innerHTML = hit.map(function (x, i) { return '<div data-i="' + i + '" class="' + (i === SG.sel ? 'on' : '') + '">' + E(x.v) + (x.l ? '<small>' + E(x.l) + '</small>' : '') + '</div>'; }).join('');
@@ -387,6 +430,26 @@
       else if (e.key === 'Tab') { if (SG.sel >= 0 && !e.shiftKey) sgPick(); else sgClose(); }
       else if (e.key === 'Escape') { e.stopPropagation(); sgClose(); }
     }, true);
+    /* 9.99.87: leaving a name box — "Did you mean …?" for a slip, a quiet note for a new name */
+    function chipOff(inp) { if (inp && inp.__twNc) { inp.__twNc.remove(); inp.__twNc = null; } }
+    function checkName(inp) {
+      chipOff(inp); var dl = $i(inp.getAttribute('data-twl') || ''), val = String(inp.value || '').trim(); if (!dl || !val || inp.disabled || inp.readOnly) return;
+      var O = optsOf(dl).map(function (x) { return x.v; }); if (!O.length) return;
+      var n = nearest(dl.id, val, O), kind = kindOf(dl.id), d = document.createElement('div'); d.className = 'tw-slip tw-nmchip';
+      if (n && n.v !== val && (n.how !== 'same' || n.v.toUpperCase() !== val.toUpperCase() || true)) {
+        if (n.how === 'same' && n.v.toUpperCase() === val.toUpperCase()) { inp.value = n.v; return; } /* only capitals differ — just tidy it */
+        d.innerHTML = '✍️ Did you mean <b>' + E(n.v) + '</b>? <button type="button">Use it</button><button type="button" class="x">Keep mine</button>';
+        d.querySelector('button').onclick = function () { inp.value = n.v; sgMute = 1; try { inp.dispatchEvent(new Event('input', { bubbles: true })); inp.dispatchEvent(new Event('change', { bubbles: true })); } finally { sgMute = 0; } chipOff(inp); };
+        d.querySelector('.x').onclick = function () { chipOff(inp); };
+      } else if (!n && /^(agent|vessel|location|purpose)$/.test(kind)) {
+        d.innerHTML = '➕ New ' + kind + ' — it will be saved as typed'; d.style.opacity = '.85';
+        setTimeout(function () { if (inp.__twNc === d) chipOff(inp); }, 4000);
+      } else return;
+      var fg = inp.closest('.fg'); if (fg) fg.appendChild(d); else inp.insertAdjacentElement('afterend', d); inp.__twNc = d; /* inside the field's own block, never as an extra grid cell */
+    }
+    document.addEventListener('focusout', function (e) { var t = e.target; if (t && t.hasAttribute && t.hasAttribute('data-twl')) setTimeout(function () { if (document.activeElement !== t) checkName(t); }, 180); }, true);
+    document.addEventListener('focusin', function (e) { var t = e.target; if (t && t.__twNc) chipOff(t); }, true);
+    window.twCheckName = checkName;
     window.addEventListener('scroll', function () { if (SG) sgPlace(SG.inp); }, true);
     window.addEventListener('resize', sgClose);
 

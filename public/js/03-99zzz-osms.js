@@ -281,6 +281,20 @@
     F.__sync = sync;
     $i('on-save').onclick = function () {
       sync();
+      /* 9.99.87: spelling check before the invoice goes out */
+      if (!F.__spOk && window.twSpellFixes) {
+        var FX = window.twSpellFixes, bad = [], seen = {};
+        F.lines.forEach(function (l) { String(l.desc || '').replace(/[A-Za-z]{3,}/g, function (w) { var f = FX[w.toLowerCase()]; if (f && f !== w.toLowerCase() && !seen[w]) { seen[w] = 1; bad.push([w, f]); } }); });
+        if (bad.length) {
+          var btn = this;
+          return uiConfirm('✍️ Spelling: ' + bad.map(function (b) { return '"' + b[0] + '" → "' + b[1] + '"'; }).join(', ') + '\n\nFix ' + (bad.length > 1 ? 'these' : 'it') + ' and save?', function () {
+            var fix = function (t) { bad.forEach(function (b) { t = String(t || '').replace(new RegExp('\\b' + b[0] + '\\b', 'g'), /^[A-Z]+$/.test(b[0]) ? b[1].toUpperCase() : /^[A-Z]/.test(b[0]) ? b[1][0].toUpperCase() + b[1].slice(1) : b[1]); }); return t; };
+            F.lines.forEach(function (l) { l.desc = fix(l.desc); });
+            [].forEach.call(document.querySelectorAll('#tw-osn [data-k=desc]'), function (el) { el.value = fix(el.value); });
+            F.__spOk = 1; try { btn.onclick.call(btn); } finally { F.__spOk = 0; }
+          });
+        }
+      }
       var L = F.lines.filter(function (l) { return String(l.desc || '').trim() || +l.amt; });
       if (!F.party) return uiAlert('Choose the party.');
       if (!L.length) return uiAlert('Add at least one line with an amount.');
