@@ -353,7 +353,7 @@
   }, 1500);
   /* ───────────── 📤 upload trips from Excel (9.98.1) ───────────── */
   var IH = [['date', /^date$|^trip date$/], ['tug', /^tug( provided| name)?$/], ['type', /^(type|job type|type of job)$/], ['location', /^location$|^place$/], ['purpose', /^purpose$/], ['agent', /^agent( name)?$|^party$|^agent \/ party$/],
-    ['ship', /^vessel( name)?$|^ship$|^vessel 1$|^vessel served$/], ['ship2', /^vessel 2/], ['agent2', /^agent 2/], ['stage', /^sts stage$/], ['croute', /^crew route$|^route$/], ['jetty', /^jetty$/], ['pax', /^persons$|^pax$|^no\.? of persons$/], ['along', /alongside/], ['names', /^names/], ['start', /^start( time)?$/], ['end', /^end( time)?$/], ['wait', /^waiting/], ['remarks', /^remarks?$/]];
+    ['ship', /^vessel( name)?$|^ship$|^vessel 1$|^vessel served$/], ['ship2', /^vessel 2/], ['agent2', /^agent 2/], ['stage', /^sts stage$/], ['croute', /^crew route$|^route$/], ['jetty', /^jetty$/], ['pax', /^persons$|^pax$|^no\.? of persons$/], ['along', /alongside/], ['names', /^names/], ['start', /^start( time)?$/], ['end', /^end( time)?$/], ['wait', /^waiting/], ['remarks', /^remarks?$/], ['diesel', /^diesel/], ['invno', /^invoice( no\.?| number)?$/]];
   var TPL = ['Date', 'Tug', 'Type', 'Location', 'Purpose', 'Agent', 'Vessel', 'Vessel 2 (STS)', 'Agent 2 (STS)', 'STS stage', 'Crew route', 'Jetty', 'Persons', 'Went alongside', 'Names / ranks', 'Start', 'End', 'Waiting hours', 'Remarks'];
   function hnorm(h) { return String(h || '').toLowerCase().replace(/[^a-z0-9 \/()]/g, ' ').replace(/\s+/g, ' ').trim(); }
   function pdate(v) {
@@ -397,13 +397,20 @@
       sts: sts ? 1 : 0, ship: sts ? '' : String(g('ship')), ship1: sts ? String(g('ship')) : '', ship2: sts ? String(g('ship2')) : '', agent2: sts ? String(g('agent2')) : '', stsStage: sts ? String(g('stage')) : '', billTo: sts ? 'v1' : '',
       crewT: crew ? 1 : 0, crewRoute: crew ? String(g('croute') || CROUTE[0]) : '', jetty: crew ? String(g('jetty')) : '', crewPax: crew ? String(g('pax')) : '', alongside: crew ? (/^n/i.test(String(g('along'))) ? 0 : 1) : '', crewNames: crew ? String(g('names')) : '' };
     if (sts) x.ship = x.ship1 && x.ship2 ? x.ship1 + ' ⇄ ' + x.ship2 : '';
+    /* 9.99.85: diesel and invoice number can come with the upload */
+    var dz = parseFloat(String(g('diesel')).replace(/[^\d.]/g, '')); if (!isNaN(dz) && String(g('diesel')).trim() !== '') { x.diesel = Math.round(dz); x.dieselHow = 'from the uploaded sheet'; }
+    var ino = String(g('invno') || '').trim(); if (ino && !/^(not|-|—|to confirm)/i.test(ino)) x.invNo = ino;
     var err = [];
     if (!x.date || x.date === '?') err.push('date not understood (' + E(String(R.raw('date'))) + ')');
     if (!x.vid) err.push(g('tug') ? 'tug “' + E(g('tug')) + '” not found' : 'tug missing');
     if (!x.location) err.push('location missing');
     if (sts ? !(x.ship1 && x.ship2) : !x.ship) err.push('vessel missing');
     if (!crew && !x.agent) err.push('agent missing');
-    var dup = !err.length && list().some(function (y) { return y && y.vid === x.vid && y.date === x.date && nm(shipTxt(y)) === nm(shipTxt(x)) && String(y.start || '') === String(x.start || ''); });
+    /* 9.99.85: a trip already in the register is never added twice — same tug, same vessel, same day or the day either side (overnight jobs) */
+    var words = function (t) { return nm(shipTxt(t)).split(' ').filter(function (w) { return w.length > 2 && !/^(AND|THE|SHIP)$/.test(w); }); };
+    var near = function (a, b) { var d = Math.abs(new Date(a) - new Date(b)) / 864e5; return d <= 1; };
+    var xw = words(x);
+    var dup = !err.length && list().some(function (y) { if (!y || y.vid !== x.vid || !near(y.date, x.date)) return false; var yw = words(y); if (!xw.length || !yw.length) return y.date === x.date && String(y.start || '') === String(x.start || ''); var hit = xw.filter(function (w) { return yw.indexOf(w) >= 0; }).length; return hit >= Math.min(xw.length, yw.length) || (y.date === x.date && hit > 0); });
     return { x: x, err: err, dup: dup, R: R };
   }
   window.twTripTemplate = function () {
